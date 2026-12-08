@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Deadlock 配装编辑器</title>
+<style>
+  :root { --bg:#14161a; --panel:#1b1e24; --panel2:#22262e; --line:#2c313a; --fg:#e6e8ec; --muted:#8b93a1; --accent:#e8a33d; --ok:#4caf7d; --err:#e0574f; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 13px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+  .brand { font-weight: 600; white-space: nowrap; }
+  .brand span { color: var(--accent); }
+  .pathbar { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; }
+  .pathbar input { flex: 1 1 auto; min-width: 0; }
+  input, textarea { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; font: inherit; outline: none; }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 54px; width: 100%; }
+  button { background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; font: inherit; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1a1206; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.mini { padding: 2px 6px; font-size: 12px; }
+  #status { flex: 0 0 auto; color: var(--muted); font-size: 12px; max-width: 38vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status.ok { color: var(--ok); } #status.err { color: var(--err); }
+  #hint { flex: 0 0 auto; padding: 4px 14px; font-size: 11px; color: #7d8695; background: #171a20; border-bottom: 1px solid var(--line); }
+  #hint b { color: #a9b3c2; font-weight: 500; }
+  main { flex: 1 1 auto; display: flex; min-height: 0; }
+  aside { width: 360px; flex: 0 0 auto; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .side-head { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
+  .side-head input { flex: 1 1 auto; min-width: 0; }
+  #list { flex: 1 1 auto; overflow: auto; }
+  .sort-bar { display: flex; gap: 6px; padding: 0 8px 8px; }
+  .sort-btn { flex: 1 1 0; min-width: 0; padding: 3px 6px; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .sort-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .side-filter { padding: 4px 10px 8px; border-bottom: 1px solid var(--line); }
+  .ghid { color: #5f6774; font-size: 10px; margin-right: 6px; }
+  #ctx, #ictx { position: fixed; z-index: 70; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 0; min-width: 170px; box-shadow: 0 10px 28px rgba(0,0,0,.5); font-size: 13px; }
+  #ctx .mi, #ictx .mi { padding: 6px 14px; cursor: pointer; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  #ctx .mi:hover, #ictx .mi:hover { background: #2f3540; color: var(--accent); }
+  #ctx .mi.disabled, #ictx .mi.disabled { color: #555c68; cursor: default; }
+  #ctx .mi.disabled:hover, #ictx .mi.disabled:hover { background: transparent; color: #555c68; }
+  #ctx .sub { position: relative; }
+  #ctx .submenu { position: absolute; left: 100%; top: -5px; display: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 0; min-width: 170px; max-height: 60vh; overflow: auto; box-shadow: 0 10px 28px rgba(0,0,0,.5); }
+  #ctx .sub:hover > .submenu { display: block; }
+  #ctx .arrow { color: #6b7483; font-size: 12px; }
+  .gh { padding: 8px 10px 4px; color: var(--muted); font-size: 11px; letter-spacing: .5px; }
+  .gtitle { display: flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; }
+  .gen { color: #5f6774; font-size: 11px; margin-left: 0; white-space: nowrap; }
+  .gname { font-weight: 600; }
+  .gcount { float: right; color: var(--muted); font-size: 11px; }
+  details.group { border-bottom: 1px solid #1f232a; }
+  details.group > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; cursor: pointer; background: #181b21; list-style: none; user-select: none;
+  }
+  details.group > summary::-webkit-details-marker { display: none; }
+  details.group > summary:hover { background: var(--panel2); }
+  details.group[open] > summary { border-bottom: 1px solid #1f232a; }
+  details.group > summary .gname { font-weight: 600; }
+  details.group > summary .gname:before { content: '▸ '; color: var(--muted); }
+  details.group[open] > summary .gname:before { content: '▾ '; }
+  details.group > summary .gcount { color: var(--muted); font-size: 11px; }
+  .item .nm { display: flex; align-items: center; gap: 6px; }
+  .item .nm .star {
+    margin-left: auto; font-size: 15px; line-height: 1; color: #5f6774; cursor: pointer; padding: 0 2px;
+  }
+  .item .nm .star:hover { color: var(--accent); }
+  .item .nm .star.on { color: var(--accent); }
+  .item { padding: 6px 10px; border-bottom: 1px solid #1f232a; cursor: pointer; }
+  .item:hover { background: var(--panel2); }
+  .item.sel { background: #2a2113; box-shadow: inset 3px 0 0 var(--accent); }
+  .item .nm { font-weight: 600; }
+  .item .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .ro { color: #c9a15a; border: 1px solid #4a3a1c; border-radius: 3px; font-size: 10px; padding: 0 4px; margin-left: 6px; }
+  section#editor { flex: 1 1 auto; overflow: auto; padding: 14px; min-width: 0; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .card-head h2 { font-size: 13px; margin: 0; font-weight: 600; }
+  .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .head .title { font-size: 15px; font-weight: 600; }
+  .head .extras { color: #6b7483; font-size: 11px; font-weight: 400; margin-left: 10px; white-space: nowrap; }
+  .head .extras b { color: #8b93a1; font-weight: 500; }
+  .head .extras.icon { color: #c9a15a; }
+  .head .extras.icon b { color: #8b93a1; }
+  .meta .extras { font-size: 11px; }
+  .head .meta { color: var(--muted); font-size: 11px; margin-top: 3px; word-break: break-all; }
+  .head .actions { display: flex; gap: 6px; }
+  label.f { display: block; color: var(--muted); font-size: 11px; margin: 8px 0 3px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1 1 0; min-width: 0; } .row input { width: 100%; }
+  .cat { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 10px; margin-bottom: 10px; }
+  .cat-head { display: flex; align-items: center; gap: 6px; }
+  .cat-head input.name { flex: 1 1 auto; font-weight: 600; }
+  .cat-size { color: #5f6774; font-size: 11px; white-space: nowrap; flex: 0 0 auto; user-select: none; }
+  .chk { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .mods { margin-top: 8px; }
+  .mod { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; }
+  .mod .idx { color: #5f6774; width: 20px; text-align: right; font-size: 11px; }
+  .mod .imbue { color: #CE91FF; font-size: 11px; white-space: nowrap; border: 1px solid #3a2c4a; background: #241730; border-radius: 3px; padding: 1px 6px; flex: 0 0 auto; }
+  .mod textarea.note { flex: 1 1 auto; min-width: 0; resize: none; overflow: hidden; min-height: 26px; height: 26px; line-height: 1.45; padding: 4px 8px; }
+  .cat-foot { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mod .item-name { flex: 0 0 118px; max-width: 118px; text-align: left; background: transparent; border: 1px dashed var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mod .item-name:hover { border-color: var(--accent); color: var(--accent); }
+  #picker[hidden] { display: none; }
+  #picker[data-cat="武器"] { --pk: #E4B30D; --pk-dark: #2a2410; }
+  #picker[data-cat="元灵"] { --pk: #B967DE; --pk-dark: #241730; }
+  #picker[data-cat="活力"] { --pk: #A6CE3D; --pk-dark: #222a14; }
+  #picker { --pk: var(--accent); --pk-dark: #2a2113; }
+  #sel[hidden] { display: none; }
+  #sel { position: fixed; inset: 0; background: rgba(0, 0, 0, .62); display: flex; align-items: center; justify-content: center; z-index: 78; }
+  .sel-body-scroll { overflow: auto; max-height: 55vh; padding: 4px 0; }
+  .sel-row { padding: 7px 14px; border-bottom: 1px solid #1f232a; cursor: pointer; display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+  .sel-row:hover { background: #2f3540; color: var(--accent); }
+  .sel-row.sel { background: var(--accent); color: #1a1206; font-weight: 600; }
+  .sel-row.sel .dim { color: #4a3208; }
+  .sel-row .dim { color: var(--muted); font-size: 11px; }
+  #confirm[hidden] { display: none; }
+  #confirm { position: fixed; inset: 0; background: rgba(0, 0, 0, .62); display: flex; align-items: center; justify-content: center; z-index: 75; }
+  .dialog.small { width: min(460px, 90vw); }
+  .cf-body { white-space: pre-line; padding: 16px 14px; line-height: 1.65; font-size: 13px; }
+  #picker { position: fixed; inset: 0; background: rgba(0, 0, 0, .62); display: flex; align-items: center; justify-content: center; z-index: 60; }
+  .dialog { width: min(1000px, 92vw); max-height: 86vh; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .tabs { display: flex; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  .pk-tab.active { background: var(--pk); border-color: var(--pk); color: #1a1206; font-weight: 600; }
+  .pk-body { overflow: auto; padding: 10px 14px; }
+  .pk-tier { margin-bottom: 14px; }
+  .pk-tier-h { color: var(--muted); font-size: 11px; margin-bottom: 6px; letter-spacing: .5px; }
+  .pk-items { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pk-item { padding: 4px 9px; font-size: 12px; }
+  .pk-item.sel { background: var(--pk); border-color: var(--pk); color: #1a1206; font-weight: 600; }
+  /* 每个页签自带自己的色系：在别的分类页签上悬停时，用它自己的颜色 */
+  #picker .pk-tab[data-tab="武器"] { --pk: #E4B30D; --pk-dark: #2A2410; }
+  #picker .pk-tab[data-tab="元灵"] { --pk: #B967DE; --pk-dark: #241730; }
+  #picker .pk-tab[data-tab="活力"] { --pk: #A6CE3D; --pk-dark: #222A14; }
+  /* 悬停也跟着类别配色走（覆盖全局 button:hover 的主题橙） */
+  #picker .pk-tab:hover { border-color: var(--pk); color: var(--pk); }
+  #picker .pk-tab.active:hover { border-color: var(--pk); color: #1a1206; }
+  #picker .pk-item:hover { border-color: var(--pk); color: var(--pk); background: var(--pk-dark); }
+  #picker .pk-item.sel:hover { background: var(--pk); border-color: var(--pk); color: #1a1206; }
+  #picker .pk-item.disabled { opacity: .35; cursor: not-allowed; }
+  #picker .pk-item.disabled:hover { border-color: var(--line); color: #6b7483; background: #22262e; }
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .ao-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 5px; }
+  .ao2 { border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+  .ao2 th, .ao2 td { border-right: 1px solid #1f232a; border-bottom: 1px solid #1f232a; padding: 3px 4px; text-align: center; min-width: 36px; }
+  .ao2 th.rowh, .ao2 td.rowh { position: sticky; left: 0; background: var(--panel); text-align: left; min-width: 96px; z-index: 2; }
+  .ao2 thead th { color: var(--muted); font-weight: 500; background: var(--panel); }
+  .ao2 thead tr.ref th { color: #5f6774; font-weight: 400; }
+  .ao2 .pk-cell { display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: #181A1A; border-radius: 4px; padding: 2px 4px; line-height: 1; }
+  .ao2 .pk-cell .pt-ico { display: inline-block; width: 10px; height: 10px; background: currentColor; -webkit-mask: url(assets/ap_icon_unfilled.svg) center / contain no-repeat; mask: url(assets/ap_icon_unfilled.svg) center / contain no-repeat; }
+  .ao2 .pk-cell b { font-weight: 600; font-size: 11px; }
+  .ao2 .pk-cell.unlock { color: #CE91FF; }
+  .ao2 .pk-cell.unlock b { font-size: 10px; letter-spacing: .5px; }
+  .ao2 .pk-cell.up { color: #BDB1A0; }
+  .ao2 .skill-btn { background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font-size: 11px; cursor: pointer; width: 100%; }
+  .ao2 .skill-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .ao2 td.unlock { color: #8b93a1; }
+  .ao2 td.t1 { color: #7fb069; }
+  .ao2 td.t2 { color: #6aa6d8; }
+  .ao2 td.t3 { color: #d8a06a; font-weight: 600; }
+  .ao2 td.ult { color: #c78bd8; font-weight: 600; }
+  .ao { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .ao td, .ao th { border-bottom: 1px solid #1f232a; padding: 3px 6px; text-align: left; } .ao th { color: var(--muted); font-weight: 500; }
+  .banner { background: #2a2113; border: 1px solid #4a3a1c; color: #e0b978; padding: 8px 10px; border-radius: 4px; font-size: 12px; margin-bottom: 10px; }
+  .none { color: var(--muted); font-size: 12px; }
+  pre.hex { background: #0f1115; border: 1px solid var(--line); border-radius: 4px; padding: 10px; font-size: 11px; line-height: 1.45; overflow: auto; max-height: 360px; color: #9aa3b1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Deadlock <span>配装编辑器</span></div>
+  <div class="pathbar">
+    <input id="path" spellcheck="false" placeholder="cached_hero_builds.kv3 的完整路径">
+    <button id="pickFile" title="从已检测到的 Steam 账号里选，或浏览本机文件">选择文件…</button><button id="reload">重新加载</button>
+    <button id="save" class="primary">保存</button><button id="backupDirBtn" title="选择备份文件夹（旧备份会自动迁移）">设置备份路径</button>
+  </div>
+  <div id="status"></div>
+</header>
+<div id="hint"><b>提示：</b>保存后文件体积比原本大是正常现象，启动游戏时会自动压缩回正常大小。编辑时请确保游戏已关闭。</div>
+<main>
+  <aside>
+    <div class="side-head"><input id="search" placeholder="搜索标题 / 英雄 / ID"></div>
+    <div class="side-filter"><label class="chk" title="隐藏未发布 / 已禁用 / 测试用英雄，只显示当前可玩英雄"><input type="checkbox" id="onlyOfficial" checked> 仅显示可用英雄</label><label class="chk"><input type="checkbox" id="onlyWithBuilds" checked> 仅显示有配装的英雄</label></div>
+    <div class="sort-bar"><button id="sortHero" class="sort-btn" title="切换英雄排序方式">英雄：编号 ↑</button><button id="sortBuild" class="sort-btn" title="切换配装排序方式">配装：编号 ↑</button></div>
+    <div id="list"></div>
+  </aside>
+  <section id="editor"><div class="empty">正在加载…</div></section>
+</main>
+<div id="ctx" hidden></div>
+<div id="ictx" hidden></div>
+<div id="sel" hidden>
+  <div class="dialog small">
+    <div class="dlg-head"><span id="sel-title">选择</span><button id="sel-x" title="关闭">✕</button></div>
+    <div id="sel-body" class="sel-body-scroll"></div>
+    <div class="dlg-foot"><button id="sel-ok" class="primary">确定</button><button id="sel-cancel">取消</button></div>
+  </div>
+</div>
+<div id="picker" hidden>
+  <div class="dialog">
+    <div class="dlg-head"><span id="pk-title">选择装备</span><button id="pk-x" title="关闭">✕</button></div>
+    <div class="tabs">
+      <button class="pk-tab" data-tab="武器">武器</button>
+      <button class="pk-tab" data-tab="元灵">元灵</button>
+      <button class="pk-tab" data-tab="活力">活力</button>
+    </div>
+    <div id="pk-body" class="pk-body"></div>
+    <div class="dlg-foot"><button id="pk-ok" class="primary">确定</button><button id="pk-cancel">取消</button></div>
+  </div>
+</div>
+<div id="confirm" hidden>
+  <div class="dialog small">
+    <div class="dlg-head"><span id="cf-title">提示</span><button id="cf-x" title="关闭">✕</button></div>
+    <div class="cf-body" id="cf-text"></div>
+    <div class="dlg-foot"><button id="cf-ok" class="primary">确定</button><button id="cf-cancel">取消</button></div>
+  </div>
+</div>
+<script>
+var M = null;
+var selKey = null;
+var dirty = false;
+var filter = '';
+var openGroups = {};
+var ITEM = {};
+var ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'];
+var picker = { mode: 'add', ci: 0, mi: -1, tab: '武器', sel: null, open: false };
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function status(t, k) { var el = $('status'); el.textContent = t; el.className = k || ''; }
+function markDirty() { dirty = true; status('有未保存的修改', 'err'); document.title = '* Deadlock 配装编辑器'; }
+function entry() { if (!M || !selKey) return null; return M.entries.filter(function (e) { return e.key === selKey; })[0] || null; }
+function cats(b) { return (b.details && b.details.mod_categories) || []; }
+function mods(c) { return c.mods || []; }
+function changes(b) { var ao = b.details && b.details.ability_order; return (ao && ao.currency_changes) || []; }
+function heroLabelHtml(e) {
+  if (e.heroZh) return esc(e.heroZh) + (e.heroEn ? ' <span class="gen">' + esc(e.heroEn) + '</span>' : '');
+  return esc(e.heroName || ('英雄 ' + e.heroId));
+}
+function skillName(e, abilityId) {
+  var list = (M && M.skills && M.skills[e.heroId]) || [];
+  for (var i = 0; i < list.length; i++) if (Number(list[i].abilityId) === Number(abilityId)) return list[i].name;
+  return null;
+}
+function iconHtml(e) {
+  var tags = (e.build && e.build.tags) || [];
+  var txt = tags.length ? tags.join(', ') : '无';
+  return '<span class="extras icon"><b>图标</b> ' + esc(txt) + '</span>';
+}
+function fmtNum(v) {
+  if (typeof v !== 'number' || !isFinite(v)) return '?';
+  return String(Math.round(v * 100) / 100);
+}
+function fmtSize(c) {
+  if (!c) return '? × ?';
+  var w = c.width, hh = c.height;
+  if (typeof w !== 'number' && typeof hh !== 'number') return '尺寸未知';
+  return fmtNum(w) + ' × ' + fmtNum(hh);
+}
+function fmtUpdated(ts) {
+  if (!ts) return '未知';
+  var d = new Date(ts * 1000);
+  var wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+  var hh = d.getHours();
+  var ap = hh < 12 ? '上午' : '下午';
+  var h12 = hh % 12; if (h12 === 0) h12 = 12;
+  var mm = ('0' + d.getMinutes()).slice(-2);
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wk + ' ' + ap + h12 + ':' + mm;
+}
+function extrasHtml(e) {
+  if (!e.extras || !e.extras.length) return '';
+  var parts = e.extras.map(function (x) { return x.field + '=' + (x.text === undefined ? '' : x.text); });
+  return '<span class="extras"><b>外壳</b> ' + esc(parts.join('  ')) + '</span>';
+}
+function modCount(b) { var n = 0; cats(b).forEach(function (c) { n += mods(c).length; }); return n; }
+
+// 技能加点：delta + 类型 合成可读标签
+//   -5 -> T3   -2 -> T2   -1 且 type=2 -> 解锁   -1 且 type=1 -> T1
+function deltaLabel(x) {
+  var d = Number(x.delta);
+  if (d === -5) return 'T3';
+  if (d === -2) return 'T2';
+  if (d === -1) return Number(x.currency_type) === 2 ? '解锁' : 'T1';
+  return String(x.delta);
+}
+
+function visibleEntries() {
+  // 上次使用的配装不展示，但保留在模型里以便保存时原样写回
+  return M.entries.filter(function (e) { return e.section !== 'SavedLastUsed'; });
+}
+
+function isFav(e) { return e.section === 'Favorites'; }
+
+function toggleFav(e) {
+  var fav = isFav(e);
+  var f2 = e.extras.filter(function (x) { return x.field === 2; })[0];
+  if (!f2) { f2 = { field: 2, wire: 2, hex: '', text: '(空)' }; e.extras.unshift(f2); }
+  if (fav) {
+    f2.hex = '1200'; f2.bytes = []; f2.text = '(空)';
+    e.section = 'Unpublished';
+  } else {
+    f2.hex = '12020801'; f2.bytes = [8, 1]; f2.text = '8 1';
+    e.section = 'Favorites';
+  }
+  // 不再调整 M.entries 里的位置：列表顺序完全由当前排序方式决定
+  markDirty(); render();
+}
+
+// 正式（可用）英雄：优先看数据里的 playable 字段；旧数据没有该字段时退回看是否有中文名
+function isOfficial(h) { return !!(h && (h.playable === true || (h.playable === undefined && h.zhName))); }
+function heroCatalog(officialOnly) {
+  var list = (M.heroes || []).slice();
+  if (officialOnly) list = list.filter(isOfficial);
+  list.sort(function (a, b) { return a.heroField - b.heroField; });
+  return list;
+}
+function heroLabelOf(h) {
+  return { id: h.heroField, label: h.zhName || h.englishName || ('英雄 ' + h.heroField), en: h.zhName ? (h.englishName || '') : '' };
+}
+// ---- 排序 ----
+var heroSort = 0;   // 0 编号↑ 1 编号↓ 2 英文↑ 3 英文↓
+var buildSort = 0;  // 0 编号↑ 1 编号↓ 2 时间↑ 3 时间↓
+var HERO_SORT_LABELS = ['英雄：编号 ↑', '英雄：编号 ↓', '英雄：英文 ↑', '英雄：英文 ↓'];
+var BUILD_SORT_LABELS = ['配装：编号 ↑', '配装：编号 ↓', '配装：时间 ↑', '配装：时间 ↓'];
+
+function heroSortCmp(a, b) {
+  var ia = a.g.id, ib = b.g.id;
+  if (heroSort === 0 || heroSort === 1) {
+    if (ia == null && ib == null) return 0;
+    if (ia == null) return 1;
+    if (ib == null) return -1;
+    return heroSort === 0 ? ia - ib : ib - ia;
+  }
+  var na = (a.g.en || a.g.label || '').toLowerCase();
+  var nb = (b.g.en || b.g.label || '').toLowerCase();
+  var r = na.localeCompare(nb);
+  return heroSort === 2 ? r : -r;
+}
+// 给“发送到其他英雄”子菜单用：与左侧列表的 heroSort 保持一致
+function heroCmpRaw(a, b) {
+  if (heroSort === 0 || heroSort === 1) {
+    return heroSort === 0 ? a.heroField - b.heroField : b.heroField - a.heroField;
+  }
+  var na = (a.englishName || a.zhName || a.heroKey || '').toLowerCase();
+  var nb = (b.englishName || b.zhName || b.heroKey || '').toLowerCase();
+  var r = na.localeCompare(nb);
+  if (r === 0) r = a.heroField - b.heroField;
+  return heroSort === 2 ? r : -r;
+}
+function buildSortCmp(e1, e2) {
+  if (buildSort === 0 || buildSort === 1) {
+    var a = e1.buildId == null ? 0 : e1.buildId, b = e2.buildId == null ? 0 : e2.buildId;
+    return buildSort === 0 ? a - b : b - a;
+  }
+  var t1 = (e1.build && e1.build.last_updated_timestamp) || 0;
+  var t2 = (e2.build && e2.build.last_updated_timestamp) || 0;
+  return buildSort === 2 ? t1 - t2 : t2 - t1;
+}
+
+function renderList() {
+  if ($('sortHero')) $('sortHero').textContent = HERO_SORT_LABELS[heroSort];
+  if ($('sortBuild')) $('sortBuild').textContent = BUILD_SORT_LABELS[buildSort];
+  var out = [];
+  var q = filter.trim().toLowerCase();
+  var onlyWith = $('onlyWithBuilds') && $('onlyWithBuilds').checked;
+  var onlyOfficial = $('onlyOfficial') && $('onlyOfficial').checked;
+  var items = visibleEntries();
+  // 仅显示正式英雄：只过滤掉“没有配装的空目录”；
+  // 已有配装的英雄即使没有中文译名也保留，避免配装在列表里凭空消失
+  var groups = {}, order = [];
+  function ensure(key, id, label, en) {
+    if (!groups[key]) { groups[key] = { id: id, label: label, en: en, items: [] }; order.push(key); }
+    return groups[key];
+  }
+  heroCatalog(onlyOfficial).forEach(function (h) {
+    var d = heroLabelOf(h);
+    ensure('id' + h.heroField, h.heroField, d.label, d.en);
+  });
+  items.forEach(function (e) {
+    var g;
+    if (e.heroId != null) {
+      g = ensure('id' + e.heroId, e.heroId, e.heroZh || e.heroName || ('英雄 ' + e.heroId), e.heroZh ? (e.heroEn || '') : '');
+    } else {
+      g = ensure('x' + (e.heroName || '?'), null, e.heroZh || e.heroName || '未知英雄', '');
+    }
+    g.items.push(e);
+  });
+  var rows = order.map(function (k) { return { key: k, g: groups[k] }; });
+  if (q) {
+    rows = rows.map(function (r) {
+      var heroHit = (r.g.label + ' ' + (r.g.en || '') + ' ' + (r.g.id == null ? '' : r.g.id)).toLowerCase().indexOf(q) >= 0;
+      var matched = r.g.items.filter(function (e) {
+        return [e.title, e.heroName, e.heroZh, e.heroEn, e.heroKey, e.buildId, e.build && e.build.name]
+          .join(' ').toLowerCase().indexOf(q) >= 0;
+      });
+      return { key: r.key, g: { id: r.g.id, label: r.g.label, en: r.g.en, items: heroHit ? r.g.items : matched } };
+    });
+  }
+  rows = rows.filter(function (r) { return onlyWith ? r.g.items.length > 0 : true; });
+  rows.sort(heroSortCmp);
+  rows.forEach(function (r) {
+    var g = r.g, arr = g.items.slice().sort(buildSortCmp);
+    var favCount = arr.filter(isFav).length;
+    out.push('<details class="group" data-hero="' + esc(r.key) + '"' + (openGroups[r.key] ? ' open' : '') + '><summary><span class="gtitle">' +
+      (g.id == null ? '' : '<span class="ghid">' + esc(g.id) + '</span>') +
+      '<span class="gname">' + esc(g.label) + '</span>' + (g.en ? '<span class="gen">' + esc(g.en) + '</span>' : '') +
+      '</span><span class="gcount">' + arr.length + ' 条' + (favCount ? ' · ★' + favCount : '') + '</span></summary>');
+    arr.forEach(function (e) {
+      var t = e.parsed ? (e.build.name || '(未命名)') : (e.title || '(标题读不出)');
+      out.push('<div class="item' + (e.key === selKey ? ' sel' : '') + '" data-key="' + e.key + '">');
+      out.push('<div class="nm">' + esc(t) + (e.parsed ? '' : '<span class="ro">只读</span>') +
+        '<span class="star' + (isFav(e) ? ' on' : '') + '" data-fav="' + e.key + '" title="' + (isFav(e) ? '取消收藏' : '收藏') + '">' + (isFav(e) ? '★' : '☆') + '</span></div>');
+      out.push('<div class="sub">#' + esc(e.buildId) + ' · ' + e.bytes + 'B' + (e.parsed ? ' · ' + cats(e.build).length + ' 类 / ' + modCount(e.build) + ' 件' : '') + '</div>');
+      out.push('</div>');
+    });
+    out.push('</details>');
+  });
+  if (!out.length) out.push('<div class="none" style="padding:12px">没有匹配的配装</div>');
+  $('list').innerHTML = out.join('');
+}
+
+function renderEditor() {
+  var e = entry();
+  if (!e) { $('editor').innerHTML = '<div class="empty">请在左侧选择一条配装</div>'; return; }
+  var out = [];
+  var b = e.build;
+  out.push('<div class="card"><div class="head"><div><div class="title">' + esc(e.parsed ? (b.name || '(未命名)') : (e.title || '(标题读不出)')) + iconHtml(e) + '</div>');
+  out.push('<div class="meta">' + esc(e.section) + '[' + e.index + '] · #' + esc(e.buildId) + ' · ' + heroLabelHtml(e) + ' · 版本 ' + esc(b.version != null ? b.version : '-') + ' · 更新于 ' + esc(fmtUpdated(b.last_updated_timestamp)) + ' · ' + e.bytes + ' 字节' + extrasHtml(e) + '</div></div></div>');
+  if (!e.parsed) {
+    out.push('<div class="banner">这条配装的二进制内容不是完整 protobuf（引擎写入时只落了零碎的字节），无法编辑内容，但可以删除。<br>原因：' + esc(e.error || '未知') + '</div>');
+    out.push('</div>');
+    $('editor').innerHTML = out.join('');
+    return;
+  }
+  out.push('<label class="f">出装名称</label><input style="width:100%" data-path="build.name" placeholder="（空配装：在这里填名字）" value="' + esc(b.name) + '">');
+  out.push('<label class="f">出装描述</label><textarea data-path="build.description">' + esc(b.description) + '</textarea>');
+  out.push('</div>');
+
+  var ch = changes(b);
+  out.push('<div class="card"><div class="card-head"><h2>技能点分配顺序</h2>' +
+    '<div style="display:flex;align-items:center;gap:10px">' +
+    '<span class="none">点技能名添加下一级；灰色空格是为了攒够技能点</span>' +
+    '<button class="mini" data-act="skill-clear">清空</button></div></div>');
+  out.push(renderSkillTable(e, b, ch));
+  out.push('</div>');
+
+  out.push('<div class="card"><div class="card-head"><h2>类别</h2><button data-act="cat-add">+ 添加类别</button></div>');
+  if (!cats(b).length) out.push('<div class="none">还没有类别</div>');
+  cats(b).forEach(function (c, ci) {
+    var cp = 'build.details.mod_categories.' + ci;
+    out.push('<div class="cat"><div class="cat-head"><input class="name" placeholder="类别名" data-path="' + cp + '.name" value="' + esc(c.name) + '">');
+    out.push('<label class="chk"><input type="checkbox" data-path="' + cp + '.optional" data-type="bool"' + (c.optional ? ' checked' : '') + '> 可选</label>');
+    out.push('<button class="mini" data-act="cat-del" data-c="' + ci + '">×</button></div>');
+    out.push('<textarea style="margin-top:6px" placeholder="类别描述" data-path="' + cp + '.description">' + esc(c.description) + '</textarea>');
+    out.push('<div class="mods">');
+    mods(c).forEach(function (m, mi) {
+      var mp = cp + '.mods.' + mi;
+      var it = ITEM[m.ability_id];
+      out.push('<div class="mod"><span class="idx">' + (mi + 1) + '</span>');
+      out.push('<button class="item-name" data-act="mod-pick" data-c="' + ci + '" data-m="' + mi + '">' + esc(it ? it.name : ('未知装备 #' + m.ability_id)) + '</button>');
+      if (m.imbue_target_ability_id) {
+        var imbName = skillName(e, m.imbue_target_ability_id) || ('技能 #' + m.imbue_target_ability_id);
+        out.push('<span class="imbue" title="强化技能：' + esc(imbName) + '（ability_id ' + m.imbue_target_ability_id + '）">' + esc(imbName) + '</span>');
+      }
+      out.push('<textarea class="note" rows="1" placeholder="注释（可选）" data-path="' + mp + '.annotation">' + esc(m.annotation) + '</textarea>');
+      out.push('<button class="mini" data-act="mod-del" data-c="' + ci + '" data-m="' + mi + '">×</button></div>');
+    });
+    out.push('</div><div class="cat-foot"><button class="mini" data-act="mod-add" data-c="' + ci + '">+ 添加装备</button>' +
+      '<span class="cat-size" title="卡片尺寸（宽 × 高，像素）">' + esc(fmtSize(c)) + '</span></div></div>');
+  });
+  out.push('</div>');
+
+  $('editor').innerHTML = out.join('');
+  autoGrowNotes();
+}
+
+
+// ============ 技能点横排表 ============
+// 参考表：26号配装模板（等级 0-35 对应的魂魄 / 技能点总数）
+var PROG_SOULS = ['600','800','1.1k','1.5k','2k','2.6k','3.2k','3.8k','4.5k','5.2k','5.9k','6.6k','7.4k','8.2k','9k','9.8k','10.7k','11.6k','12.5k','13.4k','14.4k','15.5k','16.7k','18k','19.5k','21.2k','23k','25.2k','27.5k','30k','32.7k','35.6k','38.7k','42k','45.5k','49.2k'];
+var PROG_POINTS = [0,1,1,2,2,3,4,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32];
+var UNLOCK_SLOTS = [0, 2, 4];
+var ULT_SLOT = 7;
+var MAX_LEVEL = 35;
+
+function tierOfChange(c) {
+  if (c.currency_type === 2) return c.delta === -1 ? '解锁' : '?';
+  if (c.delta === -1) return 'T1';
+  if (c.delta === -2) return 'T2';
+  if (c.delta === -5) return 'T3';
+  return '?';
+}
+function tierCost(t) { return t === '解锁' ? 0 : t === 'T1' ? 1 : t === 'T2' ? 2 : 5; }
+
+// 某个英雄的四个技能（按 1/2/3/4 顺序，第 4 个是大招）
+function heroSkills(heroId) {
+  return (M.skills && (M.skills[String(heroId)] || M.skills[heroId])) || [];
+}
+function isUltSkill(e, abilityId) {
+  var arr = heroSkills(e.heroId);
+  if (arr.length < 4) return false;
+  return arr[3] && arr[3].abilityId === abilityId;
+}
+// 把 ability_order 还原成 [{aid, tier, level}]
+function computePlacements(e, ch) {
+  var spent = 0, unlockUsed = 0, ultUsed = false, out = [];
+  ch.forEach(function (c) {
+    var t = tierOfChange(c);
+    var cost = tierCost(t);
+    var L;
+    if (t === '解锁') {
+      if (isUltSkill(e, c.ability_id)) { L = ULT_SLOT; ultUsed = true; }
+      else {
+        // 注意：UNLOCK_SLOTS[0] 是 0，不能用 || 兜底（0 是合法值）
+        var slot = UNLOCK_SLOTS[unlockUsed];
+        L = (slot === undefined ? UNLOCK_SLOTS[UNLOCK_SLOTS.length - 1] : slot);
+        unlockUsed++;
+      }
+    } else {
+      L = 0;
+      while (L < MAX_LEVEL && PROG_POINTS[L] - spent < cost) L++;
+    }
+    out.push({ aid: c.ability_id, tier: t, level: L });
+    spent += cost;
+  });
+  return out;
+}
+// 从 placements 重建 ability_order
+function placementsToOrder(places) {
+  var sorted = places.slice().sort(function (a, b) { return a.level - b.level; });
+  return sorted.map(function (x) {
+    var delta = x.tier === '解锁' ? -1 : x.tier === 'T1' ? -1 : x.tier === 'T2' ? -2 : -5;
+    var type = x.tier === '解锁' ? 2 : 1;
+    return { ability_id: x.aid, currency_type: type, delta: delta };
+  });
+}
+function renderSkillTable(e, b, ch) {
+  var places = computePlacements(e, ch);
+  var skills = heroSkills(e.heroId);
+  var rows = skills.slice();
+  // 兜底：数据里出现了不在英雄技能表里的 ability_id
+  ch.forEach(function (c) {
+    if (!rows.some(function (s) { return s.abilityId === c.ability_id; })) {
+      rows.push({ abilityId: c.ability_id, name: skillName(e, c.ability_id) || ('技能 ' + c.ability_id) });
+    }
+  });
+  if (!rows.length) return '<div class="none">没有技能数据</div>';
+
+  // 表头始终画满（0 级到满级），保证没加点时也能当参考表看
+  var maxL = MAX_LEVEL;
+  places.forEach(function (x) { if (x.level > maxL) maxL = x.level; });
+
+  var out = [];
+  out.push('<div class="ao-wrap"><table class="ao2"><thead>');
+  out.push('<tr class="ref"><th class="rowh">魂魄</th>');
+  for (var L = 0; L <= maxL; L++) out.push('<th>' + esc(PROG_SOULS[L] || '') + '</th>');
+  out.push('</tr>');
+  out.push('<tr class="ref"><th class="rowh">恩赐等级</th>');
+  for (L = 0; L <= maxL; L++) out.push('<th>' + L + '</th>');
+  out.push('</tr>');
+  out.push('<tr class="ref"><th class="rowh">技能点总数</th>');
+  for (L = 0; L <= maxL; L++) {
+    var label = PROG_POINTS[L];
+    if (L === 0) label = '解锁1';
+    else if (L === 2) label = '解锁2';
+    else if (L === 4) label = '解锁3';
+    else if (L === ULT_SLOT) label = '大招';
+    out.push('<th>' + esc(label) + '</th>');
+  }
+  out.push('</tr></thead><tbody>');
+
+  var clsOf = { '解锁': 'unlock', 'T1': 't1', 'T2': 't2', 'T3': 't3' };
+  var COST = { 'T1': 1, 'T2': 2, 'T3': 5 };
+  rows.forEach(function (s) {
+    out.push('<tr><td class="rowh"><button class="skill-btn" data-act="skill-add" data-skill="' + s.abilityId + '" title="点击：给这个技能加下一级">' + esc(s.name || s.abilityId) + '</button></td>');
+    var cells = {};
+    places.forEach(function (x) { if (x.aid === s.abilityId) cells[x.level] = x.tier; });
+    for (L = 0; L <= maxL; L++) {
+      var t = cells[L];
+      if (!t) { out.push('<td></td>'); continue; }
+      var cls = clsOf[t] || '';
+      var inner;
+      if (t === '解锁') {
+        // 大招的解锁与其他技能解锁统一表现，只显示紫色技能点图标
+        inner = '<span class="pk-cell unlock"><i class="pt-ico"></i></span>';
+      } else {
+        inner = '<span class="pk-cell up"><i class="pt-ico"></i><b>' + (COST[t] || '') + '</b></span>';
+      }
+      out.push('<td class="' + cls + '">' + inner + '</td>');
+    }
+    out.push('</tr>');
+  });
+  out.push('</tbody></table></div>');
+  return out.join('');
+}
+
+// 点击技能名：添加下一级（解锁 → T1 → T2 → T3），必要时向右空出格子
+function addSkillTier(abilityId) {
+  var e = entry(); if (!e || !e.build) return;
+  var b = e.build;
+  b.details = b.details || {};
+  var ao = b.details.ability_order;
+  if (!ao) { ao = {}; b.details.ability_order = ao; }
+  if (!ao.currency_changes) ao.currency_changes = [];
+  var ch = ao.currency_changes;
+
+  var places = computePlacements(e, ch);
+  var isUlt = isUltSkill(e, abilityId);
+  var mine = places.filter(function (x) { return x.aid === abilityId; });
+  var nextTier;
+  if (!mine.some(function (x) { return x.tier === '解锁'; })) nextTier = '解锁';
+  else if (!mine.some(function (x) { return x.tier === 'T1'; })) nextTier = 'T1';
+  else if (!mine.some(function (x) { return x.tier === 'T2'; })) nextTier = 'T2';
+  else if (!mine.some(function (x) { return x.tier === 'T3'; })) nextTier = 'T3';
+  else { status('这个技能已经点满了', 'err'); return; }
+
+  var spent = 0;
+  places.forEach(function (x) { spent += tierCost(x.tier); });
+  var level;
+  if (nextTier === '解锁') {
+    if (isUlt) level = ULT_SLOT;
+    else {
+      var usedUnlocks = places.filter(function (x) { return x.tier === '解锁' && !isUltSkill(e, x.aid); }).length;
+      var slot = UNLOCK_SLOTS[usedUnlocks];
+      level = (slot === undefined ? UNLOCK_SLOTS[UNLOCK_SLOTS.length - 1] : slot);
+    }
+  } else {
+    var cost = tierCost(nextTier);
+    level = 0;
+    while (level < MAX_LEVEL && PROG_POINTS[level] - spent < cost) level++;
+    if (PROG_POINTS[level] - spent < cost) { status('技能点不够了：要先攒够 ' + cost + ' 点', 'err'); return; }
+  }
+  places.push({ aid: abilityId, tier: nextTier, level: level });
+  ao.currency_changes = placementsToOrder(places);
+  markDirty(); render();
+}
+
+// 注释框按内容自动增高（过长时换行）
+function autoGrowNotes() {
+  var list = $('editor').querySelectorAll('textarea.note');
+  for (var i = 0; i < list.length; i++) {
+    var t = list[i];
+    t.style.height = 'auto';
+    t.style.height = Math.max(26, t.scrollHeight) + 'px';
+  }
+}
+
+function render() { renderList(); renderEditor(); }
+
+async function doLoad(file) {
+  status('加载中…', '');
+  var r = await fetch('/api/state?file=' + encodeURIComponent(file));
+  var j = await r.json();
+  if (j.error) { status(j.error, 'err'); return; }
+  M = j;
+  ITEM = {};
+  (M.items || []).forEach(function (x) { ITEM[x.id] = x; });
+  selKey = null;
+  dirty = false;
+  document.title = 'Deadlock 配装编辑器';
+  $('path').value = M.file;
+  // 套用配置文件里记住的过滤器与排序
+  var ui = M.ui || {};
+  if ($('onlyOfficial')) $('onlyOfficial').checked = ui.onlyOfficial !== false;
+  if ($('onlyWithBuilds')) $('onlyWithBuilds').checked = ui.onlyWithBuilds !== false;
+  if (typeof ui.heroSort === 'number') heroSort = Math.max(0, Math.min(3, ui.heroSort));
+  if (typeof ui.buildSort === 'number') buildSort = Math.max(0, Math.min(3, ui.buildSort));
+  openGroups = Object.assign({}, ui.openGroups || {});
+  render();
+  var ok = M.entries.filter(function (e) { return e.parsed; }).length;
+  var hidden = M.entries.length - visibleEntries().length;
+  status('可见 ' + visibleEntries().length + ' 条（隐藏 ' + hidden + ' 条上次使用），可编辑 ' + ok + ' 条 · ' + (M.format === 'binary' ? '二进制' : '文本') + ' KV3', 'ok');
+}
+
+async function doSave() {
+  if (!M) return;
+  var counts = {};
+  M.entries.forEach(function (e) { counts[e.section] = (counts[e.section] || 0) + 1; });
+  var summary = Object.keys(counts).map(function (k) { return k + ' ' + counts[k] + ' 条'; }).join('、');
+  var msg = '即将写入：' + M.file + '\n\n' + summary + '（共 ' + M.entries.length + ' 条）\n原文件会先备份到编辑器目录的 backups\\ 下。\n\n确定保存？';
+  if (!confirm(msg)) return;
+  status('保存中…', '');
+  var r = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(M) });
+  var j = await r.json();
+  if (j.error) {
+    if (String(j.error).indexOf('\n') >= 0) { alert(j.error); status('保存被拒绝：存在重复装备', 'err'); }
+    else status(j.error, 'err');
+    return;
+  }
+  dirty = false; document.title = 'Deadlock 配装编辑器';
+  status('已保存 · ' + j.counts + ' 条 · 备份 ' + (j.backup ? j.backup.split('\\').pop() : '无') + ' · 启动游戏后生效', 'ok');
+}
+
+async function doPickFile() {
+  status('正在检测 Steam 账号…', '');
+  var data;
+  try {
+    var r = await fetch('/api/profiles');
+    data = await r.json();
+  } catch (e) { status('无法读取 Steam 账号列表', 'err'); return; }
+  if (data.error) { status(data.error, 'err'); return; }
+  var rows = [];
+  (data.accounts || []).forEach(function (a) {
+    rows.push({
+      label: (a.persona || '未知用户') + '  (' + a.steamId3 + ')',
+      sub: a.exists ? '已有配装文件' : '尚未生成配装文件（先在游戏里进一次配装界面）',
+      file: a.file,
+      exists: a.exists,
+    });
+  });
+  rows.push({ label: '浏览本机文件…', sub: '打开系统文件选择框', browse: true });
+  if (!rows.length) rows.push({ label: '浏览本机文件…', sub: '', browse: true });
+  status(data.accounts && data.accounts.length ? ('检测到 ' + data.accounts.length + ' 个 Steam 账号') : '未检测到 Steam 账号，可手动选择文件', 'ok');
+  openSelDialog('选择配装文件', rows, async function (i) {
+    var row = rows[i];
+    if (row.browse) {
+      status('等待文件选择…', '');
+      try {
+        var rb = await fetch('/api/browse');
+        var jb = await rb.json();
+        if (jb.error) { status(jb.error, 'err'); return; }
+        if (jb.cancelled) { status('已取消', ''); return; }
+        if (dirty && !confirm('丢弃未保存的修改？')) return;
+        doLoad(jb.file);
+      } catch (e) { status('打开文件选择框失败', 'err'); }
+      return;
+    }
+    if (!row.exists) { status('该账号还没有配装文件：' + row.file, 'err'); return; }
+    if (dirty && !confirm('丢弃未保存的修改？')) return;
+    doLoad(row.file);
+  });
+}
+async function doPickBackupDir() {
+  status('等待选择文件夹…', '');
+  var r, j;
+  try { r = await fetch('/api/pick-folder'); j = await r.json(); }
+  catch (e) { status('无法打开文件夹选择框', 'err'); return; }
+  if (j.error) { status(j.error, 'err'); return; }
+  if (j.cancelled) { status('已取消', ''); return; }
+  var cur = (M && M.backupDir) ? M.backupDir : '(默认 editor\\backups)';
+  askConfirm('把备份文件夹从：\n' + cur + '\n\n改为：\n' + j.dir + '\n\n旧备份文件会自动迁移到新位置。', '设置备份路径').then(async function (ok) {
+    if (!ok) return;
+    status('正在迁移备份…', '');
+    var r2 = await fetch('/api/backupdir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dir: j.dir }) });
+    var j2 = await r2.json();
+    if (j2.error) { status(j2.error, 'err'); return; }
+    if (M) M.backupDir = j2.dir;
+    var extra = j2.unchanged ? '（路径未变化）' : (j2.migrated ? ' · 已迁移 ' + j2.migrated + ' 个备份' : ' · 没有需要迁移的备份');
+    if (j2.skipped) extra += ' · ' + j2.skipped + ' 个迁移失败';
+    status('备份路径已设为 ' + j2.dir + extra, 'ok');
+  });
+}
+$('backupDirBtn').addEventListener('click', doPickBackupDir);
+$('pickFile').addEventListener('click', doPickFile);
+$('save').addEventListener('click', doSave);
+$('reload').addEventListener('click', function () { if (dirty && !confirm('丢弃未保存的修改？')) return; doLoad($('path').value); });
+$('search').addEventListener('input', function (e) { filter = e.target.value; renderList(); });
+$('list').addEventListener('toggle', function (e) {
+  var d = e.target;
+  if (!d || !d.classList || !d.classList.contains('group')) return;
+  var key = d.getAttribute('data-hero');
+  if (d.open) openGroups[key] = true; else delete openGroups[key];
+  persistUi();
+}, true);
+$('list').addEventListener('click', function (e) {
+  var st = e.target.closest('[data-fav]');
+  if (st) {
+    e.preventDefault(); e.stopPropagation();
+    var target = M.entries.filter(function (x) { return x.key === st.getAttribute('data-fav'); })[0];
+    if (target) toggleFav(target);
+    return;
+  }
+  var it = e.target.closest('.item'); if (!it) return;
+  selKey = it.getAttribute('data-key'); render();
+});
+document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); doSave(); } });
+$('editor').addEventListener('input', function (ev) {
+  var t = ev.target, p = t.getAttribute('data-path'); if (!p) return;
+  var e = entry(); if (!e || !e.build) return;
+  var type = t.getAttribute('data-type'), v;
+  if (type === 'bool') v = t.checked; else if (type === 'num') v = t.value === '' ? 0 : Number(t.value); else v = t.value;
+  var parts = p.split('.'), o = e;
+  for (var i = 0; i < parts.length - 1; i++) o = o[parts[i]];
+  o[parts[parts.length - 1]] = v;
+  if (t.classList.contains('note')) { t.style.height = 'auto'; t.style.height = Math.max(26, t.scrollHeight) + 'px'; }
+  markDirty();
+  if (p === 'build.name') { var tl = $('editor').querySelector('.head .title'); if (tl) tl.textContent = v || '(未命名)'; renderList(); }
+});
+$('editor').addEventListener('click', function (ev) {
+  var btn = ev.target.closest('button[data-act]'); if (!btn) return;
+  var e = entry(); if (!e || !e.build) return;
+  var b = e.build, act = btn.getAttribute('data-act'), ci = Number(btn.getAttribute('data-c')), mi = Number(btn.getAttribute('data-m'));
+  if (act === 'cat-add') { b.details = b.details || {}; b.details.mod_categories = cats(b); b.details.mod_categories.push({ mods: [], name: '新类别', description: '', width: 328.5, height: 176.25 }); }
+  else if (act === 'cat-del') { cats(b).splice(ci, 1); }
+  else if (act === 'mod-add') { openPicker('add', ci, -1); return; }
+  else if (act === 'mod-pick') { openPicker('replace', ci, Number(btn.getAttribute('data-m'))); return; }
+  else if (act === 'mod-del') { mods(cats(b)[ci]).splice(mi, 1); }
+  else if (act === 'skill-add') { addSkillTier(Number(btn.getAttribute('data-skill'))); return; }
+  else if (act === 'skill-clear') {
+    var target = e;
+    askConfirm('清空「' + (target.build.name || ('#' + target.buildId)) + '」的所有技能点解锁与升级？\n\n保存前仍可点「重新加载」撤销。', '清空技能点').then(function (ok) {
+      if (!ok) return;
+      target.build.details = target.build.details || {};
+      target.build.details.ability_order = {};   // 与游戏里“未加点”的写法一致
+      markDirty(); render();
+    });
+    return;
+  }
+  else return;
+  markDirty(); render();
+});
+// 本配装里已经用到的装备（跨所有类别），用于在选择器里禁用重复项
+function usedIdsOf(e) {
+  var set = {};
+  if (!e || !e.build) return set;
+  cats(e.build).forEach(function (c) { mods(c).forEach(function (m) { if (m && m.ability_id) set[m.ability_id] = true; }); });
+  return set;
+}
+function openPicker(mode, ci, mi) {
+  var e = entry(); if (!e || !e.build) return;
+  var c = cats(e.build)[ci]; if (!c) return;
+  picker.mode = mode; picker.ci = ci; picker.mi = mi; picker.sel = null; picker.tab = '武器';
+  picker.used = usedIdsOf(e);
+  if (mode === 'replace') {
+    var cur = (mods(c)[mi] || {}).ability_id;
+    picker.sel = cur || null;
+    if (cur) delete picker.used[cur]; // 被替换的这一格不算占用
+    if (cur && ITEM[cur]) picker.tab = ITEM[cur].cat;
+  }
+  picker.open = true;
+  $('pk-title').textContent = (mode === 'add' ? '添加装备' : '替换装备');
+  $('picker').hidden = false;
+  renderPicker();
+}
+function closePicker() { picker.open = false; $('picker').hidden = true; }
+function renderPicker() {
+  $('picker').setAttribute('data-cat', picker.tab);
+  Array.prototype.forEach.call(document.querySelectorAll('.pk-tab'), function (t) {
+    t.classList.toggle('active', t.getAttribute('data-tab') === picker.tab);
+  });
+  var out = [];
+  for (var tier = 1; tier <= 4; tier++) {
+    var list = (M.items || []).filter(function (x) { return x.cat === picker.tab && x.tier === tier; });
+    out.push('<div class="pk-tier"><div class="pk-tier-h">' + esc(picker.tab) + ROMAN[tier - 1] + ' · ' + list.length + ' 件</div><div class="pk-items">');
+    list.forEach(function (x) {
+      var dup = !!(picker.used && picker.used[x.id]);
+      out.push('<button class="pk-item' + (x.id === picker.sel ? ' sel' : '') + (dup ? ' disabled' : '') +
+        '" data-id="' + x.id + '"' + (dup ? ' disabled title="本配装已包含这件装备"' : '') + '>' + esc(x.name) + '</button>');
+    });
+    if (!list.length) out.push('<span class="none">无</span>');
+    out.push('</div></div>');
+  }
+  $('pk-body').innerHTML = out.join('');
+  $('pk-ok').disabled = !picker.sel;
+}
+function applyPicker() {
+  if (!picker.sel) return;
+  var e = entry(); if (!e || !e.build) return;
+  var c = cats(e.build)[picker.ci]; if (!c) return;
+  c.mods = mods(c);
+  if (picker.mode === 'add') c.mods.push({ ability_id: picker.sel });
+  else { if (!c.mods[picker.mi]) c.mods[picker.mi] = {}; c.mods[picker.mi].ability_id = picker.sel; }
+  closePicker();
+  markDirty(); render();
+}
+Array.prototype.forEach.call(document.querySelectorAll('.pk-tab'), function (t) {
+  t.addEventListener('click', function () { picker.tab = t.getAttribute('data-tab'); renderPicker(); });
+});
+$('pk-body').addEventListener('click', function (ev) {
+  var b = ev.target.closest('.pk-item'); if (!b || b.disabled) return;
+  picker.sel = Number(b.getAttribute('data-id'));
+  // 只更新高亮，不重绘：重绘会替换 DOM 节点，导致浏览器无法识别下一次 click 为 dblclick
+  Array.prototype.forEach.call(document.querySelectorAll('.pk-item.sel'), function (x) { x.classList.remove('sel'); });
+  b.classList.add('sel');
+  $('pk-ok').disabled = !picker.sel;
+});
+$('pk-body').addEventListener('dblclick', function (ev) {
+  var b = ev.target.closest('.pk-item'); if (!b || b.disabled) return;
+  if (ev.preventDefault) ev.preventDefault();
+  picker.sel = Number(b.getAttribute('data-id'));
+  applyPicker();
+});
+$('pk-ok').addEventListener('click', applyPicker);
+$('pk-cancel').addEventListener('click', closePicker);
+$('pk-x').addEventListener('click', closePicker);
+$('picker').addEventListener('click', function (ev) { if (ev.target === $('picker')) closePicker(); });
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Escape') return;
+  if (!$('confirm').hidden) { closeConfirm(false); return; }
+  if (picker.open) closePicker();
+});
+
+window.addEventListener('resize', autoGrowNotes);
+window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+// ---------------- 右键菜单 ----------------
+var ctxKey = null;
+function entryByKey(k) { return M.entries.filter(function (x) { return x.key === k; })[0]; }
+// 新配装 ID：从 2 开始往上找第一个没被占用的号（1 不分配，游戏自身也从 2 起）
+function nextBuildId() {
+  var used = {};
+  (M.entries || []).forEach(function (e) {
+    var id = e.build && e.build.hero_build_id;
+    if (typeof id === 'number') used[id] = true;
+  });
+  for (var n = 2; n < 100000; n++) { if (!used[n]) return n; }
+  return 100000;
+}
+function closeCtx() { var el = $('ctx'); if (el) el.hidden = true; ctxKey = null; }
+
+// 通用确认弹窗
+var cfResolve = null;
+function askConfirm(text, title) {
+  return new Promise(function (resolve) {
+    cfResolve = resolve;
+    $('cf-title').textContent = title || '提示';
+    $('cf-text').textContent = text;
+    $('confirm').hidden = false;
+  });
+}
+function closeConfirm(val) {
+  var r = cfResolve; cfResolve = null;
+  $('confirm').hidden = true;
+  if (r) r(val);
+}
+$('cf-ok').addEventListener('click', function () { closeConfirm(true); });
+$('cf-cancel').addEventListener('click', function () { closeConfirm(false); });
+$('cf-x').addEventListener('click', function () { closeConfirm(false); });
+$('confirm').addEventListener('click', function (ev) { if (ev.target === $('confirm')) closeConfirm(false); });
+function openCtx(e, x, y) {
+  ctxKey = e.key;
+  var canEdit = !!e.build;
+  var html = [];
+  html.push('<div class="mi' + (canEdit ? '' : ' disabled') + '" data-act="copy">复制</div>');
+  var subs = heroCatalog($('onlyOfficial') && $('onlyOfficial').checked)
+    .filter(function (h) { return h.heroField !== e.heroId; })
+    .sort(heroCmpRaw)
+    .map(function (h) {
+    var d = heroLabelOf(h);
+    return '<div class="mi" data-send="' + h.heroField + '"><span>' + esc(d.label) + '</span><span class="arrow">' + esc(d.en || '') + '</span></div>';
+  }).join('');
+  html.push('<div class="mi sub' + (canEdit ? '' : ' disabled') + '"><span>发送到其他英雄</span><span class="arrow">›</span><div class="submenu">' + subs + '</div></div>');
+  html.push('<div class="mi" data-act="delete">删除</div>');
+  var el = $('ctx');
+  el.innerHTML = html.join('');
+  el.hidden = false;
+  el.style.left = '0px'; el.style.top = '0px';
+  var w = el.offsetWidth, hh = el.offsetHeight;
+  el.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 8)) + 'px';
+  el.style.top = Math.max(4, Math.min(y, window.innerHeight - hh - 8)) + 'px';
+}
+function doCopy() {
+  var e = entryByKey(ctxKey); if (!e || !e.build) return;
+  var clone = JSON.parse(JSON.stringify(e));
+  clone.key = 'new:' + Date.now() + ':' + Math.floor(Math.random() * 1000000);
+  clone.build.hero_build_id = nextBuildId();
+  clone.buildId = clone.build.hero_build_id;
+  M.entries.push(clone);
+  closeCtx(); markDirty(); render();
+}
+function doSendTo(hid) {
+  var e = entryByKey(ctxKey); if (!e || !e.build) return;
+  closeCtx();
+  askConfirm('发送给其他英雄时，会清空技能加点顺序，以及装备上设置的强化技能。\n建议先复制再发送副本。', '发送到其他英雄').then(function (ok) {
+    if (!ok) return;
+    var h = (M.heroes || []).filter(function (x) { return x.heroField === hid; })[0];
+    e.build.hero_id = hid;
+    e.heroId = hid;
+    e.heroZh = h ? (h.zhName || null) : null;
+    e.heroEn = h ? (h.englishName || null) : null;
+    e.heroKey = h ? h.heroKey : null;
+    e.heroName = h ? (h.zhName || h.englishName || h.heroKey) : null;
+    // 清空技能加点：参考空配装 #7 的写法 —— details 里保留一个空的 ability_order 消息
+    e.build.details = e.build.details || {};
+    e.build.details.ability_order = {};
+    // 清空装备上的“强化技能”指向，避免 A 英雄的装备强化 B 英雄的技能
+    (e.build.details.mod_categories || []).forEach(function (c) {
+      (c.mods || []).forEach(function (m) { delete m.imbue_target_ability_id; });
+    });
+    markDirty(); render();
+  });
+}
+function doDeleteKey(k) {
+  var e = entryByKey(k); if (!e) return;
+  if (!confirm('删除「' + (e.title || e.buildId) + '」？保存后生效。')) return;
+  M.entries = M.entries.filter(function (x) { return x.key !== e.key; });
+  if (selKey === e.key) selKey = null;
+  closeCtx(); markDirty(); render();
+}
+$('list').addEventListener('contextmenu', function (ev) {
+  var it = ev.target.closest('.item'); if (!it) return;
+  ev.preventDefault();
+  var e = entryByKey(it.getAttribute('data-key')); if (!e) return;
+  openCtx(e, ev.clientX, ev.clientY);
+});
+$('ctx').addEventListener('click', function (ev) {
+  var mi = ev.target.closest('.mi'); if (!mi || mi.classList.contains('disabled')) return;
+  var send = mi.getAttribute('data-send');
+  if (send != null) { doSendTo(Number(send)); return; }
+  var act = mi.getAttribute('data-act');
+  if (act === 'copy') doCopy();
+  else if (act === 'delete') doDeleteKey(ctxKey);
+});
+document.addEventListener('mousedown', function (ev) { var c = $('ctx'); if (c && !c.hidden && !ev.target.closest('#ctx')) closeCtx(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeCtx(); });
+window.addEventListener('blur', closeCtx);
+$('list').addEventListener('scroll', closeCtx);
+function persistUi() {
+  try {
+    fetch('/api/ui', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        onlyOfficial: $('onlyOfficial').checked,
+        onlyWithBuilds: $('onlyWithBuilds').checked,
+        heroSort: heroSort,
+        buildSort: buildSort,
+        openGroups: openGroups,
+      }),
+    });
+  } catch (e) { /* 保存失败不影响使用 */ }
+}
+$('onlyWithBuilds').addEventListener('change', function () { renderList(); persistUi(); });
+$('onlyOfficial').addEventListener('change', function () { renderList(); persistUi(); });
+$('sortHero').addEventListener('click', function () { heroSort = (heroSort + 1) % 4; renderList(); persistUi(); });
+$('sortBuild').addEventListener('click', function () { buildSort = (buildSort + 1) % 4; renderList(); persistUi(); });
+
+// ---------------- 装备右键菜单：改变顺位 / 发送到其他类别 ----------------
+var ictxTarget = null;
+function openItemCtx(ev, ci, mi) {
+  ictxTarget = { ci: ci, mi: mi };
+  var el = $('ictx');
+  el.innerHTML = '<div class="mi" data-act="pos">改变顺位</div><div class="mi" data-act="cat">发送到其他类别</div>';
+  el.hidden = false;
+  el.style.left = '0px'; el.style.top = '0px';
+  var w = el.offsetWidth, hh = el.offsetHeight;
+  el.style.left = Math.max(4, Math.min(ev.clientX, window.innerWidth - w - 8)) + 'px';
+  el.style.top = Math.max(4, Math.min(ev.clientY, window.innerHeight - hh - 8)) + 'px';
+}
+function closeItemCtx() { var el = $('ictx'); if (el) el.hidden = true; ictxTarget = null; }
+
+var selRows = [], selPick = -1, selOnOk = null;
+function openSelDialog(title, rows, onOk) {
+  selRows = rows; selPick = -1; selOnOk = onOk;
+  $('sel-title').textContent = title;
+  renderSel();
+  $('sel').hidden = false;
+}
+function closeSelDialog() { $('sel').hidden = true; selRows = []; selPick = -1; selOnOk = null; }
+function renderSel() {
+  var out = [];
+  selRows.forEach(function (r, i) {
+    out.push('<div class="sel-row' + (i === selPick ? ' sel' : '') + (r.disabled ? ' disabled' : '') + '" data-i="' + i + '">' +
+      '<span>' + esc(r.label) + '</span>' + (r.sub ? '<span class="dim">' + esc(r.sub) + '</span>' : '') + '</div>');
+  });
+  if (!out.length) out.push('<div class="none" style="padding:12px">没有可选项</div>');
+  $('sel-body').innerHTML = out.join('');
+  $('sel-ok').disabled = selPick < 0 || !!(selRows[selPick] && selRows[selPick].disabled);
+}
+function acceptSel() {
+  if (selPick < 0 || (selRows[selPick] && selRows[selPick].disabled)) return;
+  var cb = selOnOk, idx = selPick;
+  closeSelDialog();
+  if (cb) cb(idx);
+}
+$('sel-body').addEventListener('click', function (ev) {
+  var row = ev.target.closest('.sel-row'); if (!row) return;
+  selPick = Number(row.getAttribute('data-i'));
+  // 只就地更新高亮，不重绘：重绘会替换 DOM 节点，浏览器就无法把下一次点击识别成 dblclick
+  Array.prototype.forEach.call($('sel-body').querySelectorAll('.sel-row.sel'), function (x) { x.classList.remove('sel'); });
+  row.classList.add('sel');
+  $('sel-ok').disabled = selPick < 0 || !!(selRows[selPick] && selRows[selPick].disabled);
+});
+$('sel-body').addEventListener('dblclick', function (ev) {
+  var row = ev.target.closest('.sel-row'); if (!row) return;
+  selPick = Number(row.getAttribute('data-i'));
+  acceptSel();
+});
+$('sel-ok').addEventListener('click', acceptSel);
+$('sel-cancel').addEventListener('click', closeSelDialog);
+$('sel-x').addEventListener('click', closeSelDialog);
+$('sel').addEventListener('click', function (ev) { if (ev.target === $('sel')) closeSelDialog(); });
+
+// 装备行右键
+$('editor').addEventListener('contextmenu', function (ev) {
+  var btn = ev.target.closest('button.item-name'); if (!btn) return;
+  ev.preventDefault();
+  openItemCtx(ev, Number(btn.getAttribute('data-c')), Number(btn.getAttribute('data-m')));
+});
+$('ictx').addEventListener('click', function (ev) {
+  var mi = ev.target.closest('.mi'); if (!mi) return;
+  var act = mi.getAttribute('data-act');
+  var t = ictxTarget;
+  closeItemCtx();
+  if (!t) return;
+  var e = entry(); if (!e || !e.build) return;
+  var c = cats(e.build)[t.ci]; if (!c) return;
+  var list = mods(c);
+  if (act === 'pos') {
+    var rows = list.map(function (m, i) {
+      var it = ITEM[m.ability_id];
+      return { label: (i + 1) + '. ' + (it ? it.name : ('未知装备 #' + m.ability_id)), sub: i === t.mi ? '当前' : '' };
+    });
+    openSelDialog('改变顺位：选择要占据的位置', rows, function (to) {
+      if (to === t.mi) return;
+      // 语义：把当前装备放到目标装备的位置，目标及其后的装备各后移一位。
+      // 因为先删除了自己，若目标在后方，插入点要减 1（否则会多跨过一位，变成"交换"）。
+      var item = list.splice(t.mi, 1)[0];
+      var ins = to > t.mi ? to - 1 : to;
+      list.splice(ins, 0, item);
+      markDirty(); render();
+    });
+  } else if (act === 'cat') {
+    var cats_ = cats(e.build);
+    var rows2 = cats_.map(function (cc, i) {
+      var n = mods(cc).length;
+      return { label: (cc.name || '(未命名类别)'), sub: n + ' 件' + (i === t.ci ? ' · 当前类别' : '') };
+    });
+    openSelDialog('发送到其他类别', rows2, function (to) {
+      if (to === t.ci) return;
+      var item2 = mods(cats_[t.ci]).splice(t.mi, 1)[0];
+      var dest = cats_[to];
+      if (!dest.mods) dest.mods = [];
+      dest.mods.push(item2);
+      markDirty(); render();
+    });
+  }
+});
+document.addEventListener('mousedown', function (ev) { var c = $('ictx'); if (c && !c.hidden && !ev.target.closest('#ictx')) closeItemCtx(); });
+document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (!$('sel').hidden) closeSelDialog(); else closeItemCtx(); });
+window.addEventListener('blur', closeItemCtx);
+$('list').addEventListener('scroll', closeItemCtx);
+$('editor').addEventListener('scroll', closeItemCtx);
+
+doLoad($('path').value || '');
+</script>
+</body>
+</html>

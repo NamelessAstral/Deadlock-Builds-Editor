@@ -1,0 +1,40 @@
+{
+  "sources": {
+    "assets": [
+      "https://api.deadlock-api.com/v1/assets/items",
+      "https://api.deadlock-api.com/v1/assets/heroes"
+    ],
+    "localization": "<Steam>/steamapps/common/Deadlock/game/citadel (auto-detected)"
+  },
+  "fetchedAt": "2026-12-05T04:49:59.049Z",
+  "counts": {
+    "heroes": 65,
+    "playableHeroes": 44,
+    "standardItems": 156,
+    "standardItemsByCategory": {
+      "Weapon": 53,
+      "Vitality": 54,
+      "Spirit": 49
+    },
+    "excludedItems": 94,
+    "excludedByReason": {
+      "tier5StreetBrawl": 23,
+      "notShopable": 71
+    },
+    "abilitiesWithId": 176,
+    "imbueItems": 9,
+    "activeItems": 44
+  },
+  "rules": {
+    "playable": "development_state === \"release\"",
+    "standardItems": "type=upgrade 且 shopable=true 且 item_tier<=4",
+    "abilityId": "deadlock-api assets 的 id 字段（与游戏 VData 一致，非哈希推算）",
+    "names": "英文名取自 deadlock-api，中文名取自本机游戏本地化 schinese"
+  },
+  "nameCoverage": {
+    "heroesZh": "64/65",
+    "abilitiesZh": "176/176",
+    "itemsZh": "156/156"
+  },
+  "warnings": []
+}

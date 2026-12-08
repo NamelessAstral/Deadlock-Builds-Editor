@@ -1,0 +1,522 @@
+[
+  {
+    "heroField": 1,
+    "heroKey": "hero_inferno",
+    "englishName": "Infernus",
+    "zhName": "炽焱",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 2,
+    "heroKey": "hero_gigawatt",
+    "englishName": "Seven",
+    "zhName": "柒",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 3,
+    "heroKey": "hero_hornet",
+    "englishName": "Vindicta",
+    "zhName": "薇妲",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 4,
+    "heroKey": "hero_ghost",
+    "englishName": "Lady Geist",
+    "zhName": "盖斯特夫人",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 6,
+    "heroKey": "hero_atlas",
+    "englishName": "Abrams",
+    "zhName": "亚伯兰",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 7,
+    "heroKey": "hero_wraith",
+    "englishName": "Wraith",
+    "zhName": "灵魅",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 8,
+    "heroKey": "hero_forge",
+    "englishName": "McGinnis",
+    "zhName": "麦金妮",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 10,
+    "heroKey": "hero_chrono",
+    "englishName": "Paradox",
+    "zhName": "悖论",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 11,
+    "heroKey": "hero_dynamo",
+    "englishName": "Dynamo",
+    "zhName": "奇能",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 12,
+    "heroKey": "hero_kelvin",
+    "englishName": "Kelvin",
+    "zhName": "开尔文",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 13,
+    "heroKey": "hero_haze",
+    "englishName": "Haze",
+    "zhName": "岚梦",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 14,
+    "heroKey": "hero_astro",
+    "englishName": "Holliday",
+    "zhName": "哈雷黛",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 15,
+    "heroKey": "hero_bebop",
+    "englishName": "Bebop",
+    "zhName": "比波普",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 16,
+    "heroKey": "hero_nano",
+    "englishName": "Calico",
+    "zhName": "卡厉可",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 17,
+    "heroKey": "hero_orion",
+    "englishName": "Grey Talon",
+    "zhName": "灰爪",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 18,
+    "heroKey": "hero_krill",
+    "englishName": "Mo & Krill",
+    "zhName": "莫克双雄",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 19,
+    "heroKey": "hero_shiv",
+    "englishName": "Shiv",
+    "zhName": "希弗",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 20,
+    "heroKey": "hero_tengu",
+    "englishName": "Ivy",
+    "zhName": "青藤",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 21,
+    "heroKey": "hero_kali",
+    "englishName": "Kali",
+    "zhName": "Kali",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 25,
+    "heroKey": "hero_warden",
+    "englishName": "Warden",
+    "zhName": "沃督",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 27,
+    "heroKey": "hero_yamato",
+    "englishName": "Yamato",
+    "zhName": "大和",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 31,
+    "heroKey": "hero_lash",
+    "englishName": "Lash",
+    "zhName": "劳什",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 35,
+    "heroKey": "hero_viscous",
+    "englishName": "Viscous",
+    "zhName": "魔液",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 38,
+    "heroKey": "hero_gunslinger",
+    "englishName": "Gunslinger",
+    "zhName": "Gunslinger",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 39,
+    "heroKey": "hero_yakuza",
+    "englishName": "The Boss",
+    "zhName": "Boss",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 48,
+    "heroKey": "hero_wrecker",
+    "englishName": "Wrecker",
+    "zhName": "破坏王",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 49,
+    "heroKey": "hero_rutger",
+    "englishName": "Rutger",
+    "zhName": "Rutger",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 50,
+    "heroKey": "hero_synth",
+    "englishName": "Pocket",
+    "zhName": "口袋",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 51,
+    "heroKey": "hero_thumper",
+    "englishName": "Thumper",
+    "zhName": "Thumper",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 52,
+    "heroKey": "hero_mirage",
+    "englishName": "Mirage",
+    "zhName": "蜃景",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 53,
+    "heroKey": "hero_slork",
+    "englishName": "Fathom",
+    "zhName": "海魇",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 54,
+    "heroKey": "hero_cadence",
+    "englishName": "Cadence",
+    "zhName": "Cadence",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 56,
+    "heroKey": "hero_bomber",
+    "englishName": "Bomber",
+    "zhName": "Bomber",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 57,
+    "heroKey": "hero_shieldguy",
+    "englishName": "Shield Guy",
+    "zhName": "盾男",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 58,
+    "heroKey": "hero_viper",
+    "englishName": "Vyper",
+    "zhName": "蝰邪",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 59,
+    "heroKey": "hero_vandal",
+    "englishName": "Vandal",
+    "zhName": "Vandal",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 60,
+    "heroKey": "hero_magician",
+    "englishName": "Sinclair",
+    "zhName": "无双魔术师",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 61,
+    "heroKey": "hero_trapper",
+    "englishName": "Trapper",
+    "zhName": "陷阱师",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 62,
+    "heroKey": "hero_operative",
+    "englishName": "Raven",
+    "zhName": "渡鸦",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 63,
+    "heroKey": "hero_vampirebat",
+    "englishName": "Mina",
+    "zhName": "米娜",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 64,
+    "heroKey": "hero_drifter",
+    "englishName": "Drifter",
+    "zhName": "孤猎",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 65,
+    "heroKey": "hero_priest",
+    "englishName": "Venator",
+    "zhName": "诛邪者",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 66,
+    "heroKey": "hero_frank",
+    "englishName": "Victor",
+    "zhName": "维克多",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 67,
+    "heroKey": "hero_bookworm",
+    "englishName": "Paige",
+    "zhName": "佩吉",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 68,
+    "heroKey": "hero_boho",
+    "englishName": "Boho",
+    "zhName": "波米",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 69,
+    "heroKey": "hero_doorman",
+    "englishName": "The Doorman",
+    "zhName": "门侍",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 70,
+    "heroKey": "hero_skyrunner",
+    "englishName": "Skyrunner",
+    "zhName": "御空行者",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 71,
+    "heroKey": "hero_swan",
+    "englishName": "Swan",
+    "zhName": "天鹅舞伶",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 72,
+    "heroKey": "hero_punkgoat",
+    "englishName": "Billy",
+    "zhName": "比利",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 73,
+    "heroKey": "hero_druid",
+    "englishName": "Druid",
+    "zhName": "Druid",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 74,
+    "heroKey": "hero_graf",
+    "englishName": "Graf",
+    "zhName": "Graf",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 75,
+    "heroKey": "hero_fortuna",
+    "englishName": "Fortuna",
+    "zhName": "Fortuna",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 76,
+    "heroKey": "hero_necro",
+    "englishName": "Graves",
+    "zhName": "格瑞墓",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 77,
+    "heroKey": "hero_fencer",
+    "englishName": "Apollo",
+    "zhName": "阿波罗",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 78,
+    "heroKey": "hero_deadpack",
+    "englishName": "Deadman Danny",
+    "zhName": "空骨丹尼",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 79,
+    "heroKey": "hero_familiar",
+    "englishName": "Rem",
+    "zhName": "雷姆",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 80,
+    "heroKey": "hero_werewolf",
+    "englishName": "Silver",
+    "zhName": "西尔芙",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 81,
+    "heroKey": "hero_unicorn",
+    "englishName": "Celeste",
+    "zhName": "赛凌",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 82,
+    "heroKey": "hero_opera",
+    "englishName": "Opera",
+    "zhName": "Opera",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 83,
+    "heroKey": "hero_testhero",
+    "englishName": "hero_testhero",
+    "zhName": "",
+    "playable": false,
+    "devState": null
+  },
+  {
+    "heroField": 84,
+    "heroKey": "hero_ratking",
+    "englishName": "Rat King",
+    "zhName": "鼠王",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 85,
+    "heroKey": "hero_chessmaster",
+    "englishName": "Solomon",
+    "zhName": "所罗门",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 86,
+    "heroKey": "hero_artist",
+    "englishName": "Violet",
+    "zhName": "阿紫",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 87,
+    "heroKey": "hero_nurse",
+    "englishName": "Nurse Harrow",
+    "zhName": "亥芮护士",
+    "playable": true,
+    "devState": "release"
+  },
+  {
+    "heroField": 88,
+    "heroKey": "hero_baba",
+    "englishName": "Baba",
+    "zhName": "婆婆",
+    "playable": true,
+    "devState": "release"
+  }
+]

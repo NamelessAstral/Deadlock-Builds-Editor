@@ -1,0 +1,12 @@
+{
+  "port": 4147,
+  "file": "",
+  "backupDir": "",
+  "ui": {
+    "onlyOfficial": true,
+    "onlyWithBuilds": true,
+    "heroSort": 2,
+    "buildSort": 0,
+    "openGroups": {}
+  }
+}

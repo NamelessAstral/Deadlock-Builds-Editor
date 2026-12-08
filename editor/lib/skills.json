@@ -1,0 +1,1322 @@
+{
+  "1": [
+    {
+      "abilityId": 491391007,
+      "devName": "ability_incendiary_projectile",
+      "englishName": "Napalm",
+      "name": "凝固汽油弹",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3516947824,
+      "devName": "ability_flame_dash",
+      "englishName": "Flame Dash",
+      "name": "烈焰冲刺",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1593133799,
+      "devName": "ability_afterburn",
+      "englishName": "Afterburn",
+      "name": "复燃",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1142270357,
+      "devName": "ability_fire_bomb",
+      "englishName": "Concussive Combustion",
+      "name": "震荡燃烧",
+      "isUltimate": true
+    }
+  ],
+  "2": [
+    {
+      "abilityId": 1065103387,
+      "devName": "citadel_ability_lightning_ball",
+      "englishName": "Lightning Ball",
+      "name": "球状闪电",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1074714947,
+      "devName": "citadel_ability_static_charge",
+      "englishName": "Static Charge",
+      "name": "静态电荷",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 539192269,
+      "devName": "ability_power_surge",
+      "englishName": "Power Surge",
+      "name": "澎湃电力",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2061574352,
+      "devName": "citadel_ability_storm_cloud",
+      "englishName": "Storm Cloud",
+      "name": "雷霆风暴",
+      "isUltimate": true
+    }
+  ],
+  "3": [
+    {
+      "abilityId": 537527508,
+      "devName": "citadel_ability_hornet_chain",
+      "englishName": "Stake",
+      "name": "钉桩",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1796564033,
+      "devName": "citadel_ability_hornet_leap",
+      "englishName": "Flight",
+      "name": "飞行",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2048438176,
+      "devName": "citadel_ability_hornet_sting",
+      "englishName": "Crow Familiar",
+      "name": "渡鸦仆使",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 775377419,
+      "devName": "citadel_ability_hornet_snipe",
+      "englishName": "Assassinate",
+      "name": "狙击",
+      "isUltimate": true
+    }
+  ],
+  "4": [
+    {
+      "abilityId": 715325746,
+      "devName": "ability_blood_bomb",
+      "englishName": "Essence Bomb",
+      "name": "精华炸弹",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 218284420,
+      "devName": "ability_life_drain",
+      "englishName": "Life Drain",
+      "name": "生命吸取",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3230530872,
+      "devName": "ability_blood_shards",
+      "englishName": "Malice",
+      "name": "怨念",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1307289689,
+      "devName": "ability_health_swap",
+      "englishName": "Soul Exchange",
+      "name": "灵魂互换",
+      "isUltimate": true
+    }
+  ],
+  "6": [
+    {
+      "abilityId": 4072270083,
+      "devName": "citadel_ability_bull_heal",
+      "englishName": "Siphon Life",
+      "name": "生命汲取",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2824119765,
+      "devName": "citadel_ability_bull_charge",
+      "englishName": "Shoulder Charge",
+      "name": "冲锋陷阵",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 715762406,
+      "devName": "citadel_ability_passive_beefy",
+      "englishName": "Infernal Resilience",
+      "name": "顽胄韧甲",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 509856396,
+      "devName": "citadel_ability_bull_leap",
+      "englishName": "Seismic Impact",
+      "name": "撼天动地",
+      "isUltimate": true
+    }
+  ],
+  "7": [
+    {
+      "abilityId": 1999680326,
+      "devName": "citadel_ability_card_toss",
+      "englishName": "Card Trick",
+      "name": "卡牌戏法",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 4147641675,
+      "devName": "citadel_ability_projectmind",
+      "englishName": "Project Mind",
+      "name": "心灵投射",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1842576017,
+      "devName": "citadel_ability_wraith_rapidfire",
+      "englishName": "Full Auto",
+      "name": "全自动",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2981692841,
+      "devName": "citadel_ability_psychic_lift",
+      "englishName": "Telekinesis",
+      "name": "念力",
+      "isUltimate": true
+    }
+  ],
+  "8": [
+    {
+      "abilityId": 3133377790,
+      "devName": "citadel_ability_shieldedsentry",
+      "englishName": "Mini Turret",
+      "name": "迷你炮塔",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2142734020,
+      "devName": "citadel_ability_mobile_resupply",
+      "englishName": "Medicinal Specter",
+      "name": "疗伤幽灵",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1725685134,
+      "devName": "citadel_ability_fissure_wall",
+      "englishName": "Spectral Wall",
+      "name": "幻影屏障",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3503044146,
+      "devName": "citadel_ability_rocket_barrage",
+      "englishName": "Heavy Barrage",
+      "name": "重炮轰击",
+      "isUltimate": true
+    }
+  ],
+  "10": [
+    {
+      "abilityId": 58655583,
+      "devName": "citadel_ability_chrono_pulse_grenade",
+      "englishName": "Pulse Grenade",
+      "name": "脉冲手雷",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1366719170,
+      "devName": "citadel_ability_chrono_time_wall",
+      "englishName": "Time Wall",
+      "name": "时间之墙",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1128670012,
+      "devName": "citadel_ability_chrono_kinetic_carbine",
+      "englishName": "Kinetic Carbine",
+      "name": "动力卡宾枪",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2917891787,
+      "devName": "citadel_ability_chrono_swap",
+      "englishName": "Paradoxical Swap",
+      "name": "悖论置换",
+      "isUltimate": true
+    }
+  ],
+  "11": [
+    {
+      "abilityId": 3760705623,
+      "devName": "citadel_ability_stomp",
+      "englishName": "Kinetic Pulse",
+      "name": "动能脉冲",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2031714424,
+      "devName": "citadel_ability_void_sphere",
+      "englishName": "Quantum Entanglement",
+      "name": "量子闪现",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 492030745,
+      "devName": "citadel_ability_nikuman",
+      "englishName": "Rejuvenating Aurora",
+      "name": "回春极光",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 249410288,
+      "devName": "citadel_ability_self_vacuum",
+      "englishName": "Singularity",
+      "name": "奇点",
+      "isUltimate": true
+    }
+  ],
+  "12": [
+    {
+      "abilityId": 18921423,
+      "devName": "ability_ice_grenade",
+      "englishName": "Frost Grenade",
+      "name": "冰霜手雷",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1963397252,
+      "devName": "ability_icepath",
+      "englishName": "Ice Path",
+      "name": "冰封路径",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2351041382,
+      "devName": "ability_icebeam",
+      "englishName": "Arctic Beam",
+      "name": "极寒光束",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3826390464,
+      "devName": "ability_ice_dome",
+      "englishName": "Frozen Shelter",
+      "name": "冰冻庇护",
+      "isUltimate": true
+    }
+  ],
+  "13": [
+    {
+      "abilityId": 2948410412,
+      "devName": "ability_sleep_dagger",
+      "englishName": "Sleep Dagger",
+      "name": "沉睡匕首",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2414191464,
+      "devName": "ability_smoke_bomb",
+      "englishName": "Smoke Bomb",
+      "name": "烟雾弹",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1080948381,
+      "devName": "ability_stacking_damage",
+      "englishName": "Fixation",
+      "name": "锁定",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 731943444,
+      "devName": "ability_bullet_flurry",
+      "englishName": "Bullet Dance",
+      "name": "子弹之舞",
+      "isUltimate": true
+    }
+  ],
+  "14": [
+    {
+      "abilityId": 1235098866,
+      "devName": "ability_explosive_barrel",
+      "englishName": "Powder Keg",
+      "name": "火药桶",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2240607294,
+      "devName": "ability_bounce_pad",
+      "englishName": "Bounce Pad",
+      "name": "弹跳垫",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 4179229681,
+      "devName": "ability_crackshot",
+      "englishName": "Crackshot",
+      "name": "神枪手",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3190606822,
+      "devName": "ability_gravity_lasso",
+      "englishName": "Spirit Lasso",
+      "name": "元灵套索",
+      "isUltimate": true
+    }
+  ],
+  "15": [
+    {
+      "abilityId": 3089858203,
+      "devName": "citadel_ability_uppercut",
+      "englishName": "Exploding Uppercut",
+      "name": "爆炸勾拳",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2521902222,
+      "devName": "citadel_ability_sticky_bomb",
+      "englishName": "Sticky Bomb",
+      "name": "粘性炸弹",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1928108461,
+      "devName": "citadel_ability_hook",
+      "englishName": "Grapple Arm",
+      "name": "抓钩臂",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3832675871,
+      "devName": "citadel_ability_bebop_laser_beam",
+      "englishName": "Hyper Beam",
+      "name": "超级光束",
+      "isUltimate": true
+    }
+  ],
+  "16": [
+    {
+      "abilityId": 4131517918,
+      "devName": "ability_nano_clustergrenade",
+      "englishName": "Gloom Bombs",
+      "name": "阴郁炸弹",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1426567660,
+      "devName": "ability_nano_dash",
+      "englishName": "Leaping Slash",
+      "name": "跃进爪击",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1009029159,
+      "devName": "ability_nano_catform",
+      "englishName": "Ava",
+      "name": "艾娃",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2054144742,
+      "devName": "ability_nano_shadow_pulse",
+      "englishName": "Return to Shadows",
+      "name": "重返阴影",
+      "isUltimate": true
+    }
+  ],
+  "17": [
+    {
+      "abilityId": 548943648,
+      "devName": "ability_charged_shot",
+      "englishName": "Charged Shot",
+      "name": "蓄力射击",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3452399392,
+      "devName": "ability_power_jump",
+      "englishName": "Rain of Arrows",
+      "name": "箭雨",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 512733154,
+      "devName": "ability_immobilize_trap",
+      "englishName": "Spirit Snare",
+      "name": "伏灵陷阱",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3242902780,
+      "devName": "ability_guided_arrow",
+      "englishName": "Guided Owl",
+      "name": "遥控夜枭",
+      "isUltimate": true
+    }
+  ],
+  "18": [
+    {
+      "abilityId": 1454278799,
+      "devName": "ability_intimidate",
+      "englishName": "Scorn",
+      "name": "蔑视",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2406758797,
+      "devName": "ability_burrow",
+      "englishName": "Burrow",
+      "name": "钻地",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1914797280,
+      "devName": "ability_throw_sand",
+      "englishName": "Sand Blast",
+      "name": "沙暴",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1917840730,
+      "devName": "ability_ult_combo",
+      "englishName": "Combo",
+      "name": "连招",
+      "isUltimate": true
+    }
+  ],
+  "19": [
+    {
+      "abilityId": 2460791803,
+      "devName": "citadel_ability_shiv_dagger",
+      "englishName": "Serrated Knives",
+      "name": "尖锋短刀",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1458044103,
+      "devName": "citadel_ability_shiv_dash",
+      "englishName": "Slice and Dice",
+      "name": "一网打尽",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1537272748,
+      "devName": "citadel_ability_shiv_defer_damage",
+      "englishName": "Bloodletting",
+      "name": "缓伤之法",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1835738020,
+      "devName": "citadel_ability_shiv_killing_blow",
+      "englishName": "Killing Blow",
+      "name": "乘胜追击",
+      "isUltimate": true
+    }
+  ],
+  "20": [
+    {
+      "abilityId": 4111222521,
+      "devName": "citadel_ability_tengu_urn",
+      "englishName": "Entangling Thorns",
+      "name": "纠缠荆棘",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1531378655,
+      "devName": "citadel_ability_tangotether",
+      "englishName": "Kudzu Connection",
+      "name": "葛根连结",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3642273386,
+      "devName": "citadel_ability_tengu_stone_form",
+      "englishName": "Stone Form",
+      "name": "石像形态",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1247583368,
+      "devName": "citadel_ability_tengu_airlift",
+      "englishName": "Air Drop",
+      "name": "空投",
+      "isUltimate": true
+    }
+  ],
+  "25": [
+    {
+      "abilityId": 2656490109,
+      "devName": "ability_warden_crowd_control",
+      "englishName": "Alchemical Flask",
+      "name": "炼金瓶",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2751689917,
+      "devName": "ability_warden_high_alert",
+      "englishName": "Willpower",
+      "name": "意志力",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1656913918,
+      "devName": "ability_warden_lock_down",
+      "englishName": "Binding Word",
+      "name": "束缚之言",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2702908623,
+      "devName": "ability_warden_riot_protocol",
+      "englishName": "Last Stand",
+      "name": "屹立不倒",
+      "isUltimate": true
+    }
+  ],
+  "27": [
+    {
+      "abilityId": 3255651252,
+      "devName": "citadel_ability_power_slash",
+      "englishName": "Power Slash",
+      "name": "剑客无情",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2566573207,
+      "devName": "citadel_ability_flying_strike",
+      "englishName": "Flying Slash",
+      "name": "飞跃斩击",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2366960452,
+      "devName": "citadel_ability_healing_slash",
+      "englishName": "Crimson Slash",
+      "name": "绯色狂刃",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3319782965,
+      "devName": "citadel_ability_infinity_slash",
+      "englishName": "Shadow Transformation",
+      "name": "暗影变身术",
+      "isUltimate": true
+    }
+  ],
+  "31": [
+    {
+      "abilityId": 3561817145,
+      "devName": "citadel_ability_lash_down_strike",
+      "englishName": "Ground Strike",
+      "name": "震撼大地",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2670099061,
+      "devName": "citadel_ability_lash",
+      "englishName": "Grapple",
+      "name": "鞭长可及",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 519124136,
+      "devName": "ability_lash_flog",
+      "englishName": "Flog",
+      "name": "鞭笞",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 397010810,
+      "devName": "citadel_ability_lash_ultimate",
+      "englishName": "Death Slam",
+      "name": "死亡猛击",
+      "isUltimate": true
+    }
+  ],
+  "35": [
+    {
+      "abilityId": 3247040238,
+      "devName": "viscous_goo_grenade",
+      "englishName": "Splatter",
+      "name": "爆汁魔球",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3788152387,
+      "devName": "viscous_restorative_goo",
+      "englishName": "The Cube",
+      "name": "复元立方",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1020817390,
+      "devName": "viscous_telepunch",
+      "englishName": "Puddle Punch",
+      "name": "绿水神拳",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 4206531918,
+      "devName": "viscous_goo_bowling_ball",
+      "englishName": "Goo Ball",
+      "name": "浓浆滚滚",
+      "isUltimate": true
+    }
+  ],
+  "50": [
+    {
+      "abilityId": 938149308,
+      "devName": "synth_barrage",
+      "englishName": "Barrage",
+      "name": "弹幕",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1976701714,
+      "devName": "synth_plasma_flux",
+      "englishName": "Flying Cloak",
+      "name": "飞行斗篷",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3747867012,
+      "devName": "synth_pulse",
+      "englishName": "Enchanter's Satchel",
+      "name": "提箱遁形",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2954330093,
+      "devName": "synth_affliction",
+      "englishName": "Affliction",
+      "name": "痛苦",
+      "isUltimate": true
+    }
+  ],
+  "52": [
+    {
+      "abilityId": 3733594387,
+      "devName": "mirage_fire_beetles",
+      "englishName": "Fire Scarabs",
+      "name": "烈焰圣甲虫",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1336069669,
+      "devName": "mirage_tornado",
+      "englishName": "Dust Devil",
+      "name": "尘卷风",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2221949202,
+      "devName": "mirage_sand_phantom",
+      "englishName": "Djinn's Mark",
+      "name": "镇尼之印",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2604653402,
+      "devName": "mirage_teleport",
+      "englishName": "Traveler",
+      "name": "旅行者",
+      "isUltimate": true
+    }
+  ],
+  "58": [
+    {
+      "abilityId": 645773760,
+      "devName": "ability_viper_debuffdagger",
+      "englishName": "Screwjab Dagger",
+      "name": "突刺匕首",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3428732129,
+      "devName": "ability_viper_venom",
+      "englishName": "Lethal Venom",
+      "name": "危险蛇毒",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1469918191,
+      "devName": "ability_viper_snakedash",
+      "englishName": "Slither",
+      "name": "蛇影疾行",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1594727071,
+      "devName": "ability_viper_petrifybola",
+      "englishName": "Petrifying Bola",
+      "name": "石化飞索",
+      "isUltimate": true
+    }
+  ],
+  "60": [
+    {
+      "abilityId": 3156905386,
+      "devName": "ability_magician_magicbolt",
+      "englishName": "Vexing Bolt",
+      "name": "乱心雷矢",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 12456023,
+      "devName": "ability_magician_cloneturret",
+      "englishName": "Spectral Assistant",
+      "name": "幽灵助手",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2142213586,
+      "devName": "ability_magician_animalhexarea",
+      "englishName": "Rabbit Hex",
+      "name": "诡兔咒术",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 191022746,
+      "devName": "ability_magician_copyult",
+      "englishName": "Audience Participation",
+      "name": "模仿大师",
+      "isUltimate": true
+    }
+  ],
+  "63": [
+    {
+      "abilityId": 193508101,
+      "devName": "ability_vampirebat_steallife",
+      "englishName": "Rake",
+      "name": "挥伞",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2398133749,
+      "devName": "ability_vampirebat_batblink",
+      "englishName": "Sanguine Retreat",
+      "name": "绯红蝠影",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1233782561,
+      "devName": "ability_vampirebat_lovebites",
+      "englishName": "Love Bites",
+      "name": "爱的轻啮",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3379486147,
+      "devName": "ability_vampirebat_batswarm",
+      "englishName": "Nox Nostra",
+      "name": "夜晚霸主",
+      "isUltimate": true
+    }
+  ],
+  "64": [
+    {
+      "abilityId": 3120550633,
+      "devName": "drifter_blood_blast",
+      "englishName": "Rend",
+      "name": "撕裂",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1264175662,
+      "devName": "drifter_shadow_mark",
+      "englishName": "Stalker's Mark",
+      "name": "潜行印记",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1033019133,
+      "devName": "ability_drifter_hunger",
+      "englishName": "Bloodscent",
+      "name": "腥气",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1168182161,
+      "devName": "drifter_darkness",
+      "englishName": "Eternal Night",
+      "name": "永恒之夜",
+      "isUltimate": true
+    }
+  ],
+  "65": [
+    {
+      "abilityId": 911307831,
+      "devName": "ability_priest_flashbang",
+      "englishName": "Consecrating Grenade",
+      "name": "祝圣榴弹",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1764146857,
+      "devName": "ability_priest_knockback",
+      "englishName": "Gutshot",
+      "name": "重创一击",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 11154161,
+      "devName": "ability_priest_beartrap",
+      "englishName": "Hex-Lined Snap Trap",
+      "name": "六角陷阱",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2918874166,
+      "devName": "ability_priest_weaponswap",
+      "englishName": "Ira Domini",
+      "name": "主的愤怒",
+      "isUltimate": true
+    }
+  ],
+  "66": [
+    {
+      "abilityId": 2043074967,
+      "devName": "ability_frank_shocktarget2",
+      "englishName": "Pain Battery",
+      "name": "疼痛蓄积",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3727084744,
+      "devName": "ability_frank_selfzap",
+      "englishName": "Jumpstart",
+      "name": "快速启动",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1472593493,
+      "devName": "ability_frank_painaura",
+      "englishName": "Aura of Suffering",
+      "name": "苦楚灵氲",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3493884851,
+      "devName": "ability_frank_revive",
+      "englishName": "Shocking Reanimation",
+      "name": "骇然复苏",
+      "isUltimate": true
+    }
+  ],
+  "67": [
+    {
+      "abilityId": 604448162,
+      "devName": "ability_bookworm_dragonfire",
+      "englishName": "Bookwyrm",
+      "name": "书龙",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3553292912,
+      "devName": "ability_bookworm_knightbarrier",
+      "englishName": "Plot Armor",
+      "name": "主角护体",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3054993162,
+      "devName": "ability_bookworm_aoemagic",
+      "englishName": "Captivating Read",
+      "name": "迷人读物",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1841901343,
+      "devName": "ability_bookworm_knightcharge",
+      "englishName": "Rallying Charge",
+      "name": "集结冲锋",
+      "isUltimate": true
+    }
+  ],
+  "69": [
+    {
+      "abilityId": 103496908,
+      "devName": "ability_doorman_bomb",
+      "englishName": "Call Bell",
+      "name": "呼叫铃",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 109766091,
+      "devName": "ability_doorman_doorway",
+      "englishName": "Doorway",
+      "name": "任意门",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1719512318,
+      "devName": "ability_doorman_luggage_cart",
+      "englishName": "Luggage Cart",
+      "name": "行李车",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1703045691,
+      "devName": "ability_doorman_hotel",
+      "englishName": "Hotel Guest",
+      "name": "酒店宾客",
+      "isUltimate": true
+    }
+  ],
+  "72": [
+    {
+      "abilityId": 1841661392,
+      "devName": "ability_punkgoat_ult",
+      "englishName": "Bashdown",
+      "name": "向下猛击",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1792773251,
+      "devName": "ability_punkgoat_goatflip",
+      "englishName": "Rising Ram",
+      "name": "暴动之羊",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3296031213,
+      "devName": "ability_punkgoat_blasted",
+      "englishName": "Blasted",
+      "name": "烂醉",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3762861984,
+      "devName": "ability_punkgoat_tether",
+      "englishName": "Chain Gang",
+      "name": "锁链囚徒",
+      "isUltimate": true
+    }
+  ],
+  "76": [
+    {
+      "abilityId": 3214055642,
+      "devName": "ability_necro_hauntingskull",
+      "englishName": "Jar of Dead",
+      "name": "故人之罐",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2001589780,
+      "devName": "ability_necro_zombiewall",
+      "englishName": "Grasping Hands",
+      "name": "束缚之爪",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 629925354,
+      "devName": "ability_necro_fear",
+      "englishName": "Essence Theft",
+      "name": "精华转移",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 4110547059,
+      "devName": "ability_necro_gravestone",
+      "englishName": "Borrowed Decree",
+      "name": "代行敕令",
+      "isUltimate": true
+    }
+  ],
+  "77": [
+    {
+      "abilityId": 725153709,
+      "devName": "ability_fencer_throwblade",
+      "englishName": "Disengaging Sigil",
+      "name": "脱战符文",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2006773718,
+      "devName": "ability_fencer_riposte",
+      "englishName": "Riposte",
+      "name": "还击",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 147493976,
+      "devName": "ability_fencer_lunge",
+      "englishName": "Flawless Advance",
+      "name": "无瑕突进",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 494112189,
+      "devName": "ability_fencer_ultimate",
+      "englishName": "Itani Lo Sahn",
+      "name": "见证精彩",
+      "isUltimate": true
+    }
+  ],
+  "78": [
+    {
+      "abilityId": 2603013853,
+      "devName": "ability_deadpack_chargeblast",
+      "englishName": "Strix Salvo",
+      "name": "林鸮齐射",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1904698842,
+      "devName": "ability_deadpack_rocketeer",
+      "englishName": "Chimera Mk1",
+      "name": "奇美拉1型",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 374042410,
+      "devName": "ability_deadpack_flamethrower",
+      "englishName": "Jettison Fuel",
+      "name": "抛洒燃料",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1026127931,
+      "devName": "ability_deadpack_ultimate",
+      "englishName": "Close The Deal",
+      "name": "致命成交",
+      "isUltimate": true
+    }
+  ],
+  "79": [
+    {
+      "abilityId": 3692321247,
+      "devName": "ability_familiar_ability02",
+      "englishName": "Pillow Toss",
+      "name": "枕头大战",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1568845221,
+      "devName": "ability_familiar_attach",
+      "englishName": "Tag Along",
+      "name": "紧跟同伴",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 536278136,
+      "devName": "ability_familiar_helpinghands",
+      "englishName": "Lil Helpers",
+      "name": "小小帮手",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2396527575,
+      "devName": "ability_familiar_ability01",
+      "englishName": "Naptime",
+      "name": "小睡片刻",
+      "isUltimate": true
+    }
+  ],
+  "80": [
+    {
+      "abilityId": 1385849824,
+      "devName": "ability_werewolf_unloadgun",
+      "englishName": "Slam Fire",
+      "name": "火力凶猛",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2717130900,
+      "devName": "ability_werewolf_kickflip",
+      "englishName": "Boot Kick",
+      "name": "狼爪飞踢",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3983754897,
+      "devName": "ability_werewolf_netshot",
+      "englishName": "Entangling Bola",
+      "name": "缠结兽索",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 515791019,
+      "devName": "ability_werewolf_transformation",
+      "englishName": "Lycan Curse",
+      "name": "狼人咒缚",
+      "isUltimate": true
+    }
+  ],
+  "81": [
+    {
+      "abilityId": 3443575800,
+      "devName": "ability_unicorn_radiantblast",
+      "englishName": "Light Eater",
+      "name": "吞噬光芒",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1950738949,
+      "devName": "ability_unicorn_prismaticguard",
+      "englishName": "Dazzling Trick",
+      "name": "炫目戏法",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1011349580,
+      "devName": "ability_unicorn_luminousstrike",
+      "englishName": "Radiant Daggers",
+      "name": "明辉匕首",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2590796390,
+      "devName": "ability_unicorn_dazzlingorb",
+      "englishName": "Shining Wonder",
+      "name": "耀光奇迹",
+      "isUltimate": true
+    }
+  ],
+  "84": [
+    {
+      "abilityId": 3002308408,
+      "devName": "ability_ratking_scrap_grenade",
+      "englishName": "Scrap Grenade",
+      "name": "废料手雷",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3681399397,
+      "devName": "ability_ratking_ratnibble",
+      "englishName": "Rat Swarm",
+      "name": "鼠群",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 690412829,
+      "devName": "ability_ratking_ratarmor",
+      "englishName": "Royal Pestments",
+      "name": "皇家鼠甲",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1627989937,
+      "devName": "ability_ratking_standard_bearer",
+      "englishName": "Rule, Ratannia!",
+      "name": "统治，拉塔尼亚！",
+      "isUltimate": true
+    }
+  ],
+  "85": [
+    {
+      "abilityId": 4011110259,
+      "devName": "ability_chessmaster_throwbishop",
+      "englishName": "Setup Bishop",
+      "name": "摆放象",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 4180486641,
+      "devName": "ability_chessmaster_knightbuff",
+      "englishName": "Kingside Knight",
+      "name": "王翼马",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2424652896,
+      "devName": "ability_chessmaster_forkpiece",
+      "englishName": "Rook Battery",
+      "name": "车阵",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 1389230689,
+      "devName": "ability_chessmaster_queen",
+      "englishName": "Develop Queen",
+      "name": "出后",
+      "isUltimate": true
+    }
+  ],
+  "86": [
+    {
+      "abilityId": 836615329,
+      "devName": "ability_artist_homingbrush",
+      "englishName": "Living Ink",
+      "name": "浓墨重彩",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3389503777,
+      "devName": "ability_artist_rollingprojectile",
+      "englishName": "Flow State",
+      "name": "行云流水",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3612874202,
+      "devName": "ability_artist_tether",
+      "englishName": "Still Life",
+      "name": "静物",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2516700978,
+      "devName": "ability_artist_bamboogrove",
+      "englishName": "Abstract Landscape",
+      "name": "点墨成境",
+      "isUltimate": true
+    }
+  ],
+  "87": [
+    {
+      "abilityId": 267712790,
+      "devName": "ability_nurse_leech_therapy",
+      "englishName": "Leech Therapy",
+      "name": "水蛭疗法",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3621314027,
+      "devName": "ability_nurse_adrenaline_rush",
+      "englishName": "Wretched Vapors",
+      "name": "污浊蒸汽",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 683490631,
+      "devName": "ability_nurse_healing_needles",
+      "englishName": "Healing Needles",
+      "name": "疗伤针头",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3427093887,
+      "devName": "ability_nurse_fear",
+      "englishName": "Lurking Terrors",
+      "name": "恐惧潜伏",
+      "isUltimate": true
+    }
+  ],
+  "88": [
+    {
+      "abilityId": 1282689113,
+      "devName": "ability_baba_bubbling_brew",
+      "englishName": "Threadsap",
+      "name": "丝液",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 3122124161,
+      "devName": "ability_baba_bench_run",
+      "englishName": "Granny Long Legs",
+      "name": "长腿老妪",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 2003165630,
+      "devName": "ability_baba_hexing_brew",
+      "englishName": "Baba's Brew",
+      "name": "婆婆泡茶",
+      "isUltimate": false
+    },
+    {
+      "abilityId": 299875845,
+      "devName": "ability_baba_ultimate_2",
+      "englishName": "Feed The Birds",
+      "name": "喂鸟",
+      "isUltimate": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+# Local user config & backups (use editor/config.example.json as template)
+editor/config.json
+editor/backups/
+
+# Windows shortcuts (contain machine-specific paths; use editor/start-editor.cmd)
+*.lnk
+
+# Large/ephemeral caches & auto-backups
+会话工作区/api-cache/
+会话工作区/legacy-editor-lib/
+图标素材/
+游戏信息抓取/图标素材/
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp

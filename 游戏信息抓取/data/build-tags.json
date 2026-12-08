@@ -1,0 +1,134 @@
+{
+  "generatedAt": "2026-12-05T05:36:40.287Z",
+  "source": "https://api.deadlock-api.com/v1/assets/build-tags + 本机 citadel_main 本地化",
+  "note": "配装 tags 字段的三个数字可能是标准标签（本表 14 个）、技能图标 id、或装备图标 id",
+  "count": 14,
+  "tags": [
+    {
+      "id": 36498494,
+      "class_name": "citadel_build_tag_spirit",
+      "englishName": "Spirit",
+      "zhName": "元灵",
+      "file": "assets/builds/citadel_build_tag_spirit.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_spirit.svg",
+      "bytes": 2174
+    },
+    {
+      "id": 38758251,
+      "class_name": "citadel_build_tag_healing",
+      "englishName": "Healing",
+      "zhName": "治疗",
+      "file": "assets/builds/citadel_build_tag_healing.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_healing.svg",
+      "bytes": 691
+    },
+    {
+      "id": 47026193,
+      "class_name": "citadel_build_tag_weapon",
+      "englishName": "Weapon",
+      "zhName": "武器",
+      "file": "assets/builds/citadel_build_tag_weapon.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_weapon.svg",
+      "bytes": 1114
+    },
+    {
+      "id": 255841590,
+      "class_name": "citadel_build_tag_debuff",
+      "englishName": "Debuff",
+      "zhName": "减益",
+      "file": "assets/builds/citadel_build_tag_debuff.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_debuff.svg",
+      "bytes": 989
+    },
+    {
+      "id": 953263904,
+      "class_name": "citadel_build_tag_utility",
+      "englishName": "Utility",
+      "zhName": "杂效",
+      "file": "assets/builds/citadel_build_tag_utility.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_utility.svg",
+      "bytes": 2948
+    },
+    {
+      "id": 1052421347,
+      "class_name": "citadel_build_tag_complexity_1",
+      "englishName": "For New Players",
+      "zhName": "适合新玩家",
+      "file": "assets/builds/citadel_build_tag_complexity_1.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_complexity_1.svg",
+      "bytes": 1109
+    },
+    {
+      "id": 1150155374,
+      "class_name": "citadel_build_tag_complexity_2",
+      "englishName": "For Intermediate Players",
+      "zhName": "适合中级玩家",
+      "file": "assets/builds/citadel_build_tag_complexity_2.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_complexity_2.svg",
+      "bytes": 1692
+    },
+    {
+      "id": 2579669585,
+      "class_name": "citadel_build_tag_headshots",
+      "englishName": "Headshots",
+      "zhName": "头弹",
+      "file": "assets/builds/citadel_build_tag_headshots.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_headshots.svg",
+      "bytes": 6900
+    },
+    {
+      "id": 2592289373,
+      "class_name": "citadel_build_tag_damage",
+      "englishName": "Damage",
+      "zhName": "伤害",
+      "file": "assets/builds/citadel_build_tag_damage.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_damage.svg",
+      "bytes": 2877
+    },
+    {
+      "id": 3238474489,
+      "class_name": "citadel_build_tag_mobility",
+      "englishName": "Mobility",
+      "zhName": "机动",
+      "file": "assets/builds/citadel_build_tag_mobility.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_mobility.svg",
+      "bytes": 1060
+    },
+    {
+      "id": 3401565923,
+      "class_name": "citadel_build_tag_melee",
+      "englishName": "Melee",
+      "zhName": "近战",
+      "file": "assets/builds/citadel_build_tag_melee.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_melee.svg",
+      "bytes": 2092
+    },
+    {
+      "id": 3797987367,
+      "class_name": "citadel_build_tag_complexity_3",
+      "englishName": "For Advanced Players",
+      "zhName": "适合高级玩家",
+      "file": "assets/builds/citadel_build_tag_complexity_3.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_complexity_3.svg",
+      "bytes": 2282
+    },
+    {
+      "id": 4213205702,
+      "class_name": "citadel_build_tag_vitality",
+      "englishName": "Vitality",
+      "zhName": "活力",
+      "file": "assets/builds/citadel_build_tag_vitality.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_vitality.svg",
+      "bytes": 730
+    },
+    {
+      "id": 4216803923,
+      "class_name": "citadel_build_tag_crowd_control",
+      "englishName": "Crowd Control",
+      "zhName": "人群控制",
+      "file": "assets/builds/citadel_build_tag_crowd_control.svg",
+      "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/builds/citadel_build_tag_crowd_control.svg",
+      "bytes": 3390
+    }
+  ]
+}

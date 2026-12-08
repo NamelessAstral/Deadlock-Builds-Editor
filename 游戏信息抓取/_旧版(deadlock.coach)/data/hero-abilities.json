@@ -1,0 +1,1063 @@
+{
+  "source": "https://deadlock.coach/zh-CN/heroes",
+  "generatedAt": "2026-12-01T19:48:06.088Z",
+  "errors": [],
+  "heroes": [
+    {
+      "slug": "abrams",
+      "heroName": "亚伯兰",
+      "url": "https://deadlock.coach/zh-CN/heroes/abrams/abilities",
+      "abilities": [
+        {
+          "id": "siphon-life",
+          "name": "生命汲取"
+        },
+        {
+          "id": "shoulder-charge",
+          "name": "冲锋陷阵"
+        },
+        {
+          "id": "infernal-resilience",
+          "name": "顽胄韧甲"
+        },
+        {
+          "id": "seismic-impact",
+          "name": "撼天动地"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "apollo",
+      "heroName": "阿波罗",
+      "url": "https://deadlock.coach/zh-CN/heroes/apollo/abilities",
+      "abilities": [
+        {
+          "id": "disengaging-sigil",
+          "name": "脱战符文"
+        },
+        {
+          "id": "riposte",
+          "name": "还击"
+        },
+        {
+          "id": "flawless-advance",
+          "name": "无瑕突进"
+        },
+        {
+          "id": "itani-lo-sahn",
+          "name": "见证精彩"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "baba",
+      "heroName": "婆婆",
+      "url": "https://deadlock.coach/zh-CN/heroes/baba/abilities",
+      "abilities": [
+        {
+          "id": "threadsap",
+          "name": "丝液"
+        },
+        {
+          "id": "granny-long-legs",
+          "name": "长腿老妪"
+        },
+        {
+          "id": "babas-brew",
+          "name": "婆婆泡茶"
+        },
+        {
+          "id": "feed-the-birds",
+          "name": "喂鸟"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "bebop",
+      "heroName": "比波普",
+      "url": "https://deadlock.coach/zh-CN/heroes/bebop/abilities",
+      "abilities": [
+        {
+          "id": "exploding-uppercut",
+          "name": "爆炸勾拳"
+        },
+        {
+          "id": "sticky-bomb",
+          "name": "粘性炸弹"
+        },
+        {
+          "id": "grapple-arm",
+          "name": "抓钩臂"
+        },
+        {
+          "id": "hyper-beam",
+          "name": "超级光束"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "billy",
+      "heroName": "比利",
+      "url": "https://deadlock.coach/zh-CN/heroes/billy/abilities",
+      "abilities": [
+        {
+          "id": "bashdown",
+          "name": "向下猛击"
+        },
+        {
+          "id": "rising-ram",
+          "name": "暴动之羊"
+        },
+        {
+          "id": "blasted",
+          "name": "烂醉"
+        },
+        {
+          "id": "chain-gang",
+          "name": "锁链囚徒"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "calico",
+      "heroName": "卡厉可",
+      "url": "https://deadlock.coach/zh-CN/heroes/calico/abilities",
+      "abilities": [
+        {
+          "id": "gloom-bombs",
+          "name": "阴郁炸弹"
+        },
+        {
+          "id": "leaping-slash",
+          "name": "跃进爪击"
+        },
+        {
+          "id": "ava",
+          "name": "艾娃"
+        },
+        {
+          "id": "return-to-shadows",
+          "name": "重返阴影"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "celeste",
+      "heroName": "赛凌",
+      "url": "https://deadlock.coach/zh-CN/heroes/celeste/abilities",
+      "abilities": [
+        {
+          "id": "light-eater",
+          "name": "吞噬光芒"
+        },
+        {
+          "id": "dazzling-trick",
+          "name": "炫目戏法"
+        },
+        {
+          "id": "radiant-daggers",
+          "name": "明辉匕首"
+        },
+        {
+          "id": "shining-wonder",
+          "name": "耀光奇迹"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "deadman-danny",
+      "heroName": "空骨丹尼",
+      "url": "https://deadlock.coach/zh-CN/heroes/deadman-danny/abilities",
+      "abilities": [
+        {
+          "id": "strix-salvo",
+          "name": "林鸮齐射"
+        },
+        {
+          "id": "chimera-mk1",
+          "name": "奇美拉1型"
+        },
+        {
+          "id": "jettison-fuel",
+          "name": "抛洒燃料"
+        },
+        {
+          "id": "close-the-deal",
+          "name": "致命成交"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "drifter",
+      "heroName": "孤猎",
+      "url": "https://deadlock.coach/zh-CN/heroes/drifter/abilities",
+      "abilities": [
+        {
+          "id": "rend",
+          "name": "撕裂"
+        },
+        {
+          "id": "stalkers-mark",
+          "name": "潜行印记"
+        },
+        {
+          "id": "bloodscent",
+          "name": "腥气"
+        },
+        {
+          "id": "eternal-night",
+          "name": "永恒之夜"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "dynamo",
+      "heroName": "奇能",
+      "url": "https://deadlock.coach/zh-CN/heroes/dynamo/abilities",
+      "abilities": [
+        {
+          "id": "kinetic-pulse",
+          "name": "动能脉冲"
+        },
+        {
+          "id": "quantum-entanglement",
+          "name": "量子闪现"
+        },
+        {
+          "id": "rejuvenating-aurora",
+          "name": "回春极光"
+        },
+        {
+          "id": "singularity",
+          "name": "奇点"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "graves",
+      "heroName": "格瑞墓",
+      "url": "https://deadlock.coach/zh-CN/heroes/graves/abilities",
+      "abilities": [
+        {
+          "id": "jar-of-dead",
+          "name": "故人之罐"
+        },
+        {
+          "id": "grasping-hands",
+          "name": "束缚之爪"
+        },
+        {
+          "id": "essence-theft",
+          "name": "精华转移"
+        },
+        {
+          "id": "borrowed-decree",
+          "name": "代行敕令"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "grey-talon",
+      "heroName": "灰爪",
+      "url": "https://deadlock.coach/zh-CN/heroes/grey-talon/abilities",
+      "abilities": [
+        {
+          "id": "charged-shot",
+          "name": "蓄力射击"
+        },
+        {
+          "id": "rain-of-arrows",
+          "name": "箭雨"
+        },
+        {
+          "id": "spirit-snare",
+          "name": "伏灵陷阱"
+        },
+        {
+          "id": "guided-owl",
+          "name": "遥控夜枭"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "haze",
+      "heroName": "岚梦",
+      "url": "https://deadlock.coach/zh-CN/heroes/haze/abilities",
+      "abilities": [
+        {
+          "id": "sleep-dagger",
+          "name": "沉睡匕首"
+        },
+        {
+          "id": "smoke-bomb",
+          "name": "烟雾弹"
+        },
+        {
+          "id": "fixation",
+          "name": "锁定"
+        },
+        {
+          "id": "bullet-dance",
+          "name": "子弹之舞"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "holliday",
+      "heroName": "哈雷黛",
+      "url": "https://deadlock.coach/zh-CN/heroes/holliday/abilities",
+      "abilities": [
+        {
+          "id": "powder-keg",
+          "name": "火药桶"
+        },
+        {
+          "id": "bounce-pad",
+          "name": "弹跳垫"
+        },
+        {
+          "id": "crackshot",
+          "name": "神枪手"
+        },
+        {
+          "id": "spirit-lasso",
+          "name": "元灵套索"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "infernus",
+      "heroName": "炽焱",
+      "url": "https://deadlock.coach/zh-CN/heroes/infernus/abilities",
+      "abilities": [
+        {
+          "id": "napalm",
+          "name": "凝固汽油弹"
+        },
+        {
+          "id": "flame-dash",
+          "name": "烈焰冲刺"
+        },
+        {
+          "id": "afterburn",
+          "name": "复燃"
+        },
+        {
+          "id": "concussive-combustion",
+          "name": "震荡燃烧"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "ivy",
+      "heroName": "青藤",
+      "url": "https://deadlock.coach/zh-CN/heroes/ivy/abilities",
+      "abilities": [
+        {
+          "id": "entangling-thorns",
+          "name": "纠缠荆棘"
+        },
+        {
+          "id": "kudzu-connection",
+          "name": "葛根连结"
+        },
+        {
+          "id": "stone-form",
+          "name": "石像形态"
+        },
+        {
+          "id": "air-drop",
+          "name": "空投"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "kelvin",
+      "heroName": "开尔文",
+      "url": "https://deadlock.coach/zh-CN/heroes/kelvin/abilities",
+      "abilities": [
+        {
+          "id": "frost-grenade",
+          "name": "冰霜手雷"
+        },
+        {
+          "id": "ice-path",
+          "name": "冰封路径"
+        },
+        {
+          "id": "arctic-beam",
+          "name": "极寒光束"
+        },
+        {
+          "id": "frozen-shelter",
+          "name": "冰冻庇护"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "lady-geist",
+      "heroName": "盖斯特夫人",
+      "url": "https://deadlock.coach/zh-CN/heroes/lady-geist/abilities",
+      "abilities": [
+        {
+          "id": "essence-bomb",
+          "name": "精华炸弹"
+        },
+        {
+          "id": "life-drain",
+          "name": "生命吸取"
+        },
+        {
+          "id": "malice",
+          "name": "怨念"
+        },
+        {
+          "id": "soul-exchange",
+          "name": "灵魂互换"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "lash",
+      "heroName": "劳什",
+      "url": "https://deadlock.coach/zh-CN/heroes/lash/abilities",
+      "abilities": [
+        {
+          "id": "ground-strike",
+          "name": "震撼大地"
+        },
+        {
+          "id": "grapple",
+          "name": "鞭长可及"
+        },
+        {
+          "id": "flog",
+          "name": "鞭笞"
+        },
+        {
+          "id": "death-slam",
+          "name": "死亡猛击"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "mcginnis",
+      "heroName": "麦金妮",
+      "url": "https://deadlock.coach/zh-CN/heroes/mcginnis/abilities",
+      "abilities": [
+        {
+          "id": "mini-turret",
+          "name": "迷你炮塔"
+        },
+        {
+          "id": "medicinal-specter",
+          "name": "疗伤幽灵"
+        },
+        {
+          "id": "spectral-wall",
+          "name": "幻影屏障"
+        },
+        {
+          "id": "heavy-barrage",
+          "name": "重炮轰击"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "mina",
+      "heroName": "米娜",
+      "url": "https://deadlock.coach/zh-CN/heroes/mina/abilities",
+      "abilities": [
+        {
+          "id": "rake",
+          "name": "挥伞"
+        },
+        {
+          "id": "sanguine-retreat",
+          "name": "绯红蝠影"
+        },
+        {
+          "id": "love-bites",
+          "name": "爱的轻啮"
+        },
+        {
+          "id": "nox-nostra",
+          "name": "夜晚霸主"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "mirage",
+      "heroName": "蜃景",
+      "url": "https://deadlock.coach/zh-CN/heroes/mirage/abilities",
+      "abilities": [
+        {
+          "id": "fire-scarabs",
+          "name": "烈焰圣甲虫"
+        },
+        {
+          "id": "dust-devil",
+          "name": "尘卷风"
+        },
+        {
+          "id": "djinns-mark",
+          "name": "镇尼之印"
+        },
+        {
+          "id": "traveler",
+          "name": "旅行者"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "mo-krill",
+      "heroName": "莫克双雄",
+      "url": "https://deadlock.coach/zh-CN/heroes/mo-krill/abilities",
+      "abilities": [
+        {
+          "id": "scorn",
+          "name": "蔑视"
+        },
+        {
+          "id": "burrow",
+          "name": "钻地"
+        },
+        {
+          "id": "sand-blast",
+          "name": "沙暴"
+        },
+        {
+          "id": "combo",
+          "name": "连招"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "nurse-harrow",
+      "heroName": "亥芮护士",
+      "url": "https://deadlock.coach/zh-CN/heroes/nurse-harrow/abilities",
+      "abilities": [
+        {
+          "id": "leech-therapy",
+          "name": "水蛭疗法"
+        },
+        {
+          "id": "wretched-vapors",
+          "name": "污浊蒸汽"
+        },
+        {
+          "id": "healing-needles",
+          "name": "疗伤针头"
+        },
+        {
+          "id": "lurking-terrors",
+          "name": "恐惧潜伏"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "paige",
+      "heroName": "佩吉",
+      "url": "https://deadlock.coach/zh-CN/heroes/paige/abilities",
+      "abilities": [
+        {
+          "id": "bookwyrm",
+          "name": "书龙"
+        },
+        {
+          "id": "plot-armor",
+          "name": "主角护体"
+        },
+        {
+          "id": "captivating-read",
+          "name": "迷人读物"
+        },
+        {
+          "id": "rallying-charge",
+          "name": "集结冲锋"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "paradox",
+      "heroName": "悖论",
+      "url": "https://deadlock.coach/zh-CN/heroes/paradox/abilities",
+      "abilities": [
+        {
+          "id": "pulse-grenade",
+          "name": "脉冲手雷"
+        },
+        {
+          "id": "time-wall",
+          "name": "时间之墙"
+        },
+        {
+          "id": "kinetic-carbine",
+          "name": "动力卡宾枪"
+        },
+        {
+          "id": "paradoxical-swap",
+          "name": "悖论置换"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "pocket",
+      "heroName": "口袋",
+      "url": "https://deadlock.coach/zh-CN/heroes/pocket/abilities",
+      "abilities": [
+        {
+          "id": "barrage",
+          "name": "弹幕"
+        },
+        {
+          "id": "flying-cloak",
+          "name": "飞行斗篷"
+        },
+        {
+          "id": "enchanters-satchel",
+          "name": "提箱遁形"
+        },
+        {
+          "id": "affliction",
+          "name": "痛苦"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "rat-king",
+      "heroName": "鼠王",
+      "url": "https://deadlock.coach/zh-CN/heroes/rat-king/abilities",
+      "abilities": [
+        {
+          "id": "scrap-grenade",
+          "name": "废料手雷"
+        },
+        {
+          "id": "rat-swarm",
+          "name": "鼠群"
+        },
+        {
+          "id": "royal-pestments",
+          "name": "皇家鼠甲"
+        },
+        {
+          "id": "rule,-ratannia!",
+          "name": "统治，拉塔尼亚！"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "rem",
+      "heroName": "雷姆",
+      "url": "https://deadlock.coach/zh-CN/heroes/rem/abilities",
+      "abilities": [
+        {
+          "id": "pillow-toss",
+          "name": "枕头大战"
+        },
+        {
+          "id": "tag-along",
+          "name": "紧跟同伴"
+        },
+        {
+          "id": "lil-helpers",
+          "name": "小小帮手"
+        },
+        {
+          "id": "naptime",
+          "name": "小睡片刻"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "seven",
+      "heroName": "柒",
+      "url": "https://deadlock.coach/zh-CN/heroes/seven/abilities",
+      "abilities": [
+        {
+          "id": "lightning-ball",
+          "name": "球状闪电"
+        },
+        {
+          "id": "static-charge",
+          "name": "静态电荷"
+        },
+        {
+          "id": "power-surge",
+          "name": "澎湃电力"
+        },
+        {
+          "id": "storm-cloud",
+          "name": "雷霆风暴"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "shiv",
+      "heroName": "希弗",
+      "url": "https://deadlock.coach/zh-CN/heroes/shiv/abilities",
+      "abilities": [
+        {
+          "id": "serrated-knives",
+          "name": "尖锋短刀"
+        },
+        {
+          "id": "slice-and-dice",
+          "name": "一网打尽"
+        },
+        {
+          "id": "bloodletting",
+          "name": "缓伤之法"
+        },
+        {
+          "id": "killing-blow",
+          "name": "乘胜追击"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "silver",
+      "heroName": "西尔芙",
+      "url": "https://deadlock.coach/zh-CN/heroes/silver/abilities",
+      "abilities": [
+        {
+          "id": "slam-fire",
+          "name": "火力凶猛"
+        },
+        {
+          "id": "boot-kick",
+          "name": "狼爪飞踢"
+        },
+        {
+          "id": "entangling-bola",
+          "name": "缠结兽索"
+        },
+        {
+          "id": "lycan-curse",
+          "name": "狼人咒缚"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "sinclair",
+      "heroName": "无双魔术师",
+      "url": "https://deadlock.coach/zh-CN/heroes/sinclair/abilities",
+      "abilities": [
+        {
+          "id": "vexing-bolt",
+          "name": "乱心雷矢"
+        },
+        {
+          "id": "spectral-assistant",
+          "name": "幽灵助手"
+        },
+        {
+          "id": "rabbit-hex",
+          "name": "诡兔咒术"
+        },
+        {
+          "id": "audience-participation",
+          "name": "模仿大师"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "solomon",
+      "heroName": "所罗门",
+      "url": "https://deadlock.coach/zh-CN/heroes/solomon/abilities",
+      "abilities": [
+        {
+          "id": "setup-bishop",
+          "name": "摆放象"
+        },
+        {
+          "id": "kingside-knight",
+          "name": "王翼马"
+        },
+        {
+          "id": "rook-battery",
+          "name": "车阵"
+        },
+        {
+          "id": "develop-queen",
+          "name": "出后"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "the-doorman",
+      "heroName": "门侍",
+      "url": "https://deadlock.coach/zh-CN/heroes/the-doorman/abilities",
+      "abilities": [
+        {
+          "id": "call-bell",
+          "name": "呼叫铃"
+        },
+        {
+          "id": "doorway",
+          "name": "任意门"
+        },
+        {
+          "id": "luggage-cart",
+          "name": "行李车"
+        },
+        {
+          "id": "hotel-guest",
+          "name": "酒店宾客"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "venator",
+      "heroName": "诛邪者",
+      "url": "https://deadlock.coach/zh-CN/heroes/venator/abilities",
+      "abilities": [
+        {
+          "id": "consecrating-grenade",
+          "name": "祝圣榴弹"
+        },
+        {
+          "id": "gutshot",
+          "name": "重创一击"
+        },
+        {
+          "id": "hex-lined-snap-trap",
+          "name": "六角陷阱"
+        },
+        {
+          "id": "ira-domini",
+          "name": "主的愤怒"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "victor",
+      "heroName": "维克多",
+      "url": "https://deadlock.coach/zh-CN/heroes/victor/abilities",
+      "abilities": [
+        {
+          "id": "pain-battery",
+          "name": "疼痛蓄积"
+        },
+        {
+          "id": "jumpstart",
+          "name": "快速启动"
+        },
+        {
+          "id": "aura-of-suffering",
+          "name": "苦楚灵氲"
+        },
+        {
+          "id": "shocking-reanimation",
+          "name": "骇然复苏"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "vindicta",
+      "heroName": "薇妲",
+      "url": "https://deadlock.coach/zh-CN/heroes/vindicta/abilities",
+      "abilities": [
+        {
+          "id": "stake",
+          "name": "钉桩"
+        },
+        {
+          "id": "flight",
+          "name": "飞行"
+        },
+        {
+          "id": "crow-familiar",
+          "name": "渡鸦仆使"
+        },
+        {
+          "id": "assassinate",
+          "name": "狙击"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "violet",
+      "heroName": "阿紫",
+      "url": "https://deadlock.coach/zh-CN/heroes/violet/abilities",
+      "abilities": [
+        {
+          "id": "living-ink",
+          "name": "浓墨重彩"
+        },
+        {
+          "id": "flow-state",
+          "name": "行云流水"
+        },
+        {
+          "id": "still-life",
+          "name": "静物"
+        },
+        {
+          "id": "abstract-landscape",
+          "name": "点墨成境"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "viscous",
+      "heroName": "魔液",
+      "url": "https://deadlock.coach/zh-CN/heroes/viscous/abilities",
+      "abilities": [
+        {
+          "id": "splatter",
+          "name": "爆汁魔球"
+        },
+        {
+          "id": "the-cube",
+          "name": "复元立方"
+        },
+        {
+          "id": "puddle-punch",
+          "name": "绿水神拳"
+        },
+        {
+          "id": "goo-ball",
+          "name": "浓浆滚滚"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "vyper",
+      "heroName": "蝰邪",
+      "url": "https://deadlock.coach/zh-CN/heroes/vyper/abilities",
+      "abilities": [
+        {
+          "id": "screwjab-dagger",
+          "name": "突刺匕首"
+        },
+        {
+          "id": "lethal-venom",
+          "name": "危险蛇毒"
+        },
+        {
+          "id": "slither",
+          "name": "蛇影疾行"
+        },
+        {
+          "id": "petrifying-bola",
+          "name": "石化飞索"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "warden",
+      "heroName": "沃督",
+      "url": "https://deadlock.coach/zh-CN/heroes/warden/abilities",
+      "abilities": [
+        {
+          "id": "alchemical-flask",
+          "name": "炼金瓶"
+        },
+        {
+          "id": "willpower",
+          "name": "意志力"
+        },
+        {
+          "id": "binding-word",
+          "name": "束缚之言"
+        },
+        {
+          "id": "last-stand",
+          "name": "屹立不倒"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "wraith",
+      "heroName": "灵魅",
+      "url": "https://deadlock.coach/zh-CN/heroes/wraith/abilities",
+      "abilities": [
+        {
+          "id": "card-trick",
+          "name": "卡牌戏法"
+        },
+        {
+          "id": "project-mind",
+          "name": "心灵投射"
+        },
+        {
+          "id": "full-auto",
+          "name": "全自动"
+        },
+        {
+          "id": "telekinesis",
+          "name": "念力"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "slug": "yamato",
+      "heroName": "大和",
+      "url": "https://deadlock.coach/zh-CN/heroes/yamato/abilities",
+      "abilities": [
+        {
+          "id": "power-slash",
+          "name": "剑客无情"
+        },
+        {
+          "id": "flying-slash",
+          "name": "飞跃斩击"
+        },
+        {
+          "id": "crimson-slash",
+          "name": "绯色狂刃"
+        },
+        {
+          "id": "shadow-transformation",
+          "name": "暗影变身术"
+        }
+      ],
+      "ok": true
+    }
+  ]
+}

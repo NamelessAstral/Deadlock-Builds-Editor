@@ -1,0 +1,98 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->
+{
+    LastUsedBuilds = {
+        hero_inferno = 1001
+        hero_gigawatt = 1002
+        hero_hornet = 1003
+        hero_ghost = 1004
+        hero_atlas = 1026
+        hero_wraith = 1006
+        hero_forge = 1007
+        hero_chrono = 1008
+        hero_dynamo = 1009
+        hero_kelvin = 1010
+        hero_haze = 1011
+        hero_astro = 1012
+        hero_bebop = 1013
+        hero_nano = 1014
+        hero_orion = 1015
+        hero_krill = 1016
+        hero_shiv = 1017
+        hero_tengu = 1018
+        hero_kali = 0
+        hero_warden = 1020
+        hero_yamato = 1021
+        hero_lash = 1022
+        hero_viscous = 1023
+        hero_gunslinger = 0
+        hero_yakuza = 0
+        hero_genericperson = 0
+        hero_wrecker = 0
+        hero_rutger = 0
+        hero_synth = 1030
+        hero_thumper = 0
+        hero_mirage = 1032
+        hero_slork = 0
+        hero_cadence = 0
+        hero_targetdummy = 0
+        hero_bomber = 0
+        hero_shieldguy = 0
+        hero_viper = 1038
+        hero_vandal = 0
+        hero_magician = 1040
+        hero_trapper = 0
+        hero_operative = 0
+        hero_vampirebat = 1025
+        hero_drifter = 1028
+        hero_priest = 1033
+        hero_frank = 1027
+        hero_bookworm = 1024
+        hero_boho = 0
+        hero_doorman = 1029
+        hero_skyrunner = 0
+        hero_swan = 0
+        hero_punkgoat = 1031
+        hero_druid = 0
+        hero_graf = 0
+        hero_fortuna = 0
+        hero_necro = 1035
+        hero_fencer = 2
+        hero_deadpack = 1044
+        hero_familiar = 1036
+        hero_werewolf = 1037
+        hero_unicorn = 1039
+        hero_opera = 0
+        hero_testhero = 0
+        hero_ratking = 1046
+        hero_chessmaster = 1043
+        hero_artist = 1041
+        hero_nurse = 1045
+        hero_baba = 1042
+    }
+    Favorites = [  ]
+    Unpublished = [
+        #[
+        0A E6 04 08 02 10 4D 18 EB B3 A3 A8 01 20 FD 91 8F D8 06 2A 12 5B 54 65 73 74 5D E6 B5 8B E8 AF
+        95 E5 87 BA E8 A3 85 32 18 E8 BF 99 E9 87 8C E6 98 AF E5 87 BA E8 A3 85 E6 8F 8F E8 BF B0 E3 80
+        82 38 06 40 00 52 90 04 0A 5C 0A 06 08 F5 B2 BA BE 07 0A 06 08 DC E3 D5 BE 02 0A 06 08 C5 C0 96
+        E2 05 12 21 E7 AC AC E4 B8 80 E4 B8 AA E7 B1 BB E5 88 AB EF BC 8C E8 BF 99 E9 87 8C E6 98 AF E6
+        A0 87 E9 A2 98 1A 15 E8 BF 99 E9 87 8C E6 98 AF E7 B1 BB E5 88 AB E6 8F 8F E8 BF B0 25 00 40 A4
+        43 2D 00 40 30 43 0A 61 0A 06 08 FF 83 E0 DD 01 0A 06 08 99 8D D0 CD 03 0A 06 08 D4 E5 AA AE 05
+        12 24 E8 BF 99 E6 98 AF E5 8F AF E9 80 89 E7 B1 BB E5 88 AB EF BC 8C E8 BF 99 E9 87 8C E6 98 AF
+        E6 A0 87 E9 A2 98 1A 15 E8 BF 99 E9 87 8C E6 98 AF E7 B1 BB E5 88 AB E6 8F 8F E8 BF B0 25 00 60
+        BA 43 2D 00 80 2C 43 30 01 12 CC 02 0A 12 08 D8 A8 AA 46 10 02 18 FF FF FF FF FF FF FF FF FF 01
+        0A 12 08 D8 A8 AA 46 10 01 18 FF FF FF FF FF FF FF FF FF 01 0A 13 08 AD EF E3 D9 02 10 02 18 FF
+        FF FF FF FF FF FF FF FF 01 0A 13 08 D6 DF F3 BC 07 10 02 18 FF FF FF FF FF FF FF FF FF 01 0A 12
+        08 D8 A8 AA 46 10 01 18 FE FF FF FF FF FF FF FF FF 01 0A 13 08 D6 DF F3 BC 07 10 01 18 FF FF FF
+        FF FF FF FF FF FF 01 0A 13 08 BD 9B CE EB 01 10 02 18 FF FF FF FF FF FF FF FF FF 01 0A 12 08 D8
+        A8 AA 46 10 01 18 FB FF FF FF FF FF FF FF FF 01 0A 13 08 BD 9B CE EB 01 10 01 18 FF FF FF FF FF
+        FF FF FF FF 01 0A 13 08 BD 9B CE EB 01 10 01 18 FE FF FF FF FF FF FF FF FF 01 0A 13 08 BD 9B CE
+        EB 01 10 01 18 FB FF FF FF FF FF FF FF FF 01 0A 13 08 D6 DF F3 BC 07 10 01 18 FE FF FF FF FF FF
+        FF FF FF 01 0A 13 08 D6 DF F3 BC 07 10 01 18 FB FF FF FF FF FF FF FF FF 01 0A 13 08 AD EF E3 D9
+        02 10 01 18 FF FF FF FF FF FF FF FF FF 01 0A 13 08 AD EF E3 D9 02 10 01 18 FE FF FF FF FF FF FF
+        FF FF 01 0A 13 08 AD EF E3 D9 02 10 01 18 FB FF FF FF FF FF FF FF FF 01 58 AD EF E3 D9 02 58 D8
+        A8 AA 46 58 BD 9B CE EB 01 12 00 18 00 40 00
+        ],
+    ]
+    SavedLastUsed = [  ]
+}

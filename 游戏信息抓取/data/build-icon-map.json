@@ -1,0 +1,2775 @@
+{
+  "generatedAt": "2026-12-05T05:36:40.287Z",
+  "note": "配装 tags（3 个数字）→ 图标素材。数字可能是标准标签、技能图标 id 或装备图标 id；file 相对 editor/public/",
+  "count": 346,
+  "icons": {
+    "7409189": {
+      "id": 7409189,
+      "kind": "item",
+      "class_name": "upgrade_soaring_spirit",
+      "englishName": "Improved Spirit",
+      "zhName": "灵力高涨",
+      "file": "assets/items/upgrade_soaring_spirit.png"
+    },
+    "11154161": {
+      "id": 11154161,
+      "kind": "ability",
+      "class_name": "ability_priest_beartrap",
+      "englishName": "Hex-Lined Snap Trap",
+      "zhName": "六角陷阱",
+      "file": "assets/skills/priest_trap.png"
+    },
+    "12456023": {
+      "id": 12456023,
+      "kind": "ability",
+      "class_name": "ability_magician_cloneturret",
+      "englishName": "Spectral Assistant",
+      "zhName": "幽灵助手",
+      "file": "assets/skills/magician_cloneturret.png"
+    },
+    "18921423": {
+      "id": 18921423,
+      "kind": "ability",
+      "class_name": "ability_ice_grenade",
+      "englishName": "Frost Grenade",
+      "zhName": "冰霜手雷",
+      "file": "assets/skills/freezing_grenade.png"
+    },
+    "26002154": {
+      "id": 26002154,
+      "kind": "item",
+      "class_name": "upgrade_melee_charge",
+      "englishName": "Melee Charge",
+      "zhName": "近战蓄力",
+      "file": "assets/items/upgrade_melee_charge.png"
+    },
+    "36498494": {
+      "id": 36498494,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_spirit",
+      "englishName": "Spirit",
+      "zhName": "元灵",
+      "file": "assets/builds/citadel_build_tag_spirit.svg"
+    },
+    "38758251": {
+      "id": 38758251,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_healing",
+      "englishName": "Healing",
+      "zhName": "治疗",
+      "file": "assets/builds/citadel_build_tag_healing.svg"
+    },
+    "47026193": {
+      "id": 47026193,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_weapon",
+      "englishName": "Weapon",
+      "zhName": "武器",
+      "file": "assets/builds/citadel_build_tag_weapon.svg"
+    },
+    "58655583": {
+      "id": 58655583,
+      "kind": "ability",
+      "class_name": "citadel_ability_chrono_pulse_grenade",
+      "englishName": "Pulse Grenade",
+      "zhName": "脉冲手雷",
+      "file": "assets/skills/chrono_time_bomb.png"
+    },
+    "84321454": {
+      "id": 84321454,
+      "kind": "item",
+      "class_name": "upgrade_quick_silver",
+      "englishName": "Quicksilver Reload",
+      "zhName": "魔力装填",
+      "file": "assets/items/upgrade_quick_silver.png"
+    },
+    "98582110": {
+      "id": 98582110,
+      "kind": "item",
+      "class_name": "upgrade_weapon_backstabber",
+      "englishName": "Stalker",
+      "zhName": "追猎",
+      "file": "assets/items/upgrade_weapon_backstabber.png"
+    },
+    "103496908": {
+      "id": 103496908,
+      "kind": "ability",
+      "class_name": "ability_doorman_bomb",
+      "englishName": "Call Bell",
+      "zhName": "呼叫铃",
+      "file": "assets/skills/doorman_bell.png"
+    },
+    "109766091": {
+      "id": 109766091,
+      "kind": "ability",
+      "class_name": "ability_doorman_doorway",
+      "englishName": "Doorway",
+      "zhName": "任意门",
+      "file": "assets/skills/doorman_doorway.png"
+    },
+    "112198670": {
+      "id": 112198670,
+      "kind": "item",
+      "class_name": "upgrade_spirit_bubble",
+      "englishName": "Spirit Shielding",
+      "zhName": "元灵防护",
+      "file": "assets/items/upgrade_spirit_bubble.png"
+    },
+    "147493976": {
+      "id": 147493976,
+      "kind": "ability",
+      "class_name": "ability_fencer_lunge",
+      "englishName": "Flawless Advance",
+      "zhName": "无瑕突进",
+      "file": "assets/skills/fencer_lungingstab.png"
+    },
+    "191022746": {
+      "id": 191022746,
+      "kind": "ability",
+      "class_name": "ability_magician_copyult",
+      "englishName": "Audience Participation",
+      "zhName": "模仿大师",
+      "file": "assets/skills/magician_copyult.png"
+    },
+    "193508101": {
+      "id": 193508101,
+      "kind": "ability",
+      "class_name": "ability_vampirebat_steallife",
+      "englishName": "Rake",
+      "zhName": "挥伞",
+      "file": "assets/skills/vampirebat_rake.png"
+    },
+    "218284420": {
+      "id": 218284420,
+      "kind": "ability",
+      "class_name": "ability_life_drain",
+      "englishName": "Life Drain",
+      "zhName": "生命吸取",
+      "file": "assets/skills/life_drain.png"
+    },
+    "249410288": {
+      "id": 249410288,
+      "kind": "ability",
+      "class_name": "citadel_ability_self_vacuum",
+      "englishName": "Singularity",
+      "zhName": "奇点",
+      "file": "assets/skills/sumo_vacuum.png"
+    },
+    "255841590": {
+      "id": 255841590,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_debuff",
+      "englishName": "Debuff",
+      "zhName": "减益",
+      "file": "assets/builds/citadel_build_tag_debuff.svg"
+    },
+    "267712790": {
+      "id": 267712790,
+      "kind": "ability",
+      "class_name": "ability_nurse_leech_therapy",
+      "englishName": "Leech Therapy",
+      "zhName": "水蛭疗法",
+      "file": "assets/skills/leech.png"
+    },
+    "299875845": {
+      "id": 299875845,
+      "kind": "ability",
+      "class_name": "ability_baba_ultimate_2",
+      "englishName": "Feed The Birds",
+      "zhName": "喂鸟",
+      "file": "assets/skills/pigeon_launcher.png"
+    },
+    "334300056": {
+      "id": 334300056,
+      "kind": "item",
+      "class_name": "upgrade_superior_stamina",
+      "englishName": "Stamina Mastery",
+      "zhName": "跑酷大师",
+      "file": "assets/items/upgrade_superior_stamina.png"
+    },
+    "339443430": {
+      "id": 339443430,
+      "kind": "item",
+      "class_name": "upgrade_fervor",
+      "englishName": "Frenzy",
+      "zhName": "狂乱",
+      "file": "assets/items/upgrade_fervor.png"
+    },
+    "343572757": {
+      "id": 343572757,
+      "kind": "item",
+      "class_name": "upgrade_spirit_burn",
+      "englishName": "Spirit Burn",
+      "zhName": "元灵燃烧",
+      "file": "assets/items/upgrade_spirit_burn.png"
+    },
+    "365620721": {
+      "id": 365620721,
+      "kind": "item",
+      "class_name": "upgrade_glass_cannon",
+      "englishName": "Glass Cannon",
+      "zhName": "玻璃大炮",
+      "file": "assets/items/upgrade_glass_cannon.png"
+    },
+    "374042410": {
+      "id": 374042410,
+      "kind": "ability",
+      "class_name": "ability_deadpack_flamethrower",
+      "englishName": "Jettison Fuel",
+      "zhName": "抛洒燃料",
+      "file": "assets/skills/deadpack_thermalmass.png"
+    },
+    "380806748": {
+      "id": 380806748,
+      "kind": "item",
+      "class_name": "upgrade_magic_tempo",
+      "englishName": "Compress Cooldown",
+      "zhName": "冷却压缩",
+      "file": "assets/items/upgrade_magic_tempo.png"
+    },
+    "381961617": {
+      "id": 381961617,
+      "kind": "item",
+      "class_name": "upgrade_active_reload",
+      "englishName": "Active Reload",
+      "zhName": "高速装填",
+      "file": "assets/items/upgrade_active_reload.png"
+    },
+    "393974127": {
+      "id": 393974127,
+      "kind": "item",
+      "class_name": "upgrade_slowing_bullets",
+      "englishName": "Slowing Bullets",
+      "zhName": "减速弹",
+      "file": "assets/items/upgrade_slowing_bullets.png"
+    },
+    "395867183": {
+      "id": 395867183,
+      "kind": "item",
+      "class_name": "upgrade_crackshot",
+      "englishName": "Mystic Shot",
+      "zhName": "秘术射击",
+      "file": "assets/items/upgrade_crackshot.png"
+    },
+    "395944548": {
+      "id": 395944548,
+      "kind": "item",
+      "class_name": "upgrade_tech_damage_pulse",
+      "englishName": "Torment Pulse",
+      "zhName": "痛苦脉冲",
+      "file": "assets/items/upgrade_tech_damage_pulse.png"
+    },
+    "397010810": {
+      "id": 397010810,
+      "kind": "ability",
+      "class_name": "citadel_ability_lash_ultimate",
+      "englishName": "Death Slam",
+      "zhName": "死亡猛击",
+      "file": "assets/skills/lash_counter_lash.png"
+    },
+    "465043967": {
+      "id": 465043967,
+      "kind": "item",
+      "class_name": "upgrade_acolytes_glove",
+      "englishName": "Spirit Strike",
+      "zhName": "大伤元气",
+      "file": "assets/items/upgrade_acolytes_glove.png"
+    },
+    "491391007": {
+      "id": 491391007,
+      "kind": "ability",
+      "class_name": "ability_incendiary_projectile",
+      "englishName": "Napalm",
+      "zhName": "凝固汽油弹",
+      "file": "assets/skills/inferno_molotov.png"
+    },
+    "492030745": {
+      "id": 492030745,
+      "kind": "ability",
+      "class_name": "citadel_ability_nikuman",
+      "englishName": "Rejuvenating Aurora",
+      "zhName": "回春极光",
+      "file": "assets/skills/sumo_pork_bun.png"
+    },
+    "493591231": {
+      "id": 493591231,
+      "kind": "item",
+      "class_name": "upgrade_ultimate_burst",
+      "englishName": "Lightning Scroll",
+      "zhName": "雷鸣卷轴",
+      "file": "assets/items/upgrade_ultimate_burst.png"
+    },
+    "494112189": {
+      "id": 494112189,
+      "kind": "ability",
+      "class_name": "ability_fencer_ultimate",
+      "englishName": "Itani Lo Sahn",
+      "zhName": "见证精彩",
+      "file": "assets/skills/fencer_ult.png"
+    },
+    "499683006": {
+      "id": 499683006,
+      "kind": "item",
+      "class_name": "upgrade_vampire",
+      "englishName": "Bullet Lifesteal",
+      "zhName": "子弹回复",
+      "file": "assets/items/upgrade_vampire.png"
+    },
+    "509856396": {
+      "id": 509856396,
+      "kind": "ability",
+      "class_name": "citadel_ability_bull_leap",
+      "englishName": "Seismic Impact",
+      "zhName": "撼天动地",
+      "file": "assets/skills/bull_jump.png"
+    },
+    "512733154": {
+      "id": 512733154,
+      "kind": "ability",
+      "class_name": "ability_immobilize_trap",
+      "englishName": "Spirit Snare",
+      "zhName": "伏灵陷阱",
+      "file": "assets/skills/imobolize_trap.png"
+    },
+    "515791019": {
+      "id": 515791019,
+      "kind": "ability",
+      "class_name": "ability_werewolf_transformation",
+      "englishName": "Lycan Curse",
+      "zhName": "狼人咒缚",
+      "file": "assets/skills/werewolf_lycancurse.png"
+    },
+    "519124136": {
+      "id": 519124136,
+      "kind": "ability",
+      "class_name": "ability_lash_flog",
+      "englishName": "Flog",
+      "zhName": "鞭笞",
+      "file": "assets/skills/lash_flog.png"
+    },
+    "536278136": {
+      "id": 536278136,
+      "kind": "ability",
+      "class_name": "ability_familiar_helpinghands",
+      "englishName": "Lil Helpers",
+      "zhName": "小小帮手",
+      "file": "assets/skills/familiar_helpers.png"
+    },
+    "537527508": {
+      "id": 537527508,
+      "kind": "ability",
+      "class_name": "citadel_ability_hornet_chain",
+      "englishName": "Stake",
+      "zhName": "钉桩",
+      "file": "assets/skills/vindicta_stake.png"
+    },
+    "539192269": {
+      "id": 539192269,
+      "kind": "ability",
+      "class_name": "ability_power_surge",
+      "englishName": "Power Surge",
+      "zhName": "澎湃电力",
+      "file": "assets/skills/giga_chain.png"
+    },
+    "548943648": {
+      "id": 548943648,
+      "kind": "ability",
+      "class_name": "ability_charged_shot",
+      "englishName": "Charged Shot",
+      "zhName": "蓄力射击",
+      "file": "assets/skills/archer_charged_shot.png"
+    },
+    "600033864": {
+      "id": 600033864,
+      "kind": "item",
+      "class_name": "upgrade_rocket_booster",
+      "englishName": "Majestic Leap",
+      "zhName": "升空飞跃",
+      "file": "assets/items/upgrade_rocket_booster.png"
+    },
+    "604448162": {
+      "id": 604448162,
+      "kind": "ability",
+      "class_name": "ability_bookworm_dragonfire",
+      "englishName": "Bookwyrm",
+      "zhName": "书龙",
+      "file": "assets/skills/bookworm_dragon.png"
+    },
+    "619484391": {
+      "id": 619484391,
+      "kind": "item",
+      "class_name": "upgrade_targeted_silence",
+      "englishName": "Silence Wave",
+      "zhName": "沉默之潮",
+      "file": "assets/items/upgrade_targeted_silence.png"
+    },
+    "629925354": {
+      "id": 629925354,
+      "kind": "ability",
+      "class_name": "ability_necro_fear",
+      "englishName": "Essence Theft",
+      "zhName": "精华转移",
+      "file": "assets/skills/necro_siphon.png"
+    },
+    "630839635": {
+      "id": 630839635,
+      "kind": "item",
+      "class_name": "upgrade_ability_power_shard",
+      "englishName": "Echo Shard",
+      "zhName": "回音碎片",
+      "file": "assets/items/upgrade_ability_power_shard.png"
+    },
+    "645773760": {
+      "id": 645773760,
+      "kind": "ability",
+      "class_name": "ability_viper_debuffdagger",
+      "englishName": "Screwjab Dagger",
+      "zhName": "突刺匕首",
+      "file": "assets/skills/viper_debuffdagger.png"
+    },
+    "668299740": {
+      "id": 668299740,
+      "kind": "item",
+      "class_name": "upgrade_rapid_rounds",
+      "englishName": "Rapid Rounds",
+      "zhName": "快手连发",
+      "file": "assets/items/upgrade_rapid_rounds.png"
+    },
+    "673001892": {
+      "id": 673001892,
+      "kind": "item",
+      "class_name": "upgrade_aprounds",
+      "englishName": "Armor Piercer",
+      "zhName": "穿甲弹",
+      "file": "assets/items/upgrade_aprounds.png"
+    },
+    "677738769": {
+      "id": 677738769,
+      "kind": "item",
+      "class_name": "upgrade_ability_refresher",
+      "englishName": "Refresher",
+      "zhName": "刷新环",
+      "file": "assets/items/upgrade_ability_refresher.png"
+    },
+    "683490631": {
+      "id": 683490631,
+      "kind": "ability",
+      "class_name": "ability_nurse_healing_needles",
+      "englishName": "Healing Needles",
+      "zhName": "疗伤针头",
+      "file": "assets/skills/needle.png"
+    },
+    "690412829": {
+      "id": 690412829,
+      "kind": "ability",
+      "class_name": "ability_ratking_ratarmor",
+      "englishName": "Royal Pestments",
+      "zhName": "皇家鼠甲",
+      "file": "assets/skills/ratking_shield.png"
+    },
+    "690458959": {
+      "id": 690458959,
+      "kind": "item",
+      "class_name": "upgrade_express_shot",
+      "englishName": "Express Shot",
+      "zhName": "疾速射击",
+      "file": "assets/items/upgrade_express_shot.png"
+    },
+    "709540378": {
+      "id": 709540378,
+      "kind": "item",
+      "class_name": "upgrade_non_player_bonus_sacrifice",
+      "englishName": "Cultist Sacrifice",
+      "zhName": "特异供奉",
+      "file": "assets/items/upgrade_non_player_bonus_sacrifice.png"
+    },
+    "710436191": {
+      "id": 710436191,
+      "kind": "item",
+      "class_name": "upgrade_capacitor",
+      "englishName": "Capacitor",
+      "zhName": "积雷电容",
+      "file": "assets/items/upgrade_capacitor.png"
+    },
+    "715325746": {
+      "id": 715325746,
+      "kind": "ability",
+      "class_name": "ability_blood_bomb",
+      "englishName": "Essence Bomb",
+      "zhName": "精华炸弹",
+      "file": "assets/skills/blood_bomb.png"
+    },
+    "715762406": {
+      "id": 715762406,
+      "kind": "ability",
+      "class_name": "citadel_ability_passive_beefy",
+      "englishName": "Infernal Resilience",
+      "zhName": "顽胄韧甲",
+      "file": "assets/skills/bull_beef.png"
+    },
+    "725153709": {
+      "id": 725153709,
+      "kind": "ability",
+      "class_name": "ability_fencer_throwblade",
+      "englishName": "Disengaging Sigil",
+      "zhName": "脱战符文",
+      "file": "assets/skills/fencer_sigil.png"
+    },
+    "731943444": {
+      "id": 731943444,
+      "kind": "ability",
+      "class_name": "ability_bullet_flurry",
+      "englishName": "Bullet Dance",
+      "zhName": "子弹之舞",
+      "file": "assets/skills/haze_bullet_flurry.png"
+    },
+    "754480263": {
+      "id": 754480263,
+      "kind": "item",
+      "class_name": "upgrade_magic_reach",
+      "englishName": "Mystic Expansion",
+      "zhName": "秘术扩张",
+      "file": "assets/items/upgrade_magic_reach.png"
+    },
+    "775377419": {
+      "id": 775377419,
+      "kind": "ability",
+      "class_name": "citadel_ability_hornet_snipe",
+      "englishName": "Assassinate",
+      "zhName": "狙击",
+      "file": "assets/skills/hornet_assassinate.png"
+    },
+    "787198704": {
+      "id": 787198704,
+      "kind": "item",
+      "class_name": "upgrade_rapid_recharge",
+      "englishName": "Rapid Recharge",
+      "zhName": "火速充能",
+      "file": "assets/items/upgrade_rapid_recharge.png"
+    },
+    "800008313": {
+      "id": 800008313,
+      "kind": "item",
+      "class_name": "upgrade_crushing_fists",
+      "englishName": "Crushing Fists",
+      "zhName": "粉碎重拳",
+      "file": "assets/items/upgrade_crushing_fists.png"
+    },
+    "805079544": {
+      "id": 805079544,
+      "kind": "item",
+      "class_name": "upgrade_weapon_shielding",
+      "englishName": "Weapon Shielding",
+      "zhName": "武器防护",
+      "file": "assets/items/upgrade_weapon_shielding.png"
+    },
+    "811521119": {
+      "id": 811521119,
+      "kind": "item",
+      "class_name": "upgrade_chain_lightning",
+      "englishName": "Tesla Bullets",
+      "zhName": "特斯拉弹",
+      "file": "assets/items/upgrade_chain_lightning.png"
+    },
+    "836615329": {
+      "id": 836615329,
+      "kind": "ability",
+      "class_name": "ability_artist_homingbrush",
+      "englishName": "Living Ink",
+      "zhName": "浓墨重彩",
+      "file": "assets/skills/artist_livingink.png"
+    },
+    "857669956": {
+      "id": 857669956,
+      "kind": "item",
+      "class_name": "upgrade_guardian_ward",
+      "englishName": "Guardian Ward",
+      "zhName": "护卫结界",
+      "file": "assets/items/upgrade_guardian_ward.png"
+    },
+    "865846625": {
+      "id": 865846625,
+      "kind": "item",
+      "class_name": "upgrade_damage_recycler",
+      "englishName": "Leech",
+      "zhName": "赤蟥",
+      "file": "assets/items/upgrade_damage_recycler.png"
+    },
+    "865958998": {
+      "id": 865958998,
+      "kind": "item",
+      "class_name": "upgrade_veil_walker",
+      "englishName": "Veil Walker",
+      "zhName": "穿幕行者",
+      "file": "assets/items/upgrade_veil_walker.png"
+    },
+    "876563814": {
+      "id": 876563814,
+      "kind": "item",
+      "class_name": "upgrade_health_stealing_magic",
+      "englishName": "Spirit Lifesteal",
+      "zhName": "元灵吸收",
+      "file": "assets/items/upgrade_health_stealing_magic.png"
+    },
+    "911307831": {
+      "id": 911307831,
+      "kind": "ability",
+      "class_name": "ability_priest_flashbang",
+      "englishName": "Consecrating Grenade",
+      "zhName": "祝圣榴弹",
+      "file": "assets/skills/priest_grenade.png"
+    },
+    "915014646": {
+      "id": 915014646,
+      "kind": "item",
+      "class_name": "upgrade_transcendent_cooldown",
+      "englishName": "Transcendent Cooldown",
+      "zhName": "超凡冷却",
+      "file": "assets/items/upgrade_transcendent_cooldown.png"
+    },
+    "938149308": {
+      "id": 938149308,
+      "kind": "ability",
+      "class_name": "synth_barrage",
+      "englishName": "Barrage",
+      "zhName": "弹幕",
+      "file": "assets/skills/synth_barrage.png"
+    },
+    "951866250": {
+      "id": 951866250,
+      "kind": "item",
+      "class_name": "upgrade_auto_cleanse",
+      "englishName": "Indomitable",
+      "zhName": "不屈之志",
+      "file": "assets/items/upgrade_auto_cleanse.png"
+    },
+    "953263904": {
+      "id": 953263904,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_utility",
+      "englishName": "Utility",
+      "zhName": "杂效",
+      "file": "assets/builds/citadel_build_tag_utility.svg"
+    },
+    "968099481": {
+      "id": 968099481,
+      "kind": "item",
+      "class_name": "upgrade_improved_spirit",
+      "englishName": "Extra Spirit",
+      "zhName": "灵力扩增",
+      "file": "assets/items/upgrade_improved_spirit.png"
+    },
+    "989206714": {
+      "id": 989206714,
+      "kind": "item",
+      "class_name": "upgrade_blood_tribute",
+      "englishName": "Blood Tribute",
+      "zhName": "殷红贡礼",
+      "file": "assets/items/upgrade_blood_tribute.png"
+    },
+    "1009029159": {
+      "id": 1009029159,
+      "kind": "ability",
+      "class_name": "ability_nano_catform",
+      "englishName": "Ava",
+      "zhName": "艾娃",
+      "file": "assets/skills/nano_catform.png"
+    },
+    "1009965641": {
+      "id": 1009965641,
+      "kind": "item",
+      "class_name": "upgrade_non_player_bonus",
+      "englishName": "Monster Rounds",
+      "zhName": "猎怪弹",
+      "file": "assets/items/upgrade_non_player_bonus.png"
+    },
+    "1011349580": {
+      "id": 1011349580,
+      "kind": "ability",
+      "class_name": "ability_unicorn_luminousstrike",
+      "englishName": "Radiant Daggers",
+      "zhName": "明辉匕首",
+      "file": "assets/skills/unicorn_luminousflux.png"
+    },
+    "1020817390": {
+      "id": 1020817390,
+      "kind": "ability",
+      "class_name": "viscous_telepunch",
+      "englishName": "Puddle Punch",
+      "zhName": "绿水神拳",
+      "file": "assets/skills/viscous_goo_punch.png"
+    },
+    "1026127931": {
+      "id": 1026127931,
+      "kind": "ability",
+      "class_name": "ability_deadpack_ultimate",
+      "englishName": "Close The Deal",
+      "zhName": "致命成交",
+      "file": "assets/skills/deadpack_flight.png"
+    },
+    "1033019133": {
+      "id": 1033019133,
+      "kind": "ability",
+      "class_name": "ability_drifter_hunger",
+      "englishName": "Bloodscent",
+      "zhName": "腥气",
+      "file": "assets/skills/drifter_thehunger.png"
+    },
+    "1047818222": {
+      "id": 1047818222,
+      "kind": "item",
+      "class_name": "upgrade_debuff_reducer",
+      "englishName": "Debuff Reducer",
+      "zhName": "减益缩短",
+      "file": "assets/items/upgrade_debuff_reducer.png"
+    },
+    "1052421347": {
+      "id": 1052421347,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_complexity_1",
+      "englishName": "For New Players",
+      "zhName": "适合新玩家",
+      "file": "assets/builds/citadel_build_tag_complexity_1.svg"
+    },
+    "1055679805": {
+      "id": 1055679805,
+      "kind": "item",
+      "class_name": "upgrade_surging_power",
+      "englishName": "Vampiric Burst",
+      "zhName": "疗愈爆发",
+      "file": "assets/items/upgrade_surging_power.png"
+    },
+    "1065103387": {
+      "id": 1065103387,
+      "kind": "ability",
+      "class_name": "citadel_ability_lightning_ball",
+      "englishName": "Lightning Ball",
+      "zhName": "球状闪电",
+      "file": "assets/skills/giga_ball.png"
+    },
+    "1074714947": {
+      "id": 1074714947,
+      "kind": "ability",
+      "class_name": "citadel_ability_static_charge",
+      "englishName": "Static Charge",
+      "zhName": "静态电荷",
+      "file": "assets/skills/giga_static.png"
+    },
+    "1080948381": {
+      "id": 1080948381,
+      "kind": "ability",
+      "class_name": "ability_stacking_damage",
+      "englishName": "Fixation",
+      "zhName": "锁定",
+      "file": "assets/skills/haze_fixation.png"
+    },
+    "1102081447": {
+      "id": 1102081447,
+      "kind": "item",
+      "class_name": "upgrade_magic_slow",
+      "englishName": "Mystic Slow",
+      "zhName": "秘术缓速",
+      "file": "assets/items/upgrade_magic_slow.png"
+    },
+    "1113837674": {
+      "id": 1113837674,
+      "kind": "item",
+      "class_name": "upgrade_proc_silence",
+      "englishName": "Silencer",
+      "zhName": "沉默子弹",
+      "file": "assets/items/upgrade_proc_silence.png"
+    },
+    "1128670012": {
+      "id": 1128670012,
+      "kind": "ability",
+      "class_name": "citadel_ability_chrono_kinetic_carbine",
+      "englishName": "Kinetic Carbine",
+      "zhName": "动力卡宾枪",
+      "file": "assets/skills/duo_attack.png"
+    },
+    "1142270357": {
+      "id": 1142270357,
+      "kind": "ability",
+      "class_name": "ability_fire_bomb",
+      "englishName": "Concussive Combustion",
+      "zhName": "震荡燃烧",
+      "file": "assets/skills/inferno_bomb.png"
+    },
+    "1144549437": {
+      "id": 1144549437,
+      "kind": "item",
+      "class_name": "upgrade_tech_defense_shredders",
+      "englishName": "Spirit Shredder",
+      "zhName": "碎灵子弹",
+      "file": "assets/items/upgrade_tech_defense_shredders.png"
+    },
+    "1150006784": {
+      "id": 1150006784,
+      "kind": "item",
+      "class_name": "upgrade_arcane_surge",
+      "englishName": "Arcane Surge",
+      "zhName": "秘法涌动",
+      "file": "assets/items/upgrade_arcane_surge.png"
+    },
+    "1150155374": {
+      "id": 1150155374,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_complexity_2",
+      "englishName": "For Intermediate Players",
+      "zhName": "适合中级玩家",
+      "file": "assets/builds/citadel_build_tag_complexity_2.svg"
+    },
+    "1152158042": {
+      "id": 1152158042,
+      "kind": "item",
+      "class_name": "upgrade_aoe_root",
+      "englishName": "Vortex Web",
+      "zhName": "雷织漩涡",
+      "file": "assets/items/upgrade_aoe_root.png"
+    },
+    "1168182161": {
+      "id": 1168182161,
+      "kind": "ability",
+      "class_name": "drifter_darkness",
+      "englishName": "Eternal Night",
+      "zhName": "永恒之夜",
+      "file": "assets/skills/darkness.png"
+    },
+    "1193964439": {
+      "id": 1193964439,
+      "kind": "item",
+      "class_name": "upgrade_tech_range",
+      "englishName": "Greater Expansion",
+      "zhName": "强效扩张",
+      "file": "assets/items/upgrade_tech_range.png"
+    },
+    "1219329868": {
+      "id": 1219329868,
+      "kind": "item",
+      "class_name": "upgrade_spirit_sap",
+      "englishName": "Spirit Sap",
+      "zhName": "元灵衰竭",
+      "file": "assets/items/upgrade_spirit_sap.png"
+    },
+    "1233782561": {
+      "id": 1233782561,
+      "kind": "ability",
+      "class_name": "ability_vampirebat_lovebites",
+      "englishName": "Love Bites",
+      "zhName": "爱的轻啮",
+      "file": "assets/skills/vampirebat_love_bites.png"
+    },
+    "1235098866": {
+      "id": 1235098866,
+      "kind": "ability",
+      "class_name": "ability_explosive_barrel",
+      "englishName": "Powder Keg",
+      "zhName": "火药桶",
+      "file": "assets/skills/holliday_powder_keg.png"
+    },
+    "1235347618": {
+      "id": 1235347618,
+      "kind": "item",
+      "class_name": "upgrade_regenerating_bullet_shield",
+      "englishName": "Battle Vest",
+      "zhName": "战斗背心",
+      "file": "assets/items/upgrade_regenerating_bullet_shield.png"
+    },
+    "1247583368": {
+      "id": 1247583368,
+      "kind": "ability",
+      "class_name": "citadel_ability_tengu_airlift",
+      "englishName": "Air Drop",
+      "zhName": "空投",
+      "file": "assets/skills/tengu_lightning_crash.png"
+    },
+    "1250307611": {
+      "id": 1250307611,
+      "kind": "item",
+      "class_name": "upgrade_juggernaut",
+      "englishName": "Juggernaut",
+      "zhName": "破阵之势",
+      "file": "assets/items/upgrade_juggernaut.png"
+    },
+    "1252627263": {
+      "id": 1252627263,
+      "kind": "item",
+      "class_name": "upgrade_boxing_glove",
+      "englishName": "Lifestrike",
+      "zhName": "生命打击",
+      "file": "assets/items/upgrade_boxing_glove.png"
+    },
+    "1254091416": {
+      "id": 1254091416,
+      "kind": "item",
+      "class_name": "upgrade_target_stun",
+      "englishName": "Knockdown",
+      "zhName": "天锤压顶",
+      "file": "assets/items/upgrade_target_stun.png"
+    },
+    "1264175662": {
+      "id": 1264175662,
+      "kind": "ability",
+      "class_name": "drifter_shadow_mark",
+      "englishName": "Stalker's Mark",
+      "zhName": "潜行印记",
+      "file": "assets/skills/drifter_stalkersmark.png"
+    },
+    "1282141666": {
+      "id": 1282141666,
+      "kind": "item",
+      "class_name": "upgrade_siphon_bullets",
+      "englishName": "Siphon Bullets",
+      "zhName": "虹吸弹",
+      "file": "assets/items/upgrade_siphon_bullets.png"
+    },
+    "1282689113": {
+      "id": 1282689113,
+      "kind": "ability",
+      "class_name": "ability_baba_bubbling_brew",
+      "englishName": "Threadsap",
+      "zhName": "丝液",
+      "file": "assets/skills/threadsap.png"
+    },
+    "1292979587": {
+      "id": 1292979587,
+      "kind": "item",
+      "class_name": "upgrade_magic_storm",
+      "englishName": "Surge of Power",
+      "zhName": "灵能涌动",
+      "file": "assets/items/upgrade_magic_storm.png"
+    },
+    "1307289689": {
+      "id": 1307289689,
+      "kind": "ability",
+      "class_name": "ability_health_swap",
+      "englishName": "Soul Exchange",
+      "zhName": "灵魂互换",
+      "file": "assets/skills/blood_exchange.png"
+    },
+    "1336069669": {
+      "id": 1336069669,
+      "kind": "ability",
+      "class_name": "mirage_tornado",
+      "englishName": "Dust Devil",
+      "zhName": "尘卷风",
+      "file": "assets/skills/mirage_tornado.png"
+    },
+    "1342610602": {
+      "id": 1342610602,
+      "kind": "item",
+      "class_name": "upgrade_close_range",
+      "englishName": "Close Quarters",
+      "zhName": "近身决斗",
+      "file": "assets/items/upgrade_close_range.png"
+    },
+    "1366719170": {
+      "id": 1366719170,
+      "kind": "ability",
+      "class_name": "citadel_ability_chrono_time_wall",
+      "englishName": "Time Wall",
+      "zhName": "时间之墙",
+      "file": "assets/skills/chrono_time_wall.png"
+    },
+    "1371725689": {
+      "id": 1371725689,
+      "kind": "item",
+      "class_name": "upgrade_phantom_strike",
+      "englishName": "Phantom Strike",
+      "zhName": "幻影突袭",
+      "file": "assets/items/upgrade_phantom_strike.png"
+    },
+    "1378931225": {
+      "id": 1378931225,
+      "kind": "item",
+      "class_name": "upgrade_metal_skin",
+      "englishName": "Metal Skin",
+      "zhName": "铜皮铁骨",
+      "file": "assets/items/upgrade_metal_skin.png"
+    },
+    "1385849824": {
+      "id": 1385849824,
+      "kind": "ability",
+      "class_name": "ability_werewolf_unloadgun",
+      "englishName": "Slam Fire",
+      "zhName": "火力凶猛",
+      "file": "assets/skills/werewolf_slamfire.png"
+    },
+    "1389230689": {
+      "id": 1389230689,
+      "kind": "ability",
+      "class_name": "ability_chessmaster_queen",
+      "englishName": "Develop Queen",
+      "zhName": "出后",
+      "file": "assets/skills/chessmaster_queen.png"
+    },
+    "1396247347": {
+      "id": 1396247347,
+      "kind": "item",
+      "class_name": "upgrade_critshot",
+      "englishName": "Lucky Shot",
+      "zhName": "幸运一击",
+      "file": "assets/items/upgrade_critshot.png"
+    },
+    "1409190604": {
+      "id": 1409190604,
+      "kind": "item",
+      "class_name": "upgrade_fury_trance",
+      "englishName": "Fury Trance",
+      "zhName": "怒意之潮",
+      "file": "assets/items/upgrade_fury_trance.png"
+    },
+    "1414025773": {
+      "id": 1414025773,
+      "kind": "item",
+      "class_name": "upgrade_counterspell",
+      "englishName": "Counterspell",
+      "zhName": "法术反制",
+      "file": "assets/items/upgrade_counterspell.png"
+    },
+    "1414319208": {
+      "id": 1414319208,
+      "kind": "item",
+      "class_name": "upgrade_berserker",
+      "englishName": "Berserker",
+      "zhName": "狂战士",
+      "file": "assets/items/upgrade_berserker.png"
+    },
+    "1426567660": {
+      "id": 1426567660,
+      "kind": "ability",
+      "class_name": "ability_nano_dash",
+      "englishName": "Leaping Slash",
+      "zhName": "跃进爪击",
+      "file": "assets/skills/nano_dash.png"
+    },
+    "1427630806": {
+      "id": 1427630806,
+      "kind": "item",
+      "class_name": "upgrade_healbuff",
+      "englishName": "Healing Tempo",
+      "zhName": "治疗律动",
+      "file": "assets/items/upgrade_healbuff.png"
+    },
+    "1437614329": {
+      "id": 1437614329,
+      "kind": "item",
+      "class_name": "upgrade_lifestrike_gauntlets",
+      "englishName": "Melee Lifesteal",
+      "zhName": "近战疗法",
+      "file": "assets/items/upgrade_lifestrike_gauntlets.png"
+    },
+    "1439347412": {
+      "id": 1439347412,
+      "kind": "item",
+      "class_name": "upgrade_mystic_regeneration",
+      "englishName": "Mystic Regeneration",
+      "zhName": "秘术愈疗",
+      "file": "assets/items/upgrade_mystic_regeneration.png"
+    },
+    "1454278799": {
+      "id": 1454278799,
+      "kind": "ability",
+      "class_name": "ability_intimidate",
+      "englishName": "Scorn",
+      "zhName": "蔑视",
+      "file": "assets/skills/grappler_regen.png"
+    },
+    "1458044103": {
+      "id": 1458044103,
+      "kind": "ability",
+      "class_name": "citadel_ability_shiv_dash",
+      "englishName": "Slice and Dice",
+      "zhName": "一网打尽",
+      "file": "assets/skills/shiv_flash.png"
+    },
+    "1469918191": {
+      "id": 1469918191,
+      "kind": "ability",
+      "class_name": "ability_viper_snakedash",
+      "englishName": "Slither",
+      "zhName": "蛇影疾行",
+      "file": "assets/skills/viper_snakedash.png"
+    },
+    "1472593493": {
+      "id": 1472593493,
+      "kind": "ability",
+      "class_name": "ability_frank_painaura",
+      "englishName": "Aura of Suffering",
+      "zhName": "苦楚灵氲",
+      "file": "assets/skills/frank_aura_of_suffering.png"
+    },
+    "1531378655": {
+      "id": 1531378655,
+      "kind": "ability",
+      "class_name": "citadel_ability_tangotether",
+      "englishName": "Kudzu Connection",
+      "zhName": "葛根连结",
+      "file": "assets/skills/tengu_tether.png"
+    },
+    "1537272748": {
+      "id": 1537272748,
+      "kind": "ability",
+      "class_name": "citadel_ability_shiv_defer_damage",
+      "englishName": "Bloodletting",
+      "zhName": "缓伤之法",
+      "file": "assets/skills/shiv_bloodletting.png"
+    },
+    "1548066885": {
+      "id": 1548066885,
+      "kind": "item",
+      "class_name": "upgrade_clip_size",
+      "englishName": "Extended Magazine",
+      "zhName": "扩容弹匣",
+      "file": "assets/items/upgrade_clip_size.png"
+    },
+    "1568845221": {
+      "id": 1568845221,
+      "kind": "ability",
+      "class_name": "ability_familiar_attach",
+      "englishName": "Tag Along",
+      "zhName": "紧跟同伴",
+      "file": "assets/skills/familiar_tag_along.png"
+    },
+    "1593133799": {
+      "id": 1593133799,
+      "kind": "ability",
+      "class_name": "ability_afterburn",
+      "englishName": "Afterburn",
+      "zhName": "复燃",
+      "file": "assets/skills/inferno_deflect.png"
+    },
+    "1594727071": {
+      "id": 1594727071,
+      "kind": "ability",
+      "class_name": "ability_viper_petrifybola",
+      "englishName": "Petrifying Bola",
+      "zhName": "石化飞索",
+      "file": "assets/skills/viper_petrifybola.png"
+    },
+    "1627989937": {
+      "id": 1627989937,
+      "kind": "ability",
+      "class_name": "ability_ratking_standard_bearer",
+      "englishName": "Rule, Ratannia!",
+      "zhName": "统治，拉塔尼亚！",
+      "file": "assets/skills/ratking_flag.png"
+    },
+    "1644605047": {
+      "id": 1644605047,
+      "kind": "item",
+      "class_name": "upgrade_vex_barrier",
+      "englishName": "Reactive Barrier",
+      "zhName": "应急屏障",
+      "file": "assets/items/upgrade_vex_barrier.png"
+    },
+    "1656913918": {
+      "id": 1656913918,
+      "kind": "ability",
+      "class_name": "ability_warden_lock_down",
+      "englishName": "Binding Word",
+      "zhName": "束缚之言",
+      "file": "assets/skills/warden_lock_down.png"
+    },
+    "1662311306": {
+      "id": 1662311306,
+      "kind": "item",
+      "class_name": "upgrade_divine_barrier",
+      "englishName": "Divine Barrier",
+      "zhName": "神圣屏障",
+      "file": "assets/items/upgrade_divine_barrier.png"
+    },
+    "1672893796": {
+      "id": 1672893796,
+      "kind": "item",
+      "class_name": "upgrade_grit",
+      "englishName": "Grit",
+      "zhName": "刚毅",
+      "file": "assets/items/upgrade_grit.png"
+    },
+    "1703045691": {
+      "id": 1703045691,
+      "kind": "ability",
+      "class_name": "ability_doorman_hotel",
+      "englishName": "Hotel Guest",
+      "zhName": "酒店宾客",
+      "file": "assets/skills/doorman_elevator.png"
+    },
+    "1710079648": {
+      "id": 1710079648,
+      "kind": "item",
+      "class_name": "upgrade_health_stimpak",
+      "englishName": "Healing Rite",
+      "zhName": "治疗仪式",
+      "file": "assets/items/upgrade_health_stimpak.png"
+    },
+    "1719512318": {
+      "id": 1719512318,
+      "kind": "ability",
+      "class_name": "ability_doorman_luggage_cart",
+      "englishName": "Luggage Cart",
+      "zhName": "行李车",
+      "file": "assets/skills/doorman_luggagetrolley.png"
+    },
+    "1725685134": {
+      "id": 1725685134,
+      "kind": "ability",
+      "class_name": "citadel_ability_fissure_wall",
+      "englishName": "Spectral Wall",
+      "zhName": "幻影屏障",
+      "file": "assets/skills/engineer_fissure_2.png"
+    },
+    "1763073141": {
+      "id": 1763073141,
+      "kind": "item",
+      "class_name": "upgrade_rechargingbullets",
+      "englishName": "Recharging Rush",
+      "zhName": "能量迸发",
+      "file": "assets/items/upgrade_rechargingbullets.png"
+    },
+    "1764146857": {
+      "id": 1764146857,
+      "kind": "ability",
+      "class_name": "ability_priest_knockback",
+      "englishName": "Gutshot",
+      "zhName": "重创一击",
+      "file": "assets/skills/priest_shotgun.png"
+    },
+    "1770441818": {
+      "id": 1770441818,
+      "kind": "item",
+      "class_name": "upgrade_headshot_booster2",
+      "englishName": "Weakening Headshot",
+      "zhName": "头弹弱防",
+      "file": "assets/items/upgrade_headshot_booster2.png"
+    },
+    "1792773251": {
+      "id": 1792773251,
+      "kind": "ability",
+      "class_name": "ability_punkgoat_goatflip",
+      "englishName": "Rising Ram",
+      "zhName": "暴动之羊",
+      "file": "assets/skills/goat_risingram.png"
+    },
+    "1796564033": {
+      "id": 1796564033,
+      "kind": "ability",
+      "class_name": "citadel_ability_hornet_leap",
+      "englishName": "Flight",
+      "zhName": "飞行",
+      "file": "assets/skills/vindicta_flight.png"
+    },
+    "1797283378": {
+      "id": 1797283378,
+      "kind": "item",
+      "class_name": "upgrade_infuser",
+      "englishName": "Infuser",
+      "zhName": "灵力灌注",
+      "file": "assets/items/upgrade_infuser.png"
+    },
+    "1798666702": {
+      "id": 1798666702,
+      "kind": "item",
+      "class_name": "upgrade_cloaking_device_active",
+      "englishName": "Shadow Weave",
+      "zhName": "来去无踪",
+      "file": "assets/items/upgrade_cloaking_device_active.png"
+    },
+    "1804594021": {
+      "id": 1804594021,
+      "kind": "item",
+      "class_name": "upgrade_rescue_beam",
+      "englishName": "Rescue Beam",
+      "zhName": "营救光束",
+      "file": "assets/items/upgrade_rescue_beam.png"
+    },
+    "1813726886": {
+      "id": 1813726886,
+      "kind": "item",
+      "class_name": "upgrade_containment",
+      "englishName": "Slowing Hex",
+      "zhName": "减速魔咒",
+      "file": "assets/items/upgrade_containment.png"
+    },
+    "1835738020": {
+      "id": 1835738020,
+      "kind": "ability",
+      "class_name": "citadel_ability_shiv_killing_blow",
+      "englishName": "Killing Blow",
+      "zhName": "乘胜追击",
+      "file": "assets/skills/shiv_killing_blow.png"
+    },
+    "1841661392": {
+      "id": 1841661392,
+      "kind": "ability",
+      "class_name": "ability_punkgoat_ult",
+      "englishName": "Bashdown",
+      "zhName": "向下猛击",
+      "file": "assets/skills/goat_sigilslam.png"
+    },
+    "1841901343": {
+      "id": 1841901343,
+      "kind": "ability",
+      "class_name": "ability_bookworm_knightcharge",
+      "englishName": "Rallying Charge",
+      "zhName": "集结冲锋",
+      "file": "assets/skills/bookworm_charge.png"
+    },
+    "1842576017": {
+      "id": 1842576017,
+      "kind": "ability",
+      "class_name": "citadel_ability_wraith_rapidfire",
+      "englishName": "Full Auto",
+      "zhName": "全自动",
+      "file": "assets/skills/wraith_aura.png"
+    },
+    "1904698842": {
+      "id": 1904698842,
+      "kind": "ability",
+      "class_name": "ability_deadpack_rocketeer",
+      "englishName": "Chimera Mk1",
+      "zhName": "奇美拉1型",
+      "file": "assets/skills/deadpack_chimera.png"
+    },
+    "1914797280": {
+      "id": 1914797280,
+      "kind": "ability",
+      "class_name": "ability_throw_sand",
+      "englishName": "Sand Blast",
+      "zhName": "沙暴",
+      "file": "assets/skills/grappler_throw_sand.png"
+    },
+    "1917840730": {
+      "id": 1917840730,
+      "kind": "ability",
+      "class_name": "ability_ult_combo",
+      "englishName": "Combo",
+      "zhName": "连招",
+      "file": "assets/skills/grappler_combo.png"
+    },
+    "1925087134": {
+      "id": 1925087134,
+      "kind": "item",
+      "class_name": "upgrade_suppressor",
+      "englishName": "Suppressor",
+      "zhName": "元灵压制",
+      "file": "assets/items/upgrade_suppressor.png"
+    },
+    "1928108461": {
+      "id": 1928108461,
+      "kind": "ability",
+      "class_name": "citadel_ability_hook",
+      "englishName": "Grapple Arm",
+      "zhName": "抓钩臂",
+      "file": "assets/skills/bebop_hook.png"
+    },
+    "1932939246": {
+      "id": 1932939246,
+      "kind": "item",
+      "class_name": "upgrade_thermal_detonator",
+      "englishName": "Alchemical Fire",
+      "zhName": "炼金之火",
+      "file": "assets/items/upgrade_thermal_detonator.png"
+    },
+    "1950738949": {
+      "id": 1950738949,
+      "kind": "ability",
+      "class_name": "ability_unicorn_prismaticguard",
+      "englishName": "Dazzling Trick",
+      "zhName": "炫目戏法",
+      "file": "assets/skills/unicorn_shield.png"
+    },
+    "1955841979": {
+      "id": 1955841979,
+      "kind": "item",
+      "class_name": "upgrade_spellbreaker",
+      "englishName": "Spellbreaker",
+      "zhName": "破咒护符",
+      "file": "assets/items/upgrade_spellbreaker.png"
+    },
+    "1963397252": {
+      "id": 1963397252,
+      "kind": "ability",
+      "class_name": "ability_icepath",
+      "englishName": "Ice Path",
+      "zhName": "冰封路径",
+      "file": "assets/skills/ice_path.png"
+    },
+    "1976391348": {
+      "id": 1976391348,
+      "kind": "item",
+      "class_name": "upgrade_cold_front",
+      "englishName": "Cold Front",
+      "zhName": "冰天雪地",
+      "file": "assets/items/upgrade_cold_front.png"
+    },
+    "1976701714": {
+      "id": 1976701714,
+      "kind": "ability",
+      "class_name": "synth_plasma_flux",
+      "englishName": "Flying Cloak",
+      "zhName": "飞行斗篷",
+      "file": "assets/skills/synth_plasma_flux.png"
+    },
+    "1998374645": {
+      "id": 1998374645,
+      "kind": "item",
+      "class_name": "upgrade_magic_burst",
+      "englishName": "Mystic Burst",
+      "zhName": "秘术爆发",
+      "file": "assets/items/upgrade_magic_burst.png"
+    },
+    "1999680326": {
+      "id": 1999680326,
+      "kind": "ability",
+      "class_name": "citadel_ability_card_toss",
+      "englishName": "Card Trick",
+      "zhName": "卡牌戏法",
+      "file": "assets/skills/wraith_card_trick.png"
+    },
+    "2001589780": {
+      "id": 2001589780,
+      "kind": "ability",
+      "class_name": "ability_necro_zombiewall",
+      "englishName": "Grasping Hands",
+      "zhName": "束缚之爪",
+      "file": "assets/skills/necro_hands.png"
+    },
+    "2003165630": {
+      "id": 2003165630,
+      "kind": "ability",
+      "class_name": "ability_baba_hexing_brew",
+      "englishName": "Baba's Brew",
+      "zhName": "婆婆泡茶",
+      "file": "assets/skills/teapot_brew.png"
+    },
+    "2006773718": {
+      "id": 2006773718,
+      "kind": "ability",
+      "class_name": "ability_fencer_riposte",
+      "englishName": "Riposte",
+      "zhName": "还击",
+      "file": "assets/skills/fencer_riposte.png"
+    },
+    "2010028405": {
+      "id": 2010028405,
+      "kind": "item",
+      "class_name": "upgrade_headshot_booster",
+      "englishName": "Headshot Booster",
+      "zhName": "头弹奖励",
+      "file": "assets/items/upgrade_headshot_booster.png"
+    },
+    "2031714424": {
+      "id": 2031714424,
+      "kind": "ability",
+      "class_name": "citadel_ability_void_sphere",
+      "englishName": "Quantum Entanglement",
+      "zhName": "量子闪现",
+      "file": "assets/skills/sumo_quantum.png"
+    },
+    "2037039379": {
+      "id": 2037039379,
+      "kind": "item",
+      "class_name": "upgrade_inhibitor",
+      "englishName": "Inhibitor",
+      "zhName": "抑制术",
+      "file": "assets/items/upgrade_inhibitor.png"
+    },
+    "2043074967": {
+      "id": 2043074967,
+      "kind": "ability",
+      "class_name": "ability_frank_shocktarget2",
+      "englishName": "Pain Battery",
+      "zhName": "疼痛蓄积",
+      "file": "assets/skills/frank_pain_battery.png"
+    },
+    "2048438176": {
+      "id": 2048438176,
+      "kind": "ability",
+      "class_name": "citadel_ability_hornet_sting",
+      "englishName": "Crow Familiar",
+      "zhName": "渡鸦仆使",
+      "file": "assets/skills/hornet_crow.png"
+    },
+    "2054144742": {
+      "id": 2054144742,
+      "kind": "ability",
+      "class_name": "ability_nano_shadow_pulse",
+      "englishName": "Return to Shadows",
+      "zhName": "重返阴影",
+      "file": "assets/skills/nano_shadow_pulse.png"
+    },
+    "2059712766": {
+      "id": 2059712766,
+      "kind": "item",
+      "class_name": "upgrade_restorative_locket",
+      "englishName": "Restorative Locket",
+      "zhName": "疗愈护符",
+      "file": "assets/items/upgrade_restorative_locket.png"
+    },
+    "2061574352": {
+      "id": 2061574352,
+      "kind": "ability",
+      "class_name": "citadel_ability_storm_cloud",
+      "englishName": "Storm Cloud",
+      "zhName": "雷霆风暴",
+      "file": "assets/skills/giga_storm.png"
+    },
+    "2061878743": {
+      "id": 2061878743,
+      "kind": "item",
+      "class_name": "upgrade_greater_withering_whip",
+      "englishName": "Disarming Hex",
+      "zhName": "缴械魔咒",
+      "file": "assets/items/upgrade_greater_withering_whip.png"
+    },
+    "2064029594": {
+      "id": 2064029594,
+      "kind": "item",
+      "class_name": "upgrade_pristine_emblem",
+      "englishName": "Opening Rounds",
+      "zhName": "先发强袭",
+      "file": "assets/items/upgrade_pristine_emblem.png"
+    },
+    "2081037738": {
+      "id": 2081037738,
+      "kind": "item",
+      "class_name": "upgrade_magic_vulnerability",
+      "englishName": "Mystic Vulnerability",
+      "zhName": "秘术脆弱",
+      "file": "assets/items/upgrade_magic_vulnerability.png"
+    },
+    "2095565695": {
+      "id": 2095565695,
+      "kind": "item",
+      "class_name": "upgrade_close_quarter_combat",
+      "englishName": "Point Blank",
+      "zhName": "近身猛击",
+      "file": "assets/items/upgrade_close_quarter_combat.png"
+    },
+    "2108215830": {
+      "id": 2108215830,
+      "kind": "item",
+      "class_name": "upgrade_dps_aura",
+      "englishName": "Heroic Aura",
+      "zhName": "英雄光环",
+      "file": "assets/items/upgrade_dps_aura.png"
+    },
+    "2121044373": {
+      "id": 2121044373,
+      "kind": "item",
+      "class_name": "upgrade_magic_shock",
+      "englishName": "Tankbuster",
+      "zhName": "重装克星",
+      "file": "assets/items/upgrade_magic_shock.png"
+    },
+    "2142213586": {
+      "id": 2142213586,
+      "kind": "ability",
+      "class_name": "ability_magician_animalhexarea",
+      "englishName": "Rabbit Hex",
+      "zhName": "诡兔咒术",
+      "file": "assets/skills/magician_animalcurse.png"
+    },
+    "2142734020": {
+      "id": 2142734020,
+      "kind": "ability",
+      "class_name": "citadel_ability_mobile_resupply",
+      "englishName": "Medicinal Specter",
+      "zhName": "疗伤幽灵",
+      "file": "assets/skills/engineer_resupply.png"
+    },
+    "2142980412": {
+      "id": 2142980412,
+      "kind": "item",
+      "class_name": "upgrade_focus_lens",
+      "englishName": "Focus Lens",
+      "zhName": "聚焦透镜",
+      "file": "assets/items/upgrade_focus_lens.png"
+    },
+    "2152872419": {
+      "id": 2152872419,
+      "kind": "item",
+      "class_name": "upgrade_sharpshooter",
+      "englishName": "Sharpshooter",
+      "zhName": "弹无虚发",
+      "file": "assets/items/upgrade_sharpshooter.png"
+    },
+    "2163598980": {
+      "id": 2163598980,
+      "kind": "item",
+      "class_name": "upgrade_tech_purge",
+      "englishName": "Spirit Resilience",
+      "zhName": "元灵护体",
+      "file": "assets/items/upgrade_tech_purge.png"
+    },
+    "2221211450": {
+      "id": 2221211450,
+      "kind": "item",
+      "class_name": "upgrade_enchanted_holsters",
+      "englishName": "Spellslinger",
+      "zhName": "施术之手",
+      "file": "assets/items/upgrade_enchanted_holsters.png"
+    },
+    "2221949202": {
+      "id": 2221949202,
+      "kind": "ability",
+      "class_name": "mirage_sand_phantom",
+      "englishName": "Djinn's Mark",
+      "zhName": "镇尼之印",
+      "file": "assets/skills/mirage_sand_phantom.png"
+    },
+    "2226497419": {
+      "id": 2226497419,
+      "kind": "item",
+      "class_name": "upgrade_tech_overflow",
+      "englishName": "Spiritual Overflow",
+      "zhName": "元灵漫溢",
+      "file": "assets/items/upgrade_tech_overflow.png"
+    },
+    "2240607294": {
+      "id": 2240607294,
+      "kind": "ability",
+      "class_name": "ability_bounce_pad",
+      "englishName": "Bounce Pad",
+      "zhName": "弹跳垫",
+      "file": "assets/skills/holliday_bounce_pad.png"
+    },
+    "2351041382": {
+      "id": 2351041382,
+      "kind": "ability",
+      "class_name": "ability_icebeam",
+      "englishName": "Arctic Beam",
+      "zhName": "极寒光束",
+      "file": "assets/skills/ice_beam.png"
+    },
+    "2356412290": {
+      "id": 2356412290,
+      "kind": "item",
+      "class_name": "upgrade_titan_round",
+      "englishName": "Titanic Magazine",
+      "zhName": "巨型弹匣",
+      "file": "assets/items/upgrade_titan_round.png"
+    },
+    "2366960452": {
+      "id": 2366960452,
+      "kind": "ability",
+      "class_name": "citadel_ability_healing_slash",
+      "englishName": "Crimson Slash",
+      "zhName": "绯色狂刃",
+      "file": "assets/skills/yamato_crimson_slash.png"
+    },
+    "2396527575": {
+      "id": 2396527575,
+      "kind": "ability",
+      "class_name": "ability_familiar_ability01",
+      "englishName": "Naptime",
+      "zhName": "小睡片刻",
+      "file": "assets/skills/familiar_sleep.png"
+    },
+    "2398133749": {
+      "id": 2398133749,
+      "kind": "ability",
+      "class_name": "ability_vampirebat_batblink",
+      "englishName": "Sanguine Retreat",
+      "zhName": "绯红蝠影",
+      "file": "assets/skills/vampirebat_sanguine_retreat.png"
+    },
+    "2406758797": {
+      "id": 2406758797,
+      "kind": "ability",
+      "class_name": "ability_burrow",
+      "englishName": "Burrow",
+      "zhName": "钻地",
+      "file": "assets/skills/grappler_spin.png"
+    },
+    "2407033488": {
+      "id": 2407033488,
+      "kind": "item",
+      "class_name": "upgrade_intensifying_clip",
+      "englishName": "Intensifying Magazine",
+      "zhName": "火力渐升",
+      "file": "assets/items/upgrade_intensifying_clip.png"
+    },
+    "2407781327": {
+      "id": 2407781327,
+      "kind": "item",
+      "class_name": "upgrade_colossus",
+      "englishName": "Colossus",
+      "zhName": "巨人",
+      "file": "assets/items/upgrade_colossus.png"
+    },
+    "2414191464": {
+      "id": 2414191464,
+      "kind": "ability",
+      "class_name": "ability_smoke_bomb",
+      "englishName": "Smoke Bomb",
+      "zhName": "烟雾弹",
+      "file": "assets/skills/haze_smoke_bomb.png"
+    },
+    "2417568017": {
+      "id": 2417568017,
+      "kind": "item",
+      "class_name": "upgrade_discord",
+      "englishName": "Scourge",
+      "zhName": "敌之灾患",
+      "file": "assets/items/upgrade_discord.png"
+    },
+    "2424652896": {
+      "id": 2424652896,
+      "kind": "ability",
+      "class_name": "ability_chessmaster_forkpiece",
+      "englishName": "Rook Battery",
+      "zhName": "车阵",
+      "file": "assets/skills/chessmaster_rook.png"
+    },
+    "2447176615": {
+      "id": 2447176615,
+      "kind": "item",
+      "class_name": "upgrade_cardio_calibrator",
+      "englishName": "Enduring Speed",
+      "zhName": "疾速不怠",
+      "file": "assets/items/upgrade_cardio_calibrator.png"
+    },
+    "2460791803": {
+      "id": 2460791803,
+      "kind": "ability",
+      "class_name": "citadel_ability_shiv_dagger",
+      "englishName": "Serrated Knives",
+      "zhName": "尖锋短刀",
+      "file": "assets/skills/shiv_toss.png"
+    },
+    "2462046703": {
+      "id": 2462046703,
+      "kind": "item",
+      "class_name": "upgrade_goose_egg",
+      "englishName": "Golden Goose Egg",
+      "zhName": "金鹅蛋",
+      "file": "assets/items/upgrade_goose_egg.png"
+    },
+    "2463960640": {
+      "id": 2463960640,
+      "kind": "item",
+      "class_name": "upgrade_reinforcing_casings",
+      "englishName": "Escalating Resilience",
+      "zhName": "层层防御",
+      "file": "assets/items/upgrade_reinforcing_casings.png"
+    },
+    "2480592370": {
+      "id": 2480592370,
+      "kind": "item",
+      "class_name": "upgrade_ricochet",
+      "englishName": "Ricochet",
+      "zhName": "跳弹射击",
+      "file": "assets/items/upgrade_ricochet.png"
+    },
+    "2481177645": {
+      "id": 2481177645,
+      "kind": "item",
+      "class_name": "upgrade_bullet_armor_reduction_aura",
+      "englishName": "Hunter's Aura",
+      "zhName": "猎人光环",
+      "file": "assets/items/upgrade_bullet_armor_reduction_aura.png"
+    },
+    "2516700978": {
+      "id": 2516700978,
+      "kind": "ability",
+      "class_name": "ability_artist_bamboogrove",
+      "englishName": "Abstract Landscape",
+      "zhName": "点墨成境",
+      "file": "assets/skills/artist_landscape.png"
+    },
+    "2519598785": {
+      "id": 2519598785,
+      "kind": "item",
+      "class_name": "upgrade_boundless_spirit",
+      "englishName": "Boundless Spirit",
+      "zhName": "灵力无边",
+      "file": "assets/items/upgrade_boundless_spirit.png"
+    },
+    "2521902222": {
+      "id": 2521902222,
+      "kind": "ability",
+      "class_name": "citadel_ability_sticky_bomb",
+      "englishName": "Sticky Bomb",
+      "zhName": "粘性炸弹",
+      "file": "assets/skills/bebop_sticky_bomb.png"
+    },
+    "2533252781": {
+      "id": 2533252781,
+      "kind": "item",
+      "class_name": "upgrade_self_bubble",
+      "englishName": "Ethereal Shift",
+      "zhName": "身躯虚化",
+      "file": "assets/items/upgrade_self_bubble.png"
+    },
+    "2566573207": {
+      "id": 2566573207,
+      "kind": "ability",
+      "class_name": "citadel_ability_flying_strike",
+      "englishName": "Flying Slash",
+      "zhName": "飞跃斩击",
+      "file": "assets/skills/yamato_flying_strike.png"
+    },
+    "2566692615": {
+      "id": 2566692615,
+      "kind": "item",
+      "class_name": "upgrade_healing_booster",
+      "englishName": "Healing Booster",
+      "zhName": "治疗强化",
+      "file": "assets/items/upgrade_healing_booster.png"
+    },
+    "2579669585": {
+      "id": 2579669585,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_headshots",
+      "englishName": "Headshots",
+      "zhName": "头弹",
+      "file": "assets/builds/citadel_build_tag_headshots.svg"
+    },
+    "2590796390": {
+      "id": 2590796390,
+      "kind": "ability",
+      "class_name": "ability_unicorn_dazzlingorb",
+      "englishName": "Shining Wonder",
+      "zhName": "耀光奇迹",
+      "file": "assets/skills/unicorn_orb.png"
+    },
+    "2592289373": {
+      "id": 2592289373,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_damage",
+      "englishName": "Damage",
+      "zhName": "伤害",
+      "file": "assets/builds/citadel_build_tag_damage.svg"
+    },
+    "2603013853": {
+      "id": 2603013853,
+      "kind": "ability",
+      "class_name": "ability_deadpack_chargeblast",
+      "englishName": "Strix Salvo",
+      "zhName": "林鸮齐射",
+      "file": "assets/skills/deadpack_salvo.png"
+    },
+    "2603935618": {
+      "id": 2603935618,
+      "kind": "item",
+      "class_name": "upgrade_healbane",
+      "englishName": "Healbane",
+      "zhName": "不治魔咒",
+      "file": "assets/items/upgrade_healbane.png"
+    },
+    "2604653402": {
+      "id": 2604653402,
+      "kind": "ability",
+      "class_name": "mirage_teleport",
+      "englishName": "Traveler",
+      "zhName": "旅行者",
+      "file": "assets/skills/mirage_teleport.png"
+    },
+    "2617435668": {
+      "id": 2617435668,
+      "kind": "item",
+      "class_name": "upgrade_glitch",
+      "englishName": "Cursed Relic",
+      "zhName": "天谴圣物",
+      "file": "assets/items/upgrade_glitch.png"
+    },
+    "2656490109": {
+      "id": 2656490109,
+      "kind": "ability",
+      "class_name": "ability_warden_crowd_control",
+      "englishName": "Alchemical Flask",
+      "zhName": "炼金瓶",
+      "file": "assets/skills/warden_crowd_control.png"
+    },
+    "2670099061": {
+      "id": 2670099061,
+      "kind": "ability",
+      "class_name": "citadel_ability_lash",
+      "englishName": "Grapple",
+      "zhName": "鞭长可及",
+      "file": "assets/skills/lash_lash.png"
+    },
+    "2678489038": {
+      "id": 2678489038,
+      "kind": "item",
+      "class_name": "upgrade_hollow_point_rounds",
+      "englishName": "Hollow Point",
+      "zhName": "空尖弹",
+      "file": "assets/items/upgrade_hollow_point_rounds.png"
+    },
+    "2702908623": {
+      "id": 2702908623,
+      "kind": "ability",
+      "class_name": "ability_warden_riot_protocol",
+      "englishName": "Last Stand",
+      "zhName": "屹立不倒",
+      "file": "assets/skills/warden_riot_protocol.png"
+    },
+    "2717130900": {
+      "id": 2717130900,
+      "kind": "ability",
+      "class_name": "ability_werewolf_kickflip",
+      "englishName": "Boot Kick",
+      "zhName": "狼爪飞踢",
+      "file": "assets/skills/werewolf_jumpback.png"
+    },
+    "2717651715": {
+      "id": 2717651715,
+      "kind": "item",
+      "class_name": "upgrade_imbued_duration_extender",
+      "englishName": "Superior Duration",
+      "zhName": "余威久久",
+      "file": "assets/items/upgrade_imbued_duration_extender.png"
+    },
+    "2739107182": {
+      "id": 2739107182,
+      "kind": "item",
+      "class_name": "upgrade_burst_fire",
+      "englishName": "Burst Fire",
+      "zhName": "健步疾射",
+      "file": "assets/items/upgrade_burst_fire.png"
+    },
+    "2751689917": {
+      "id": 2751689917,
+      "kind": "ability",
+      "class_name": "ability_warden_high_alert",
+      "englishName": "Willpower",
+      "zhName": "意志力",
+      "file": "assets/skills/warden_high_alert.png"
+    },
+    "2800629741": {
+      "id": 2800629741,
+      "kind": "item",
+      "class_name": "upgrade_magic_carpet",
+      "englishName": "Magic Carpet",
+      "zhName": "魔毯",
+      "file": "assets/items/upgrade_magic_carpet.png"
+    },
+    "2820116164": {
+      "id": 2820116164,
+      "kind": "item",
+      "class_name": "upgrade_diviners_kevlar",
+      "englishName": "Diviner's Kevlar",
+      "zhName": "金刚宝衫",
+      "file": "assets/items/upgrade_diviners_kevlar.png"
+    },
+    "2824119765": {
+      "id": 2824119765,
+      "kind": "ability",
+      "class_name": "citadel_ability_bull_charge",
+      "englishName": "Shoulder Charge",
+      "zhName": "冲锋陷阵",
+      "file": "assets/skills/bull_charge.png"
+    },
+    "2829638276": {
+      "id": 2829638276,
+      "kind": "item",
+      "class_name": "upgrade_endurance",
+      "englishName": "Extra Regen",
+      "zhName": "加速回复",
+      "file": "assets/items/upgrade_endurance.png"
+    },
+    "2917891787": {
+      "id": 2917891787,
+      "kind": "ability",
+      "class_name": "citadel_ability_chrono_swap",
+      "englishName": "Paradoxical Swap",
+      "zhName": "悖论置换",
+      "file": "assets/skills/chrono_swap.png"
+    },
+    "2918874166": {
+      "id": 2918874166,
+      "kind": "ability",
+      "class_name": "ability_priest_weaponswap",
+      "englishName": "Ira Domini",
+      "zhName": "主的愤怒",
+      "file": "assets/skills/priest_crossbow.png"
+    },
+    "2922054143": {
+      "id": 2922054143,
+      "kind": "item",
+      "class_name": "upgrade_withering_whip",
+      "englishName": "Rusted Barrel",
+      "zhName": "锈蚀枪管",
+      "file": "assets/items/upgrade_withering_whip.png"
+    },
+    "2947183272": {
+      "id": 2947183272,
+      "kind": "item",
+      "class_name": "upgrade_resonant_healing",
+      "englishName": "Radiant Regeneration",
+      "zhName": "容光焕发",
+      "file": "assets/items/upgrade_resonant_healing.png"
+    },
+    "2948410412": {
+      "id": 2948410412,
+      "kind": "ability",
+      "class_name": "ability_sleep_dagger",
+      "englishName": "Sleep Dagger",
+      "zhName": "沉睡匕首",
+      "file": "assets/skills/haze_sleep_dagger.png"
+    },
+    "2951612397": {
+      "id": 2951612397,
+      "kind": "item",
+      "class_name": "upgrade_arcane_extension",
+      "englishName": "Duration Extender",
+      "zhName": "余威回荡",
+      "file": "assets/items/upgrade_arcane_extension.png"
+    },
+    "2954330093": {
+      "id": 2954330093,
+      "kind": "ability",
+      "class_name": "synth_affliction",
+      "englishName": "Affliction",
+      "zhName": "痛苦",
+      "file": "assets/skills/synth_affliction.png"
+    },
+    "2956256701": {
+      "id": 2956256701,
+      "kind": "item",
+      "class_name": "upgrade_health_nova",
+      "englishName": "Healing Nova",
+      "zhName": "治疗之环",
+      "file": "assets/items/upgrade_health_nova.png"
+    },
+    "2971868509": {
+      "id": 2971868509,
+      "kind": "item",
+      "class_name": "upgrade_bullet_resist_shredder",
+      "englishName": "Bullet Resist Shredder",
+      "zhName": "粉碎护甲",
+      "file": "assets/items/upgrade_bullet_resist_shredder.png"
+    },
+    "2981692841": {
+      "id": 2981692841,
+      "kind": "ability",
+      "class_name": "citadel_ability_psychic_lift",
+      "englishName": "Telekinesis",
+      "zhName": "念力",
+      "file": "assets/skills/wraith_lift.png"
+    },
+    "3002308408": {
+      "id": 3002308408,
+      "kind": "ability",
+      "class_name": "ability_ratking_scrap_grenade",
+      "englishName": "Scrap Grenade",
+      "zhName": "废料手雷",
+      "file": "assets/skills/ratking_grenade.png"
+    },
+    "3005970438": {
+      "id": 3005970438,
+      "kind": "item",
+      "class_name": "upgrade_escalating_exposure",
+      "englishName": "Escalating Exposure",
+      "zhName": "伤上加伤",
+      "file": "assets/items/upgrade_escalating_exposure.png"
+    },
+    "3028234315": {
+      "id": 3028234315,
+      "kind": "item",
+      "class_name": "upgrade_absorbing_armor",
+      "englishName": "Witchmail",
+      "zhName": "巫师护甲",
+      "file": "assets/items/upgrade_absorbing_armor.png"
+    },
+    "3054993162": {
+      "id": 3054993162,
+      "kind": "ability",
+      "class_name": "ability_bookworm_aoemagic",
+      "englishName": "Captivating Read",
+      "zhName": "迷人读物",
+      "file": "assets/skills/bookworm_blindinglight.png"
+    },
+    "3074274290": {
+      "id": 3074274290,
+      "kind": "item",
+      "class_name": "upgrade_trophy_collector",
+      "englishName": "Trophy Collector",
+      "zhName": "寻猎季节",
+      "file": "assets/items/upgrade_trophy_collector.png"
+    },
+    "3077079169": {
+      "id": 3077079169,
+      "kind": "item",
+      "class_name": "upgrade_high_velocity_mag",
+      "englishName": "High-Velocity Rounds",
+      "zhName": "高速弹",
+      "file": "assets/items/upgrade_high_velocity_mag.png"
+    },
+    "3089858203": {
+      "id": 3089858203,
+      "kind": "ability",
+      "class_name": "citadel_ability_uppercut",
+      "englishName": "Exploding Uppercut",
+      "zhName": "爆炸勾拳",
+      "file": "assets/skills/bebop_uppercut.png"
+    },
+    "3120550633": {
+      "id": 3120550633,
+      "kind": "ability",
+      "class_name": "drifter_blood_blast",
+      "englishName": "Rend",
+      "zhName": "撕裂",
+      "file": "assets/skills/drifter_claw.png"
+    },
+    "3122124161": {
+      "id": 3122124161,
+      "kind": "ability",
+      "class_name": "ability_baba_bench_run",
+      "englishName": "Granny Long Legs",
+      "zhName": "长腿老妪",
+      "file": "assets/skills/strafing_run.png"
+    },
+    "3133377790": {
+      "id": 3133377790,
+      "kind": "ability",
+      "class_name": "citadel_ability_shieldedsentry",
+      "englishName": "Mini Turret",
+      "zhName": "迷你炮塔",
+      "file": "assets/skills/engineer_turret.png"
+    },
+    "3140772621": {
+      "id": 3140772621,
+      "kind": "item",
+      "class_name": "upgrade_improved_bullet_armor",
+      "englishName": "Bullet Resilience",
+      "zhName": "子弹坚甲",
+      "file": "assets/items/upgrade_improved_bullet_armor.png"
+    },
+    "3144988365": {
+      "id": 3144988365,
+      "kind": "item",
+      "class_name": "upgrade_rupture",
+      "englishName": "Decay",
+      "zhName": "衰变",
+      "file": "assets/items/upgrade_rupture.png"
+    },
+    "3156905386": {
+      "id": 3156905386,
+      "kind": "ability",
+      "class_name": "ability_magician_magicbolt",
+      "englishName": "Vexing Bolt",
+      "zhName": "乱心雷矢",
+      "file": "assets/skills/magician_magicbolt.png"
+    },
+    "3190606822": {
+      "id": 3190606822,
+      "kind": "ability",
+      "class_name": "ability_gravity_lasso",
+      "englishName": "Spirit Lasso",
+      "zhName": "元灵套索",
+      "file": "assets/skills/holliday_spirit_lasso.png"
+    },
+    "3190916303": {
+      "id": 3190916303,
+      "kind": "item",
+      "class_name": "upgrade_spirit_snatch",
+      "englishName": "Spirit Snatch",
+      "zhName": "元灵收割",
+      "file": "assets/items/upgrade_spirit_snatch.png"
+    },
+    "3214055642": {
+      "id": 3214055642,
+      "kind": "ability",
+      "class_name": "ability_necro_hauntingskull",
+      "englishName": "Jar of Dead",
+      "zhName": "故人之罐",
+      "file": "assets/skills/necro_skull.png"
+    },
+    "3230530872": {
+      "id": 3230530872,
+      "kind": "ability",
+      "class_name": "ability_blood_shards",
+      "englishName": "Malice",
+      "zhName": "怨念",
+      "file": "assets/skills/geist_dagger.png"
+    },
+    "3238474489": {
+      "id": 3238474489,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_mobility",
+      "englishName": "Mobility",
+      "zhName": "机动",
+      "file": "assets/builds/citadel_build_tag_mobility.svg"
+    },
+    "3242902780": {
+      "id": 3242902780,
+      "kind": "ability",
+      "class_name": "ability_guided_arrow",
+      "englishName": "Guided Owl",
+      "zhName": "遥控夜枭",
+      "file": "assets/skills/archer_guided_arrow.png"
+    },
+    "3247040238": {
+      "id": 3247040238,
+      "kind": "ability",
+      "class_name": "viscous_goo_grenade",
+      "englishName": "Splatter",
+      "zhName": "爆汁魔球",
+      "file": "assets/skills/viscous_goo_ball.png"
+    },
+    "3255651252": {
+      "id": 3255651252,
+      "kind": "ability",
+      "class_name": "citadel_ability_power_slash",
+      "englishName": "Power Slash",
+      "zhName": "剑客无情",
+      "file": "assets/skills/yamato_power_slash.png"
+    },
+    "3261353684": {
+      "id": 3261353684,
+      "kind": "item",
+      "class_name": "upgrade_cooldown_reduction",
+      "englishName": "Superior Cooldown",
+      "zhName": "超速冷却",
+      "file": "assets/items/upgrade_cooldown_reduction.png"
+    },
+    "3270001687": {
+      "id": 3270001687,
+      "kind": "item",
+      "class_name": "upgrade_warp_stone",
+      "englishName": "Warp Stone",
+      "zhName": "传送石",
+      "file": "assets/items/upgrade_warp_stone.png"
+    },
+    "3294954488": {
+      "id": 3294954488,
+      "kind": "item",
+      "class_name": "upgrade_bulletshredimbue",
+      "englishName": "Ballistic Enchantment",
+      "zhName": "弹道附魔",
+      "file": "assets/items/upgrade_bulletshredimbue.png"
+    },
+    "3296031213": {
+      "id": 3296031213,
+      "kind": "ability",
+      "class_name": "ability_punkgoat_blasted",
+      "englishName": "Blasted",
+      "zhName": "烂醉",
+      "file": "assets/skills/goat_blasted.png"
+    },
+    "3319782965": {
+      "id": 3319782965,
+      "kind": "ability",
+      "class_name": "citadel_ability_infinity_slash",
+      "englishName": "Shadow Transformation",
+      "zhName": "暗影变身术",
+      "file": "assets/skills/yamato_blinding_steel.png"
+    },
+    "3331811235": {
+      "id": 3331811235,
+      "kind": "item",
+      "class_name": "upgrade_long_range",
+      "englishName": "Long Range",
+      "zhName": "远击威力",
+      "file": "assets/items/upgrade_long_range.png"
+    },
+    "3357231760": {
+      "id": 3357231760,
+      "kind": "item",
+      "class_name": "upgrade_unstoppable",
+      "englishName": "Unstoppable",
+      "zhName": "势不可挡",
+      "file": "assets/items/upgrade_unstoppable.png"
+    },
+    "3361075077": {
+      "id": 3361075077,
+      "kind": "item",
+      "class_name": "upgrade_return_fire",
+      "englishName": "Return Fire",
+      "zhName": "回应射击",
+      "file": "assets/items/upgrade_return_fire.png"
+    },
+    "3361811174": {
+      "id": 3361811174,
+      "kind": "item",
+      "class_name": "upgrade_cheat_death",
+      "englishName": "Cheat Death",
+      "zhName": "幸免于难",
+      "file": "assets/items/upgrade_cheat_death.png"
+    },
+    "3379486147": {
+      "id": 3379486147,
+      "kind": "ability",
+      "class_name": "ability_vampirebat_batswarm",
+      "englishName": "Nox Nostra",
+      "zhName": "夜晚霸主",
+      "file": "assets/skills/vampirebat_nox_nostra.png"
+    },
+    "3389503777": {
+      "id": 3389503777,
+      "kind": "ability",
+      "class_name": "ability_artist_rollingprojectile",
+      "englishName": "Flow State",
+      "zhName": "行云流水",
+      "file": "assets/skills/artist_brush.png"
+    },
+    "3399065363": {
+      "id": 3399065363,
+      "kind": "item",
+      "class_name": "upgrade_sprint_booster",
+      "englishName": "Sprint Boots",
+      "zhName": "疾跑靴",
+      "file": "assets/items/upgrade_sprint_booster.png"
+    },
+    "3401565923": {
+      "id": 3401565923,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_melee",
+      "englishName": "Melee",
+      "zhName": "近战",
+      "file": "assets/builds/citadel_build_tag_melee.svg"
+    },
+    "3403085434": {
+      "id": 3403085434,
+      "kind": "item",
+      "class_name": "upgrade_fleetfoot_boots",
+      "englishName": "Fleetfoot",
+      "zhName": "轻盈飞步",
+      "file": "assets/items/upgrade_fleetfoot_boots.png"
+    },
+    "3427093887": {
+      "id": 3427093887,
+      "kind": "ability",
+      "class_name": "ability_nurse_fear",
+      "englishName": "Lurking Terrors",
+      "zhName": "恐惧潜伏",
+      "file": "assets/skills/medicine_bag.png"
+    },
+    "3428732129": {
+      "id": 3428732129,
+      "kind": "ability",
+      "class_name": "ability_viper_venom",
+      "englishName": "Lethal Venom",
+      "zhName": "危险蛇毒",
+      "file": "assets/skills/viper_venom.png"
+    },
+    "3443575800": {
+      "id": 3443575800,
+      "kind": "ability",
+      "class_name": "ability_unicorn_radiantblast",
+      "englishName": "Light Eater",
+      "zhName": "吞噬光芒",
+      "file": "assets/skills/unicorn_flare.png"
+    },
+    "3452399392": {
+      "id": 3452399392,
+      "kind": "ability",
+      "class_name": "ability_power_jump",
+      "englishName": "Rain of Arrows",
+      "zhName": "箭雨",
+      "file": "assets/skills/archer_power_jump.png"
+    },
+    "3491236900": {
+      "id": 3491236900,
+      "kind": "item",
+      "class_name": "upgrade_deflecting_armor",
+      "englishName": "Plated Armor",
+      "zhName": "铁板重甲",
+      "file": "assets/items/upgrade_deflecting_armor.png"
+    },
+    "3493884851": {
+      "id": 3493884851,
+      "kind": "ability",
+      "class_name": "ability_frank_revive",
+      "englishName": "Shocking Reanimation",
+      "zhName": "骇然复苏",
+      "file": "assets/skills/frank_shocking_reanimation.png"
+    },
+    "3503044146": {
+      "id": 3503044146,
+      "kind": "ability",
+      "class_name": "citadel_ability_rocket_barrage",
+      "englishName": "Heavy Barrage",
+      "zhName": "重炮轰击",
+      "file": "assets/skills/engineer_rockets.png"
+    },
+    "3516947824": {
+      "id": 3516947824,
+      "kind": "ability",
+      "class_name": "ability_flame_dash",
+      "englishName": "Flame Dash",
+      "zhName": "烈焰冲刺",
+      "file": "assets/skills/inferno_dash.png"
+    },
+    "3553292912": {
+      "id": 3553292912,
+      "kind": "ability",
+      "class_name": "ability_bookworm_knightbarrier",
+      "englishName": "Plot Armor",
+      "zhName": "主角护体",
+      "file": "assets/skills/bookworm_defendandfight.png"
+    },
+    "3561817145": {
+      "id": 3561817145,
+      "kind": "ability",
+      "class_name": "citadel_ability_lash_down_strike",
+      "englishName": "Ground Strike",
+      "zhName": "震撼大地",
+      "file": "assets/skills/lash_death_slam.png"
+    },
+    "3577481646": {
+      "id": 3577481646,
+      "kind": "item",
+      "class_name": "upgrade_mystic_reverb",
+      "englishName": "Mystic Reverb",
+      "zhName": "秘术余波",
+      "file": "assets/items/upgrade_mystic_reverb.png"
+    },
+    "3585132399": {
+      "id": 3585132399,
+      "kind": "item",
+      "class_name": "upgrade_chonky",
+      "englishName": "Fortitude",
+      "zhName": "坚毅之心",
+      "file": "assets/items/upgrade_chonky.png"
+    },
+    "3612874202": {
+      "id": 3612874202,
+      "kind": "ability",
+      "class_name": "ability_artist_tether",
+      "englishName": "Still Life",
+      "zhName": "静物",
+      "file": "assets/skills/artist_portrait.png"
+    },
+    "3621314027": {
+      "id": 3621314027,
+      "kind": "ability",
+      "class_name": "ability_nurse_adrenaline_rush",
+      "englishName": "Wretched Vapors",
+      "zhName": "污浊蒸汽",
+      "file": "assets/skills/nurse_vapors.png"
+    },
+    "3633614685": {
+      "id": 3633614685,
+      "kind": "item",
+      "class_name": "upgrade_health",
+      "englishName": "Extra Health",
+      "zhName": "额外生命",
+      "file": "assets/items/upgrade_health.png"
+    },
+    "3642273386": {
+      "id": 3642273386,
+      "kind": "ability",
+      "class_name": "citadel_ability_tengu_stone_form",
+      "englishName": "Stone Form",
+      "zhName": "石像形态",
+      "file": "assets/skills/tengu_stone_form.png"
+    },
+    "3647584222": {
+      "id": 3647584222,
+      "kind": "item",
+      "class_name": "upgrade_split_shot",
+      "englishName": "Split Shot",
+      "zhName": "裂光射击",
+      "file": "assets/items/upgrade_split_shot.png"
+    },
+    "3681399397": {
+      "id": 3681399397,
+      "kind": "ability",
+      "class_name": "ability_ratking_ratnibble",
+      "englishName": "Rat Swarm",
+      "zhName": "鼠群",
+      "file": "assets/skills/ratking_swarm.png"
+    },
+    "3692321247": {
+      "id": 3692321247,
+      "kind": "ability",
+      "class_name": "ability_familiar_ability02",
+      "englishName": "Pillow Toss",
+      "zhName": "枕头大战",
+      "file": "assets/skills/familiar_pillow.png"
+    },
+    "3696726732": {
+      "id": 3696726732,
+      "kind": "item",
+      "class_name": "upgrade_toxic_bullets",
+      "englishName": "Toxic Bullets",
+      "zhName": "毒弹",
+      "file": "assets/items/upgrade_toxic_bullets.png"
+    },
+    "3727084744": {
+      "id": 3727084744,
+      "kind": "ability",
+      "class_name": "ability_frank_selfzap",
+      "englishName": "Jumpstart",
+      "zhName": "快速启动",
+      "file": "assets/skills/frank_jump_start.png"
+    },
+    "3731635960": {
+      "id": 3731635960,
+      "kind": "item",
+      "class_name": "upgrade_reduce_debuff_duration",
+      "englishName": "Dispel Magic",
+      "zhName": "驱散魔法",
+      "file": "assets/items/upgrade_reduce_debuff_duration.png"
+    },
+    "3733594387": {
+      "id": 3733594387,
+      "kind": "ability",
+      "class_name": "mirage_fire_beetles",
+      "englishName": "Fire Scarabs",
+      "zhName": "烈焰圣甲虫",
+      "file": "assets/skills/mirage_fire_beetles.png"
+    },
+    "3747867012": {
+      "id": 3747867012,
+      "kind": "ability",
+      "class_name": "synth_pulse",
+      "englishName": "Enchanter's Satchel",
+      "zhName": "提箱遁形",
+      "file": "assets/skills/synth_pulse.png"
+    },
+    "3760705623": {
+      "id": 3760705623,
+      "kind": "ability",
+      "class_name": "citadel_ability_stomp",
+      "englishName": "Kinetic Pulse",
+      "zhName": "动能脉冲",
+      "file": "assets/skills/sumo_stomp.png"
+    },
+    "3762861984": {
+      "id": 3762861984,
+      "kind": "ability",
+      "class_name": "ability_punkgoat_tether",
+      "englishName": "Chain Gang",
+      "zhName": "锁链囚徒",
+      "file": "assets/skills/goat_chaingang.png"
+    },
+    "3776945997": {
+      "id": 3776945997,
+      "kind": "item",
+      "class_name": "upgrade_extra_charge",
+      "englishName": "Extra Charge",
+      "zhName": "额外充能",
+      "file": "assets/items/upgrade_extra_charge.png"
+    },
+    "3788152387": {
+      "id": 3788152387,
+      "kind": "ability",
+      "class_name": "viscous_restorative_goo",
+      "englishName": "The Cube",
+      "zhName": "复元立方",
+      "file": "assets/skills/viscous_restorative_goo.png"
+    },
+    "3791587546": {
+      "id": 3791587546,
+      "kind": "item",
+      "class_name": "upgrade_weighted_shots",
+      "englishName": "Weighted Shots",
+      "zhName": "重压射击",
+      "file": "assets/items/upgrade_weighted_shots.png"
+    },
+    "3797987367": {
+      "id": 3797987367,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_complexity_3",
+      "englishName": "For Advanced Players",
+      "zhName": "适合高级玩家",
+      "file": "assets/builds/citadel_build_tag_complexity_3.svg"
+    },
+    "3812615317": {
+      "id": 3812615317,
+      "kind": "item",
+      "class_name": "upgrade_arctic_blast",
+      "englishName": "Arctic Blast",
+      "zhName": "极地冰暴",
+      "file": "assets/items/upgrade_arctic_blast.png"
+    },
+    "3826390464": {
+      "id": 3826390464,
+      "kind": "ability",
+      "class_name": "ability_ice_dome",
+      "englishName": "Frozen Shelter",
+      "zhName": "冰冻庇护",
+      "file": "assets/skills/frozen_shelter.png"
+    },
+    "3832675871": {
+      "id": 3832675871,
+      "kind": "ability",
+      "class_name": "citadel_ability_bebop_laser_beam",
+      "englishName": "Hyper Beam",
+      "zhName": "超级光束",
+      "file": "assets/skills/bebop_hyper_beam.png"
+    },
+    "3862866912": {
+      "id": 3862866912,
+      "kind": "item",
+      "class_name": "upgrade_medic_bullets",
+      "englishName": "Restorative Shot",
+      "zhName": "疗愈子弹",
+      "file": "assets/items/upgrade_medic_bullets.png"
+    },
+    "3884003354": {
+      "id": 3884003354,
+      "kind": "item",
+      "class_name": "upgrade_banshee_slugs",
+      "englishName": "Crippling Headshot",
+      "zhName": "头弹破防",
+      "file": "assets/items/upgrade_banshee_slugs.png"
+    },
+    "3919289022": {
+      "id": 3919289022,
+      "kind": "item",
+      "class_name": "upgrade_ethereal_bullets",
+      "englishName": "Mercurial Magnum",
+      "zhName": "水银重弹",
+      "file": "assets/items/upgrade_ethereal_bullets.png"
+    },
+    "3970837787": {
+      "id": 3970837787,
+      "kind": "item",
+      "class_name": "upgrade_magic_shield",
+      "englishName": "Enchanter's Emblem",
+      "zhName": "附魔师纹章",
+      "file": "assets/items/upgrade_magic_shield.png"
+    },
+    "3977876567": {
+      "id": 3977876567,
+      "kind": "item",
+      "class_name": "upgrade_kinetic_sash",
+      "englishName": "Kinetic Dash",
+      "zhName": "动能冲刺",
+      "file": "assets/items/upgrade_kinetic_sash.png"
+    },
+    "3983754897": {
+      "id": 3983754897,
+      "kind": "ability",
+      "class_name": "ability_werewolf_netshot",
+      "englishName": "Entangling Bola",
+      "zhName": "缠结兽索",
+      "file": "assets/skills/werewolf_bola.png"
+    },
+    "4011110259": {
+      "id": 4011110259,
+      "kind": "ability",
+      "class_name": "ability_chessmaster_throwbishop",
+      "englishName": "Setup Bishop",
+      "zhName": "摆放象",
+      "file": "assets/skills/chessmaster_bishop.png"
+    },
+    "4053935515": {
+      "id": 4053935515,
+      "kind": "item",
+      "class_name": "upgrade_headhunter",
+      "englishName": "Headhunter",
+      "zhName": "猎头",
+      "file": "assets/items/upgrade_headhunter.png"
+    },
+    "4072270083": {
+      "id": 4072270083,
+      "kind": "ability",
+      "class_name": "citadel_ability_bull_heal",
+      "englishName": "Siphon Life",
+      "zhName": "生命汲取",
+      "file": "assets/skills/bull_drain.png"
+    },
+    "4075861416": {
+      "id": 4075861416,
+      "kind": "item",
+      "class_name": "upgrade_spellslinger_headshots",
+      "englishName": "Spirit Rend",
+      "zhName": "元灵撕裂",
+      "file": "assets/items/upgrade_spellslinger_headshots.png"
+    },
+    "4104549924": {
+      "id": 4104549924,
+      "kind": "item",
+      "class_name": "upgrade_blitz_bullets",
+      "englishName": "Swift Striker",
+      "zhName": "迅捷突击",
+      "file": "assets/items/upgrade_blitz_bullets.png"
+    },
+    "4110547059": {
+      "id": 4110547059,
+      "kind": "ability",
+      "class_name": "ability_necro_gravestone",
+      "englishName": "Borrowed Decree",
+      "zhName": "代行敕令",
+      "file": "assets/skills/necro_gravestone.png"
+    },
+    "4111222521": {
+      "id": 4111222521,
+      "kind": "ability",
+      "class_name": "citadel_ability_tengu_urn",
+      "englishName": "Entangling Thorns",
+      "zhName": "纠缠荆棘",
+      "file": "assets/skills/tengu_storm_flask.png"
+    },
+    "4131517918": {
+      "id": 4131517918,
+      "kind": "ability",
+      "class_name": "ability_nano_clustergrenade",
+      "englishName": "Gloom Bombs",
+      "zhName": "阴郁炸弹",
+      "file": "assets/skills/nano_clustergrenade.png"
+    },
+    "4139877411": {
+      "id": 4139877411,
+      "kind": "item",
+      "class_name": "upgrade_improved_stamina",
+      "englishName": "Extra Stamina",
+      "zhName": "耐力补给",
+      "file": "assets/items/upgrade_improved_stamina.png"
+    },
+    "4147641675": {
+      "id": 4147641675,
+      "kind": "ability",
+      "class_name": "citadel_ability_projectmind",
+      "englishName": "Project Mind",
+      "zhName": "心灵投射",
+      "file": "assets/skills/wraith_teleport.png"
+    },
+    "4179229681": {
+      "id": 4179229681,
+      "kind": "ability",
+      "class_name": "ability_crackshot",
+      "englishName": "Crackshot",
+      "zhName": "神枪手",
+      "file": "assets/skills/holliday_crackshot.png"
+    },
+    "4180486641": {
+      "id": 4180486641,
+      "kind": "ability",
+      "class_name": "ability_chessmaster_knightbuff",
+      "englishName": "Kingside Knight",
+      "zhName": "王翼马",
+      "file": "assets/skills/chessmaster_knight.png"
+    },
+    "4204808176": {
+      "id": 4204808176,
+      "kind": "item",
+      "class_name": "upgrade_melee_rebuttal",
+      "englishName": "Rebuttal",
+      "zhName": "对等还击",
+      "file": "assets/items/upgrade_melee_rebuttal.png"
+    },
+    "4206531918": {
+      "id": 4206531918,
+      "kind": "ability",
+      "class_name": "viscous_goo_bowling_ball",
+      "englishName": "Goo Ball",
+      "zhName": "浓浆滚滚",
+      "file": "assets/skills/viscous_goo_sphere.png"
+    },
+    "4213205702": {
+      "id": 4213205702,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_vitality",
+      "englishName": "Vitality",
+      "zhName": "活力",
+      "file": "assets/builds/citadel_build_tag_vitality.svg"
+    },
+    "4216803923": {
+      "id": 4216803923,
+      "kind": "tag",
+      "class_name": "citadel_build_tag_crowd_control",
+      "englishName": "Crowd Control",
+      "zhName": "人群控制",
+      "file": "assets/builds/citadel_build_tag_crowd_control.svg"
+    }
+  }
+}

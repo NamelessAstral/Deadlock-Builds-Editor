@@ -1,0 +1,848 @@
+[
+  {
+    "abilityId": 1248737459,
+    "devName": "upgrade_ammo_scavenger",
+    "englishName": "Ammo Scavenger",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2645639421,
+    "devName": "upgrade_disarm",
+    "englishName": "upgrade_disarm",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 790496977,
+    "devName": "upgrade_double_jump",
+    "englishName": "upgrade_double_jump",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 138320648,
+    "devName": "upgrade_heal_on_level",
+    "englishName": "Patron's Healing",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1575167590,
+    "devName": "upgrade_health_regen_1",
+    "englishName": "upgrade_health_regen_1",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 558396679,
+    "devName": "upgrade_resilience",
+    "englishName": "Enduring Spirit",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3013879715,
+    "devName": "upgrade_slowing_tech",
+    "englishName": "upgrade_slowing_tech",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1889400890,
+    "devName": "upgrade_small_attack_speed",
+    "englishName": "upgrade_small_attack_speed",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1544322593,
+    "devName": "upgrade_stabilizer",
+    "englishName": "upgrade_stabilizer",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 1,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 776145721,
+    "devName": "upgrade_aoe_tech_shield",
+    "englishName": "upgrade_aoe_tech_shield",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2717142638,
+    "devName": "upgrade_arcane_eater",
+    "englishName": "upgrade_arcane_eater",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1109351073,
+    "devName": "upgrade_attack_speed_1",
+    "englishName": "upgrade_attack_speed_1",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3713423303,
+    "devName": "upgrade_bullet_armor",
+    "englishName": "Bullet Armor",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1298427343,
+    "devName": "upgrade_bullet_damage_reduction_aura",
+    "englishName": "upgrade_bullet_damage_reduction_aura",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 253917113,
+    "devName": "upgrade_burst_fire_actuator",
+    "englishName": "upgrade_burst_fire_actuator",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1962740586,
+    "devName": "upgrade_camouflage",
+    "englishName": "upgrade_camouflage",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3572021243,
+    "devName": "upgrade_charmed_wraps",
+    "englishName": "upgrade_charmed_wraps",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 4284855775,
+    "devName": "upgrade_clip_size_2",
+    "englishName": "upgrade_clip_size_2",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3535785353,
+    "devName": "upgrade_clip_size_fixed",
+    "englishName": "upgrade_clip_size_fixed",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3789823638,
+    "devName": "upgrade_duration_extender",
+    "englishName": "upgrade_duration_extender",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3662153307,
+    "devName": "upgrade_fire_rate_aura",
+    "englishName": "upgrade_fire_rate_aura",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2858617477,
+    "devName": "upgrade_health_2",
+    "englishName": "Toughness",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1825391146,
+    "devName": "upgrade_high_impact_armor",
+    "englishName": "upgrade_high_impact_armor",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2985482185,
+    "devName": "upgrade_magic_clarity",
+    "englishName": "upgrade_magic_clarity",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2574520834,
+    "devName": "upgrade_predator_precision",
+    "englishName": "upgrade_predator_precision",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1503218332,
+    "devName": "upgrade_proc_disarm",
+    "englishName": "upgrade_proc_disarm",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1641353616,
+    "devName": "upgrade_quarantine",
+    "englishName": "upgrade_quarantine",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3038950099,
+    "devName": "upgrade_regenerative_armor",
+    "englishName": "upgrade_regenerative_armor",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3276909180,
+    "devName": "upgrade_reload_speed",
+    "englishName": "upgrade_reload_speed",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1711193274,
+    "devName": "upgrade_slow_immunity",
+    "englishName": "upgrade_slow_immunity",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 223594321,
+    "devName": "upgrade_tech_armor",
+    "englishName": "Spirit Armor",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1448361452,
+    "devName": "upgrade_toughness_3",
+    "englishName": "upgrade_toughness_3",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 389243496,
+    "devName": "upgrade_weapon_eater",
+    "englishName": "upgrade_weapon_eater",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 471704443,
+    "devName": "upgrade_weapon_power_and_health_drain",
+    "englishName": "upgrade_weapon_power_and_health_drain",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 2,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 486220748,
+    "devName": "upgrade_aoe_silence",
+    "englishName": "upgrade_aoe_silence",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 937242723,
+    "devName": "upgrade_aoe_smoke_bomb",
+    "englishName": "upgrade_aoe_smoke_bomb",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1052584266,
+    "devName": "upgrade_arcane_medallion",
+    "englishName": "upgrade_arcane_medallion",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3791295884,
+    "devName": "upgrade_attack_speed_2",
+    "englishName": "upgrade_attack_speed_2",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1288322878,
+    "devName": "upgrade_bonus_ability_charge_3",
+    "englishName": "upgrade_bonus_ability_charge_3",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3449296332,
+    "devName": "upgrade_clip_size_3",
+    "englishName": "upgrade_clip_size_3",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2861048274,
+    "devName": "upgrade_clip_size_fixed_t3",
+    "englishName": "upgrade_clip_size_fixed_t3",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2560018361,
+    "devName": "upgrade_cloaking_device",
+    "englishName": "upgrade_cloaking_device",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3913864662,
+    "devName": "upgrade_corpse_explosion",
+    "englishName": "Soul Explosion",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 4190165534,
+    "devName": "upgrade_drum_magazine",
+    "englishName": "upgrade_drum_magazine",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3321728133,
+    "devName": "upgrade_health_regen_aura",
+    "englishName": "upgrade_health_regen_aura",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1993213427,
+    "devName": "upgrade_long_range_slowing_tech",
+    "englishName": "upgrade_long_range_slowing_tech",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1100809516,
+    "devName": "upgrade_nearby_enemy_boost",
+    "englishName": "upgrade_nearby_enemy_boost",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2329546537,
+    "devName": "upgrade_personal_rejuvenator",
+    "englishName": "Rebirth",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 184951197,
+    "devName": "upgrade_proc_tech_damage",
+    "englishName": "upgrade_proc_tech_damage",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3830846077,
+    "devName": "upgrade_rocket_boots",
+    "englishName": "Majestic Leap - Disabled",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1200177229,
+    "devName": "upgrade_spellshield",
+    "englishName": "Hexafoil Ward",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2331566268,
+    "devName": "upgrade_superacolytes_glove",
+    "englishName": "Hex-Sealed Knuckles",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 4249800570,
+    "devName": "upgrade_tech_cleave",
+    "englishName": "upgrade_tech_cleave",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 315518818,
+    "devName": "upgrade_weapon_instant_reload",
+    "englishName": "upgrade_weapon_instant_reload",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 607292868,
+    "devName": "upgrade_weapon_overdrive_clip",
+    "englishName": "upgrade_weapon_overdrive_clip",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 3,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1319649491,
+    "devName": "upgrade_active_bullet_shield",
+    "englishName": "upgrade_active_bullet_shield",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 271801138,
+    "devName": "upgrade_aerial_assault",
+    "englishName": "upgrade_aerial_assault",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1326137213,
+    "devName": "upgrade_belt_fed_magazine",
+    "englishName": "upgrade_belt_fed_magazine",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 4245766497,
+    "devName": "upgrade_charge_mastery",
+    "englishName": "upgrade_charge_mastery",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 2039312305,
+    "devName": "upgrade_frenzy",
+    "englishName": "upgrade_frenzy",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3064545951,
+    "devName": "upgrade_full_spectrum",
+    "englishName": "upgrade_full_spectrum",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3316018900,
+    "devName": "upgrade_galvanic_storm",
+    "englishName": "upgrade_galvanic_storm",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1497973293,
+    "devName": "upgrade_glass_cannon2",
+    "englishName": "Glass Cannon v2",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 1959600032,
+    "devName": "upgrade_imbued_ability",
+    "englishName": "upgrade_imbued_ability",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3346798998,
+    "devName": "upgrade_infinitemagazine",
+    "englishName": "Endless Magazine",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 194116661,
+    "devName": "upgrade_magic_missile",
+    "englishName": "Conjure Missiles",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 481022061,
+    "devName": "upgrade_mod_disruptor",
+    "englishName": "upgrade_mod_disruptor",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 4003032160,
+    "devName": "upgrade_rebirth",
+    "englishName": "Soul Rebirth",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 3133167885,
+    "devName": "upgrade_silencer",
+    "englishName": "Silencer",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 385745034,
+    "devName": "upgrade_stasis_bomb",
+    "englishName": "upgrade_stasis_bomb",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 775925321,
+    "devName": "upgrade_weapon_detention_ammo",
+    "englishName": "upgrade_weapon_detention_ammo",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 4,
+    "reason": "shopable = false（不可购买/未实装）"
+  },
+  {
+    "abilityId": 564937160,
+    "devName": "upgrade_aerial_supremacy",
+    "englishName": "Aerial Supremacy",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 4238249888,
+    "devName": "upgrade_ancient_shield",
+    "englishName": "Ancient Shield",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 4149380528,
+    "devName": "upgrade_apex_combat",
+    "englishName": "Apex Combat",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3729138568,
+    "devName": "upgrade_celestial_guidance",
+    "englishName": "Celestial Blessing",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3523480953,
+    "devName": "upgrade_cloak_of_opportunity",
+    "englishName": "Cloak of Opportunity",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3568217437,
+    "devName": "upgrade_eldritch_shot",
+    "englishName": "Haunting Shot",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 1825399334,
+    "devName": "upgrade_electric_slippers",
+    "englishName": "Electric Slippers",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 230297145,
+    "devName": "upgrade_eternal_gift",
+    "englishName": "Eternal Gift",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3927044172,
+    "devName": "upgrade_haunting_scream",
+    "englishName": "Haunting Scream",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 1736094134,
+    "devName": "upgrade_icarus_wings",
+    "englishName": "Seraphim Wings",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3269957497,
+    "devName": "upgrade_infinite_rounds",
+    "englishName": "Infinite Rounds",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 2054088113,
+    "devName": "upgrade_mystical_piano",
+    "englishName": "Mystical Piano",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3949773228,
+    "devName": "upgrade_nullification_aura",
+    "englishName": "Nullification Burst",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 424779525,
+    "devName": "upgrade_omnicharge_pendant",
+    "englishName": "Omnicharge Signet",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 4050602737,
+    "devName": "upgrade_patrons_blessing",
+    "englishName": "Mystic Conduit",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 1132564516,
+    "devName": "upgrade_prism_blast",
+    "englishName": "Prism Blast",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 64550694,
+    "devName": "upgrade_runed_gauntlets",
+    "englishName": "Runed Gauntlets",
+    "category": "Weapon",
+    "categoryZh": "武器",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3456645009,
+    "devName": "upgrade_shadow_step",
+    "englishName": "Shadow Step",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 2319629810,
+    "devName": "upgrade_shadow_strike",
+    "englishName": "Shadow Strike",
+    "category": "Vitality",
+    "categoryZh": "活力",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 2068250483,
+    "devName": "upgrade_shivas_bracelet",
+    "englishName": "Frostbite Charm",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 4121584236,
+    "devName": "upgrade_shrink_ray",
+    "englishName": "Shrink Ray",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 3893702034,
+    "devName": "upgrade_timeless_emblem",
+    "englishName": "Timeless Emblem",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  },
+  {
+    "abilityId": 1558545403,
+    "devName": "upgrade_unstable_concoction",
+    "englishName": "Unstable Concoction",
+    "category": "Spirit",
+    "categoryZh": "元灵",
+    "tier": 5,
+    "reason": "tier 5：街头乱斗（Street Brawl）模式限定，标准模式无法获得"
+  }
+]
