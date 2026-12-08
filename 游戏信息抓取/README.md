@@ -174,7 +174,7 @@ outBytes / outSha256 / width / height / alphaMode / alphaStats{minAlpha, semiTra
 - 标签图标：14 张 SVG（29 KB），14 个标准标签 id / 中英文名齐全
 - 配装图标映射：346 条（14 标签 + 176 技能 + 156 装备）→ `editor/lib/tag-icons.json`
 - 本地化来源：<Steam>\steamapps\common\Deadlock\game\citadel（本机自动探测，不写死盘符）
-- 图标缓存：`图标素材/cache` 与输出逐字节一致，确认后已清理（回收站），脚本按需重建
+- 图标缓存：`图标素材/cache`（已 gitignore）与输出逐字节一致，确认后清理，脚本按需重建
 
 ## 目录
 

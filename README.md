@@ -1,6 +1,6 @@
 # Deadlock-Builds-Editor 项目总览（交接用）
 
-最后更新：2026-12-09（给接手/协作的人：先读本文件）
+最后更新：2026-12-09（接手或参与协作时，建议先浏览本文件）
 
 ## 这是什么
 
@@ -39,7 +39,7 @@ Deadlock-Builds-Editor/
   游戏信息抓取/                数据与图标生产（详见其 README）
     data/                      数据表 + 图标清单 / 映射
     抓取脚本 / 抓图标 / 抓技能图标 / 抓build标签 / 同步到编辑器 .mjs
-  会话工作区/                  临时/历史：API 缓存、旧表备份、笔记、KV3 小工具
+  会话工作区/                  本地临时区（.gitignore）：API 缓存、旧表备份、会话笔记、KV3 小工具
   技能与装备参考 cached_hero_builds.kv3   参考配装（物品中文名来源）
   强化类装备对比 cached_hero_builds.kv3   强化技能写法样本
 ```
@@ -60,19 +60,35 @@ deadlock-api  /v1/assets/{items,heroes,build-tags}  ─┐
 - 中文名 → 只能来自本机游戏本地化 txt（API 没有 i18n 接口）；游戏目录自动探测，可用 `--game` 或 `DEADLOCK_PATH` 覆盖
 - 数据快照详情见 `游戏信息抓取/data/snapshot.json`；API 响应缓存在 `会话工作区/api-cache`（7 天）
 
-## 关键约定（改代码前必读）
+## 关键约定
 
 1. **`editor/lib/*.json` 是生成物，不要手改**：改 `游戏信息抓取/data/` 后跑 `同步到编辑器.mjs`（写前自动备份到 `会话工作区/legacy-editor-lib/`）。
 2. **图标只存原样字节**：不缩放、不解码重编码、不转 JPEG；调色板 PNG 只校验签名 + IHDR 尺寸。
 3. **技能图标规则**：只抓确认可用（`development_state = release`）的 44 个英雄 × 4 主图；唯一例外是狼人开大后 1/2/3 技能的 3 张变体。其他派生/状态图标不抓。
 4. **真实存档写回**：写之前必须关游戏；`saveModel` 自带备份 + 原子替换 + 回读校验，改动保存逻辑需谨慎并跑 smoke。
-5. **清理文件一律走回收站**（`Microsoft.VisualBasic.FileIO.FileSystem` + `SendToRecycleBin`）；删前先列清单、算大小、确认路径。
+5. **删除要可恢复**：Windows 上用回收站（`Microsoft.VisualBasic.FileIO.FileSystem` + `SendToRecycleBin`），不要直接永久删除；删前先列清单、算大小、确认路径。
 6. 编辑器运行时不联网、不依赖游戏目录；所有数据在 `editor/lib` + `editor/public/assets`。
 7. 默认端口 4147；测试起服务后记得关，避免占端口。
+
+## Git 工作流
+
+- 仓库：https://github.com/NamelessAstral/Deadlock-Builds-Editor.git
+- 集成分支：**`dev/dsh`**；功能/个人分支用 `dev/<名字>`，合并或变基前先沟通，不要互相强推
+- **动手前**：`git pull --ff-only origin dev/dsh`，确认 `git status` 干净
+- **改完**：跑自检 → `git add -A && git commit -m "..." && git push origin dev/dsh`
+- 生成物要一起提交：`editor/lib/*.json`、`游戏信息抓取/data/`、`editor/public/assets/` 图标；保证协作方拿到一致数据
+- `.kv3` 二进制由 `.gitattributes` 保护（`-text`），不要改它的换行/编码
+- 提交信息风格：`Fix:` / `Feat:` / `Docs:` / `Data:` 前缀
+- **本地私人内容不提交**：本机配置（`editor/config.json`）、缓存与备份（`会话工作区/api-cache/`、`legacy-editor-lib/`）、`*.lnk` 都在 `.gitignore` 里；会话笔记/临时记录放 `会话工作区/` 并加进 `.gitignore`，不要混进公开文档
+- **文档面向所有读者**（人类与其他协作 agent）：不要写本地绝对路径、个人机器环境、会话历史或临时决定；这类内容放本地笔记
 
 ## 常用命令
 
 ```powershell
+# Git（每次动手前 / 收尾时）
+git pull --ff-only origin dev/dsh
+git add -A; git commit -m "Docs: ..."; git push origin dev/dsh
+
 # 编辑器
 cd Deadlock-Builds-Editor\editor
 node test/smoke.mjs          # 自检（改 kv3/proto 后必跑）
@@ -111,4 +127,5 @@ node .\抓build标签.mjs     # 标签 + 统一映射
 
 - `editor/README.md` — 编辑器细节 + KV3/protobuf 格式 + 历史坑
 - `游戏信息抓取/README.md` — 抓取管线、数据字段、图标规则、校验、增量/缓存
-- `会话工作区/状态与交接.md` — 时间线、近期改动、待办、协作注意、历史结论
+- `游戏信息抓取/{英雄,英雄技能,装备}对照表.md` — 脚本生成的数据表（不要手改）
+- `会话工作区/` — 本地临时目录（API 缓存、旧表备份、会话笔记），**不随仓库发布**

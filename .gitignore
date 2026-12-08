@@ -5,6 +5,9 @@ editor/backups/
 # Windows shortcuts (contain machine-specific paths; use editor/start-editor.cmd)
 *.lnk
 
+# Local session notes (not for repo readers; see repository READMEs instead)
+会话工作区/*.md
+
 # Large/ephemeral caches & auto-backups
 会话工作区/api-cache/
 会话工作区/legacy-editor-lib/
