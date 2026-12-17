@@ -5,7 +5,7 @@
 //   node 同步到编辑器.mjs --data <数据目录> --lib <editor/lib 目录>
 //
 // 转换关系：
-//   data/heroes.json    -> editor/lib/heroes.json   { heroField, heroKey, englishName, zhName, playable, devState }
+//   data/heroes.json    -> editor/lib/heroes.json   { heroField, heroKey, englishName, zhName, playable, devState, minimapIcon, smallIcon }
 //   data/items.json     -> editor/lib/items.json    { id, devName, englishName, zhName, name, cat(中文), category, tier }
 //   data/abilities.json -> editor/lib/skills.json   { "<heroId>": [{ abilityId, devName, englishName, name }] }
 
@@ -27,6 +27,14 @@ const heroesSrc = readJson('heroes.json');
 const abilitiesSrc = readJson('abilities.json');
 const itemsSrc = readJson('items.json');
 const tagIconsSrc = readJson('build-icon-map.json');
+const shopItemsSrc = readJson('shop-items.json');
+const skillDetailsSrc = readJson('skill-details.json');
+let heroMinimapIconsSrc = null;
+try { heroMinimapIconsSrc = readJson('hero-minimap-icons.json'); } catch {}
+const heroMinimapById = new Map(((heroMinimapIconsSrc && heroMinimapIconsSrc.icons) || []).map((x) => [Number(x.heroId), x.file]));
+let heroSmallIconsSrc = null;
+try { heroSmallIconsSrc = readJson('hero-small-icons.json'); } catch {}
+const heroSmallById = new Map(((heroSmallIconsSrc && heroSmallIconsSrc.icons) || []).map((x) => [Number(x.heroId), x.file]));
 
 const errors = [];
 const warnings = [];
@@ -34,14 +42,21 @@ const CAT_OK = new Set(['武器', '活力', '元灵']);
 
 // ---------- 英雄 ----------
 const heroes = heroesSrc
-  .map((h) => ({
-    heroField: h.heroId,
-    heroKey: h.devName,
-    englishName: h.englishName,
-    zhName: h.zhName,
-    playable: h.playable,
-    devState: h.devState,
-  }))
+  .map((h) => {
+    const out = {
+      heroField: h.heroId,
+      heroKey: h.devName,
+      englishName: h.englishName,
+      zhName: h.zhName,
+      playable: h.playable,
+      devState: h.devState,
+    };
+    const mmFile = heroMinimapById.get(Number(h.heroId));
+    if (mmFile) out.minimapIcon = mmFile;
+    const smFile = heroSmallById.get(Number(h.heroId));
+    if (smFile) out.smallIcon = smFile;
+    return out;
+  })
   .sort((a, b) => a.heroField - b.heroField);
 
 const playable = heroes.filter((h) => h.playable);
@@ -140,6 +155,19 @@ if (tagIconCounts.tag !== 14) errors.push('标准标签数 = ' + tagIconCounts.t
 if (tagIconCounts.ability !== 176) warnings.push('技能图标映射 = ' + tagIconCounts.ability + '（此前为 176）');
 if (tagIconCounts.item !== 156) warnings.push('装备图标映射 = ' + tagIconCounts.item + '（此前为 156）');
 
+// ---------- 复刻商店完整装备与过滤数据 ----------
+if (!shopItemsSrc || !Array.isArray(shopItemsSrc.items) || shopItemsSrc.items.length !== items.length) {
+  errors.push('shop-items.json 装备数与 items.json 不一致');
+}
+if (!Array.isArray(shopItemsSrc.filterGroups) || shopItemsSrc.filterGroups.length !== 6) {
+  errors.push('shop-items.json 过滤分组不为 6 组');
+}
+
+// ---------- 技能悬浮详情卡数据 ----------
+if (!skillDetailsSrc || !skillDetailsSrc.skills || skillDetailsSrc.count !== 179) {
+  warnings.push('skill-details.json 技能详情数 = ' + (skillDetailsSrc && skillDetailsSrc.count) + '（此前为 179）');
+}
+
 // ---------- 输出（先备份） ----------
 if (errors.length) {
   console.error('同步中止，未写入任何文件：');
@@ -151,7 +179,7 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').s
 const backupDir = path.join(__dirname, '..', '会话工作区', 'legacy-editor-lib', stamp);
 fs.mkdirSync(backupDir, { recursive: true });
 let backedUp = 0;
-for (const f of ['heroes.json', 'items.json', 'skills.json', 'tag-icons.json']) {
+for (const f of ['heroes.json', 'items.json', 'skills.json', 'tag-icons.json', 'shop-items.json', 'skill-details.json']) {
   const p = path.join(libDir, f);
   if (fs.existsSync(p)) { fs.copyFileSync(p, path.join(backupDir, f)); backedUp++; }
 }
@@ -161,6 +189,8 @@ fs.writeFileSync(path.join(libDir, 'heroes.json'), JSON.stringify(heroes, null, 
 fs.writeFileSync(path.join(libDir, 'items.json'), JSON.stringify(items, null, 2) + '\n', 'utf8');
 fs.writeFileSync(path.join(libDir, 'skills.json'), JSON.stringify(skills, null, 2) + '\n', 'utf8');
 fs.writeFileSync(path.join(libDir, 'tag-icons.json'), JSON.stringify(tagIconsSrc, null, 2) + '\n', 'utf8');
+fs.writeFileSync(path.join(libDir, 'shop-items.json'), JSON.stringify(shopItemsSrc, null, 2) + '\n', 'utf8');
+fs.writeFileSync(path.join(libDir, 'skill-details.json'), JSON.stringify(skillDetailsSrc, null, 2) + '\n', 'utf8');
 
 console.log('已同步到 ' + libDir);
 console.log('  英雄 ' + heroes.length + ' 个（可用 ' + playable.length + '）');

@@ -1,0 +1,1156 @@
+/* ==========================================================================
+   Deadlock (2026) In-Game Shop Replication Styles
+   Based on decompiled Panorama XML/CSS tokens, fonts.conf & layouts
+   ========================================================================== */
+
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("/game-fonts/notosanssc-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("/game-fonts/notosanssc-medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("/game-fonts/notosanssc-semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("/game-fonts/notosanssc-bold.ttf") format("truetype");
+  font-weight: 700 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("/game-fonts/notosanssc-black.ttf") format("truetype");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VALVEOracle";
+  src: url("/game-fonts/valveoracle-medium.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VALVEOracle";
+  src: url("/game-fonts/valveoracle-semibold.ttf") format("truetype");
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VALVEPulp";
+  src: url("/game-fonts/valvepulp-bold.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Radiance";
+  src: url("/game-fonts/radiance-regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Radiance";
+  src: url("/game-fonts/radiance-semibold.otf") format("opentype");
+  font-weight: 500 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Radiance";
+  src: url("/game-fonts/radiance-bold.otf") format("opentype");
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --off-black: #10130D;
+  --off-white: #FFEFD7;
+  --silvered: #C6C6C6;
+  --shard: #99FFD6;
+  --soul: #70F8C1;
+  --deadlock-green: #69E799;
+  --enemy-red: #FF410D;
+
+  /* Weapon / Courage */
+  --courage-light: #FFD18D;
+  --courage-bright: #EC9719;
+  --courage: #9D620B;
+  --courage-dark: #7F540E;
+  --courage-darker: #302306;
+
+  /* Vitality / Fortitude */
+  --fortitude-light: #D3FC96;
+  --fortitude-bright: #7BBA1D;
+  --fortitude: #649717;
+  --fortitude-dark: #4C7113;
+  --fortitude-darker: #1F3400;
+  --armor-prop: #00FF99;
+
+  /* Spirit / Tech */
+  --spirit-light: #E7C8FF;
+  --spirit-bright: #CE90FF;
+  --spirit: #8A55B3;
+  --spirit-dark: #613484;
+  --spirit-darker: #362147;
+
+  /* Filter 6 Groups */
+  --filter-physical: #C0673B;
+  --filter-spirit: #B377E3;
+  --filter-defense: #28AE4E;
+  --filter-mobility: #30ACE6;
+  --filter-disruption: #E3B018;
+  --filter-misc: #B38763;
+
+  /* 依据 game/citadel/panorama/fonts/fonts.conf (zh-cn 规则)：
+     VALVEOracle -> Noto Sans SC Bold；VALVEPulp -> Noto Sans SC Black；数字沿用 VALVEOracle / VALVEPulp */
+  --font-oracle: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --font-sans: "Radiance", "Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-block: "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-numeric-oracle: "VALVEOracle", "Noto Sans SC", sans-serif;
+  --font-numeric-block: "VALVEPulp", "Noto Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #070B0B;
+  color: #F3F0E7;
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+/* ---------- Viewport Scaling Container ---------- */
+.shop-viewport {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(28, 34, 38, 0.85), rgba(7, 11, 11, 0.96));
+  overflow: hidden;
+  position: relative;
+}
+.shop-stage {
+  width: 1200px;
+  height: 960px;
+  transform-origin: center center;
+  flex: 0 0 auto;
+}
+.shop-main-panel {
+  width: 1200px;
+  height: 960px;
+  display: flex;
+  flex-direction: row;
+  position: relative;
+}
+
+/* ---------- Left Vertical 6 Bookmark Tabs (#ShopNavigation) ---------- */
+.shop-nav {
+  width: 72px;
+  flex: 0 0 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 0;
+  /* 压入右侧画布 3px，避免任何缩放倍率下出现接缝黑线 */
+  margin-right: -3px;
+  position: relative;
+  z-index: 11;
+}
+.nav-btn {
+  position: relative;
+  width: 70px;
+  height: 75px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: height 0.18s ease-in-out;
+  overflow: hidden;
+  border-bottom-left-radius: 12px;
+}
+.nav-btn.narrow { width: 60px; }
+.nav-btn.active {
+  height: 200px;
+  z-index: 3;
+}
+.nav-btn.disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
+.nav-bg {
+  position: absolute;
+  inset: 0;
+  /* 原版 catalog_shop_tab_shape.png 尺寸 72x230，底部 205..230 为斜切黑角，必须按固定 72x230 顶对齐裁剪 */
+  -webkit-mask-image: url("../assets/shop/ui/catalog_shop_tab_shape.png");
+  mask-image: url("../assets/shop/ui/catalog_shop_tab_shape.png");
+  -webkit-mask-size: 72px 230px;
+  mask-size: 72px 230px;
+  -webkit-mask-position: top left;
+  mask-position: top left;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-mode: luminance;
+  mask-mode: luminance;
+  transition: filter 0.15s ease;
+}
+.nav-edge {
+  position: absolute;
+  inset: 0;
+  background-image: url("../assets/shop/ui/catalog_shop_tab_edge_overlay.png");
+  background-size: 72px 230px;
+  background-position: top left;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.nav-icon {
+  position: relative;
+  z-index: 2;
+  width: 70px;
+  height: 100%;
+  margin-left: 4px;
+  background-size: 70px auto;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.nav-btn.narrow .nav-icon {
+  width: 55px;
+  margin-left: 2px;
+}
+
+.nav-tooltip {
+  position: fixed;
+  z-index: 210;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #181716;
+  border: 1px solid rgba(255, 239, 215, 0.14);
+  color: #FFEFD7;
+  font-family: var(--font-oracle);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.nav-tooltip[hidden] { display: none; }
+
+/* Tab Colors (Inactive flat base / Hover only on inactive / Active) */
+.nav-btn[data-tab="builds"] .nav-bg { background: rgb(92, 169, 185); }
+.nav-btn[data-tab="builds"]:not(.disabled):not(.active):hover .nav-bg { background: rgb(152, 227, 241); }
+.nav-btn[data-tab="builds"].active .nav-bg { background: rgb(92, 169, 185); }
+.nav-btn[data-tab="popular"] .nav-bg { background: rgb(222, 105, 72); }
+
+.nav-btn[data-tab="all"] .nav-bg { background: rgb(178, 178, 175); }
+.nav-btn[data-tab="all"]:not(.disabled):not(.active):hover .nav-bg { background: rgb(216, 216, 216); }
+.nav-btn[data-tab="all"].active .nav-bg {
+  background: linear-gradient(90deg, rgb(178, 178, 175) 0%, rgb(155, 149, 127) 100%);
+}
+
+.nav-btn[data-tab="weapon"] .nav-bg { background: rgb(228, 178, 12); }
+.nav-btn[data-tab="weapon"]:not(.disabled):not(.active):hover .nav-bg { background: rgb(253, 222, 111); }
+.nav-btn[data-tab="weapon"].active .nav-bg { background: rgb(228, 178, 12); }
+
+.nav-btn[data-tab="spirit"] .nav-bg { background: rgb(184, 102, 222); }
+.nav-btn[data-tab="spirit"]:not(.disabled):not(.active):hover .nav-bg { background: rgb(229, 157, 255); }
+.nav-btn[data-tab="spirit"].active .nav-bg { background: rgb(184, 102, 222); }
+.nav-btn[data-tab="spirit"] .nav-edge { filter: brightness(1.5); }
+
+.nav-btn[data-tab="vitality"] .nav-bg { background: rgb(165, 206, 60); }
+.nav-btn[data-tab="vitality"]:not(.disabled):not(.active):hover .nav-bg { background: rgb(203, 248, 91); }
+.nav-btn[data-tab="vitality"].active .nav-bg { background: rgb(165, 206, 60); }
+
+/* ---------- Right Catalog Canvas (#ShopModListsContainer) ---------- */
+.shop-canvas {
+  flex: 1;
+  height: 960px;
+  position: relative;
+  z-index: 12;
+  overflow: hidden;
+  border-radius: 0 6px 6px 0;
+  background-color: transparent;
+  background-repeat: no-repeat;
+}
+.shop-canvas[data-mode="builds"] {
+  background-image: url("../assets/shop/bg/catalog_shop_generic_bg2.png");
+  background-size: 100% 100%;
+}
+.shop-canvas[data-mode="all"] {
+  background-image: url("../assets/shop/bg/catalog_shop_filter_bg.png");
+  background-size: 100% calc(100% - 75px);
+  background-position: 0 75px;
+}
+.shop-canvas[data-mode="weapon"] {
+  background-image: url("../assets/shop/bg/catalog_shop_bg_weapon.png");
+  background-size: 100% 100%;
+}
+.shop-canvas[data-mode="spirit"] {
+  background-image: url("../assets/shop/bg/catalog_shop_bg_spirit.png");
+  background-size: 100% 100%;
+}
+.shop-canvas[data-mode="vitality"] {
+  background-image: url("../assets/shop/bg/catalog_shop_bg_vitality.png");
+  background-size: 100% 100%;
+}
+
+/* ==========================================================================
+   All-Items View + Filter Bar + 3-Column Tiers
+   ========================================================================== */
+.view-all {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.view-all[hidden] { display: none; }
+
+.filters-root {
+  height: 78px;
+  flex: 0 0 78px;
+  position: relative;
+  z-index: 30;
+  background-image: url("../assets/shop/bg/filter_nav_backer.png");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 15px 16px 0 35px;
+  gap: 10px;
+}
+
+.filter-list {
+  display: flex;
+  align-items: flex-start;
+  height: auto;
+  gap: 3px;
+  position: relative;
+}
+
+.filter-cat-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+}
+.filter-cat-btn {
+  position: relative;
+  z-index: 51;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 6px 30px 4px 36px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--off-white);
+  font-family: var(--font-oracle);
+  font-size: 20px;
+  font-weight: 700;
+  overflow: visible;
+}
+.filter-cat-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  pointer-events: none;
+}
+.filter-cat-wrap[data-group="Physical"] .filter-cat-bg { color: var(--filter-physical); }
+.filter-cat-wrap[data-group="Spirit"] .filter-cat-bg { color: var(--filter-spirit); }
+.filter-cat-wrap[data-group="Defense"] .filter-cat-bg { color: var(--filter-defense); }
+.filter-cat-wrap[data-group="Mobility"] .filter-cat-bg { color: var(--filter-mobility); }
+.filter-cat-wrap[data-group="Disruption"] .filter-cat-bg { color: var(--filter-disruption); }
+.filter-cat-wrap[data-group="Misc"] .filter-cat-bg { color: var(--filter-misc); }
+.filter-cat-wrap:hover .filter-cat-bg,
+.filter-cat-wrap.menu-open .filter-cat-bg {
+  opacity: 1;
+}
+
+.filter-cat-sigil {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 34px;
+  height: 48px;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: url(#sigilLinear2x);
+  transition: transform 0.15s ease;
+  pointer-events: none;
+}
+.filter-cat-wrap:not([data-group="Misc"]):hover .filter-cat-sigil,
+.filter-cat-wrap:not([data-group="Misc"]).menu-open .filter-cat-sigil {
+  transform: translateY(-50%) scale(1.4) rotate(-5deg);
+}
+.filter-cat-label {
+  position: relative;
+  z-index: 2;
+  color: var(--off-white);
+  opacity: 0.3;
+  transition: opacity 0.14s ease;
+  white-space: nowrap;
+}
+.filter-cat-wrap.has-active .filter-cat-label {
+  opacity: 1;
+  color: var(--off-white);
+}
+
+/* Dropdown Filter Menu */
+.filter-menu {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 0;
+  min-width: 290px;
+  max-height: 620px;
+  overflow-y: auto;
+  padding: 10px 0 8px;
+  border-radius: 0 6px 6px 6px;
+  box-shadow: 0 14px 40px rgba(16, 19, 13, 0.62);
+  border: none;
+  background-image: url("../assets/shop/bg/filter_backer_dot_pattern.png");
+  background-size: 260px auto;
+  z-index: 50;
+}
+.filter-menu[hidden] { display: none; }
+.filter-menu[data-group="Physical"] { background-color: var(--filter-physical); }
+.filter-menu[data-group="Spirit"] { background-color: var(--filter-spirit); }
+.filter-menu[data-group="Defense"] { background-color: var(--filter-defense); }
+.filter-menu[data-group="Mobility"] { background-color: var(--filter-mobility); }
+.filter-menu[data-group="Disruption"] { background-color: var(--filter-disruption); }
+.filter-menu[data-group="Misc"] { background-color: var(--filter-misc); }
+
+.filter-subgroup-hdr {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  background: transparent;
+  border: none;
+  color: #10130D;
+  font-family: var(--font-oracle);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.1s ease;
+}
+.filter-subgroup-hdr:hover { background: rgba(255, 239, 215, 0.26); }
+
+.filter-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border: none;
+  background: transparent;
+  color: #10130D;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.1s ease;
+}
+.filter-row.in-subgroup { padding-left: 30px; }
+.filter-row:hover { background: rgba(255, 239, 215, 0.28); }
+.filter-chk {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 2px;
+  border: 2px solid rgba(16, 19, 13, 0.54);
+  background: transparent;
+  color: #10130D;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+.filter-row.selected .filter-chk,
+.filter-subgroup-hdr.selected .filter-chk {
+  border-color: #10130D;
+  background: transparent;
+  color: #10130D;
+}
+.filter-subgroup-hdr.partial .filter-chk {
+  border-color: #10130D;
+  background-color: transparent;
+  background-image: url("../assets/shop/ui/icon_dash.svg");
+  background-position: center;
+  background-size: 11px 11px;
+  background-repeat: no-repeat;
+}
+.filter-ico-mask {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  background-color: #10130D;
+  opacity: 0.9;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.filter-row-label { flex: 1; }
+.filter-row-cnt {
+  font-size: 11px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.filter-menu-foot {
+  margin-top: 6px;
+  padding: 6px 14px 2px;
+  border-top: 1px solid rgba(16, 19, 13, 0.22);
+  font-size: 11px;
+  color: rgba(16, 19, 13, 0.8);
+}
+
+/* Search Box */
+.shop-search-box {
+  align-self: flex-start;
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  width: 220px;
+  padding: 0 10px;
+  border-radius: 3px;
+  background: rgba(40, 40, 40, 0.92);
+  border: 2px solid rgba(198, 198, 198, 0.22);
+}
+.shop-search-box:focus-within {
+  border-color: var(--courage-bright);
+  background: rgba(16, 19, 13, 0.95);
+}
+.shop-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--off-white);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.shop-search-input::placeholder { color: rgba(255, 239, 215, 0.45); }
+.shop-search-clear {
+  border: none;
+  background: transparent;
+  color: rgba(255, 239, 215, 0.6);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 2px;
+}
+.shop-search-clear[hidden] { display: none; }
+.shop-search-clear:hover { color: var(--off-white); }
+
+/* Active Filters Breadcrumb Bar (Bottom Overlay) */
+.active-filters-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 20px 18px;
+  background: rgba(255, 239, 215, 0.84);
+  backdrop-filter: blur(4px);
+  color: #10130D;
+  border-top: 2px solid rgba(16, 19, 13, 0.35);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.38);
+}
+.active-filters-bar[hidden] { display: none; }
+.filters-active-label {
+  font-family: var(--font-oracle);
+  font-size: 15px;
+  font-weight: 800;
+}
+.breadcrumbs-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* 分层渲染：仅悬停亮起圆角彩底，勾选框与文字只随容器微放大而不反色 */
+.breadcrumb-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px 3px 8px;
+  border-radius: 50px;
+  box-shadow: 3px 4px 0 rgba(16, 19, 13, 0.32);
+  color: #10130D;
+  transform: scale(0.97);
+  transition: transform 0.12s ease, opacity 0.14s ease, filter 0.14s ease;
+}
+.breadcrumb-chip:hover {
+  transform: scale(1.03);
+}
+.breadcrumb-chip.toggle-disabled {
+  opacity: 0.5;
+  filter: saturate(0.7);
+}
+.breadcrumb-chip-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--chip-bg);
+  background-image: url("../assets/shop/bg/filter_backer_dot_pattern.png");
+  background-size: 160px auto;
+  pointer-events: none;
+  z-index: 0;
+  transition: filter 0.12s ease;
+}
+.breadcrumb-chip:hover .breadcrumb-chip-bg {
+  filter: brightness(1.35);
+}
+.breadcrumb-toggle {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 2px;
+  border: none;
+  background: transparent;
+  color: #10130D;
+  font-family: var(--font-oracle);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.breadcrumb-chip:not(.toggle-disabled) .breadcrumb-toggle .filter-chk {
+  border-color: #10130D;
+}
+.breadcrumb-close {
+  position: relative;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #10130D;
+  opacity: 0.45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.1s ease, opacity 0.1s ease, transform 0.12s ease;
+}
+.breadcrumb-close:hover {
+  color: #dc4a4a;
+  opacity: 1;
+  transform: scale(1.38) rotate(-10deg);
+}
+.breadcrumb-sep {
+  font-family: var(--font-oracle);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 0 2px;
+  color: #10130D;
+}
+.filters-bar-spacer { flex: 1; }
+.and-or-switch {
+  display: inline-flex;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 2px solid rgba(16, 19, 13, 0.4);
+  cursor: pointer;
+}
+.switch-btn {
+  padding: 3px 10px;
+  border: none;
+  background: #765e41;
+  color: #10130D;
+  font-family: var(--font-oracle);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.switch-btn.active {
+  background: #10130D;
+  color: var(--off-white);
+}
+.clear-filters-btn {
+  padding: 4px 12px;
+  border-radius: 4px;
+  border: 2px solid rgba(16, 19, 13, 0.45);
+  background: #10130D;
+  color: var(--off-white);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.clear-filters-btn:hover { background: #262A24; }
+
+/* Scroll Container: 3-Column Tree Header + Tier Rows */
+.all-tiers-scroll {
+  flex: 1;
+  min-height: 0;
+  /* 复刻 Panorama #ModsContainer 的 margin-top: 75px，上移 3px 贴紧 78px 过滤栏 */
+  margin-top: -3px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 0 88px;
+}
+.all-tiers-scroll::-webkit-scrollbar { width: 7px; }
+.all-tiers-scroll::-webkit-scrollbar-thumb { background: rgba(95, 230, 158, 0.4); border-radius: 4px; }
+
+/* 3-Column Tree Header（左 12px / 右 5px+7px 滚动条，抵消滚动条占宽保持 1107px 对齐） */
+.tree-headers {
+  width: 100%;
+  height: 90px;
+  flex: 0 0 90px;
+  margin: 0;
+  padding: 0 5px 0 12px;
+  background-color: rgba(16, 19, 13, 0.188);
+}
+.tree-header-all {
+  width: 100%;
+  height: 100%;
+  background-image: url("../assets/shop/bg/shop_filtered_tree_header_full.png");
+  background-size: 100% 100%;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+.all-tiers-list {
+  padding: 0 5px 0 12px;
+}
+
+.tier-row {
+  position: relative;
+  width: 100%;
+  margin-top: 14px;
+}
+.tier-row:first-child { margin-top: 16px; }
+
+.tier-cost-label {
+  position: absolute;
+  left: 14px;
+  top: -13px;
+  z-index: 10;
+  font-family: var(--font-numeric-oracle);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  color: #10130D;
+  background: none;
+  pointer-events: none;
+  -webkit-text-stroke: 5px #A49376;
+  paint-order: stroke fill;
+}
+
+.tier-mod-lists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  border-top: 2px solid rgba(16, 19, 13, 0.56);
+  align-items: stretch;
+}
+
+.tier-mod-col {
+  padding: 16px 10px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-start;
+}
+
+/* ==========================================================================
+   Single-Category 4-Quadrant View (Weapon / Spirit / Vitality)
+   ========================================================================== */
+.view-category {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.view-category[hidden] { display: none; }
+
+.quad-tier {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
+.quad-tier-hdr {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+}
+.quad-tier-cost {
+  font-family: var(--font-numeric-block);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--shard);
+  text-shadow: none;
+}
+.quad-tier[data-tier="2"] .quad-tier-cost { font-size: 26px; }
+.quad-tier[data-tier="3"] .quad-tier-cost,
+.quad-tier[data-tier="4"] .quad-tier-cost { font-size: 28px; }
+
+.quad-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  padding: 12px 11px 6px;
+}
+
+/* 四象限货架坐标与宽度（对齐 1131×960 画布底图，含 #ModTiers +12px 左边距与 .ModList 11px 横内边距） */
+.quad-tier[data-tier="1"] { left: 56px; top: 184px; width: 500px; }
+.quad-tier[data-tier="2"] { left: 556px; top: 64px; width: 540px; }
+.quad-tier[data-tier="3"] { left: 56px; top: 536px; width: 500px; }
+.quad-tier[data-tier="4"] { left: 556px; top: 536px; width: 550px; }
+.view-category[data-cat="Weapon"] .quad-tier[data-tier="3"] { width: 600px; }
+.view-category[data-cat="Weapon"] .quad-tier[data-tier="4"] { left: 722px; width: 400px; }
+.view-category[data-cat="Spirit"] .quad-tier[data-tier="4"] { width: 560px; }
+
+/* 各档位价格数字居中对齐底图黑色贴纸中心（1825×1618 → 1131×960 实测，已换算为相对 .quad-tier 偏移） */
+.quad-tier[data-tier="1"] .quad-tier-hdr { left: 20px; top: -17px; }
+.quad-tier[data-tier="2"] .quad-tier-hdr { left: 26px; top: -26px; }
+.quad-tier[data-tier="3"] .quad-tier-hdr { left: 39px; top: -27px; }
+.quad-tier[data-tier="4"] .quad-tier-hdr { left: 35px; top: -38px; }
+.view-category[data-cat="Weapon"] .quad-tier[data-tier="4"] .quad-tier-hdr { left: 53px; top: -35px; }
+
+/* ==========================================================================
+   2026 Item Card Exact 7-Layer Stack (CitadelShopMod, 76x114px)
+   ========================================================================== */
+.mod-card-outer {
+  width: 76px;
+  height: 114px;
+  margin: 3px;
+  position: relative;
+  border-radius: 2px;
+  box-shadow: 2px 2px 12px rgba(0, 0, 0, 0.47);
+  cursor: pointer;
+  transform: translateZ(0) scale(1);
+  backface-visibility: hidden;
+  transition: transform 0.12s ease, opacity 0.14s ease, filter 0.14s ease;
+  flex: 0 0 auto;
+}
+.mod-card-outer.is-active {
+  border-radius: 50px 50px 2px 2px;
+}
+.mod-card-outer.show-tier.is-active,
+.mod-card-outer.is-active:hover {
+  border-radius: 40px 2px 2px 2px;
+}
+
+/* Filter / Component Hover Grid States */
+.mod-card-outer.filter-dimmed,
+.shop-canvas.hovering-item .mod-card-outer.hover-dimmed {
+  opacity: 0.22;
+  filter: saturate(0.45) brightness(0.55);
+}
+.mod-card-outer:hover,
+.shop-canvas.hovering-item .mod-card-outer.rel-self {
+  z-index: 25;
+  transform: translateZ(0) scale(1.12);
+}
+.shop-canvas.hovering-item .mod-card-outer.rel-component {
+  z-index: 24;
+  transform: translateZ(0) scale(1.12);
+  filter: brightness(1.22);
+}
+.shop-canvas.hovering-item .mod-card-outer.rel-upgrade {
+  z-index: 24;
+  transform: translateZ(0) scale(1.12);
+  filter: brightness(1.32);
+}
+
+.mod-card-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  -webkit-mask-image: url("../assets/shop/cards/card_backer.png");
+  mask-image: url("../assets/shop/cards/card_backer.png");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Layer 1: Card Backer (category x tier) */
+.mod-backer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 1;
+}
+
+/* Layer 2: Icon Container (70px) */
+.mod-icon-wrap {
+  position: relative;
+  width: 100%;
+  height: 70px;
+  flex: 0 0 70px;
+  padding: 0;
+  z-index: 2;
+}
+.mod-icon-shadow {
+  width: 100%;
+  height: 100%;
+  box-shadow: 2px 2px 4px rgba(16, 19, 13, 0.58);
+}
+.mod-card-outer.is-active .mod-icon-shadow {
+  border-radius: 50px;
+}
+.mod-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.mod-card-outer.is-active .mod-icon-img {
+  border-radius: 50px;
+}
+.mod-card-outer:not(.is-active) .mod-icon-img[data-mask="1"] {
+  -webkit-mask-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url("../assets/shop/cards/icon_mask01.png");
+  mask-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url("../assets/shop/cards/icon_mask01.png");
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-mode: alpha, luminance;
+  mask-mode: alpha, luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+}
+.mod-card-outer:not(.is-active) .mod-icon-img[data-mask="2"] {
+  -webkit-mask-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url("../assets/shop/cards/icon_mask02.png");
+  mask-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url("../assets/shop/cards/icon_mask02.png");
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-mode: alpha, luminance;
+  mask-mode: alpha, luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+}
+.mod-card-outer:not(.is-active) .mod-icon-img[data-mask="3"] {
+  -webkit-mask-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url("../assets/shop/cards/icon_mask03.png");
+  mask-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url("../assets/shop/cards/icon_mask03.png");
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-mode: alpha, luminance;
+  mask-mode: alpha, luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+}
+
+/* Corner Tier Cap (All-Items / Builds / Search)
+   置于 .mod-card-inner 遮罩之外的独立 .mod-tier-layer，并采用 opacity/visibility 显隐以消除悬停重排位移 */
+.mod-tier-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  contain: layout paint;
+  isolation: isolate;
+  pointer-events: none;
+  z-index: 6;
+}
+.mod-card-outer.in-build .mod-tier-layer {
+  opacity: 0.25;
+}
+.mod-tier-cap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 31px;
+  height: 31px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(-4px 1px 5px rgba(0, 0, 0, 0.93));
+}
+.mod-card-outer.show-tier .mod-tier-cap,
+.mod-card-outer:hover .mod-tier-cap {
+  opacity: 1;
+}
+.mod-tier-cap-bg {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: url("../assets/shop/ui/tier_corner_cap.svg");
+  mask-image: url("../assets/shop/ui/tier_corner_cap.svg");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.mod-card-outer[data-cat="Weapon"] .mod-tier-cap-bg { background-color: var(--courage-bright); }
+.mod-card-outer[data-cat="Spirit"] .mod-tier-cap-bg { background-color: var(--spirit-bright); }
+.mod-card-outer[data-cat="Vitality"] .mod-tier-cap-bg { background-color: var(--fortitude-bright); }
+.mod-tier-num {
+  position: relative;
+  z-index: 2;
+  height: 11.2px;
+  margin: 4.2px 0 0 0;
+  background-color: #10130D;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.mod-imbue-badge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  z-index: 6;
+  text-align: center;
+  background: transparent;
+  color: var(--spirit-light);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  font-style: normal;
+  line-height: 1.1;
+  letter-spacing: 0.5px;
+  -webkit-text-stroke: 3px #10130D;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px #10130D;
+  pointer-events: none;
+}
+.mod-card-outer.is-active .mod-imbue-badge {
+  bottom: 10px;
+}
+
+/* Layer 3: Paper Texture Overlay */
+.mod-paper-texture {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  pointer-events: none;
+  z-index: 4;
+  mix-blend-mode: multiply;
+  opacity: 1;
+}
+
+/* Layer 5: Outline */
+.mod-outline {
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 7;
+}
+.mod-card-outer:hover .mod-outline { border-color: rgba(255, 255, 255, 0.9); }
+.shop-canvas.hovering-item .mod-card-outer.rel-component .mod-outline { border-color: var(--shard); }
+.shop-canvas.hovering-item .mod-card-outer.rel-upgrade .mod-outline { border-color: #FFFFFF; }
+
+/* Layer 6: Name Area (44px bottom) */
+.mod-name-area {
+  position: relative;
+  z-index: 5;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 2px 2px;
+  text-align: center;
+  transition: opacity 0.12s ease;
+}
+
+.mod-name-text {
+  font-family: var(--font-oracle);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.02;
+  padding: 0 1px;
+  color: #10130D;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.mod-card-outer[data-cat="Weapon"][data-tier="3"] .mod-name-text {
+  text-shadow: 0 0 10px #AA8470;
+}
+.mod-card-outer[data-cat="Weapon"][data-tier="4"] .mod-name-text { color: #E4C5A1; }
+.mod-card-outer[data-cat="Vitality"][data-tier="4"] .mod-name-text { color: #C2E7CD; }
+.mod-card-outer[data-cat="Spirit"][data-tier="4"] .mod-name-text { color: #E3D4F2; }
+
+/* Layer 7: Straddling ACTIVE Pill */
+.mod-active-pill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin: 0 auto;
+  bottom: 39px;
+  z-index: 8;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: #181818;
+  color: rgba(255, 239, 215, 0.85);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+  pointer-events: none;
+}

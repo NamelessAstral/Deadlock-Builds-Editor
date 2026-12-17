@@ -51,6 +51,36 @@ function steamRoots() {
   return [...found];
 }
 
+function findGameFontsDir() {
+  const roots = new Set(steamRoots());
+  for (const r of [...roots]) {
+    try {
+      const vdf = fs.readFileSync(path.join(r, 'steamapps', 'libraryfolders.vdf'), 'utf8');
+      for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) {
+        const p = m[1].replace(/\\\\/g, '\\');
+        if (fs.existsSync(p)) roots.add(p);
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+  const candidates = [];
+  if (process.env.DEADLOCK_PATH) {
+    candidates.push(path.join(process.env.DEADLOCK_PATH, 'game', 'citadel', 'panorama', 'fonts'));
+    candidates.push(path.join(process.env.DEADLOCK_PATH, 'citadel', 'panorama', 'fonts'));
+    candidates.push(path.join(process.env.DEADLOCK_PATH, 'panorama', 'fonts'));
+  }
+  for (const r of roots) {
+    candidates.push(path.join(r, 'steamapps', 'common', 'Deadlock', 'game', 'citadel', 'panorama', 'fonts'));
+  }
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) return dir;
+    } catch (e) { /* 忽略 */ }
+  }
+  return null;
+}
+
+const gameFontsDir = findGameFontsDir();
+
 function personaName(userDir) {
   try {
     const t = fs.readFileSync(path.join(userDir, 'config', 'localconfig.vdf'), 'utf8');
@@ -107,7 +137,7 @@ function autoDetectFile() {
 const DEFAULT_FILE = autoDetectFile() || 'cached_hero_builds.kv3';
 
 const DEFAULT_BACKUP_DIR = path.join(__dirname, 'backups');
-const UI_DEFAULTS = { onlyOfficial: true, onlyWithBuilds: true, heroSort: 0, buildSort: 0, openGroups: {} };
+const UI_DEFAULTS = { onlyOfficial: true, onlyWithBuilds: true, heroSort: 0, buildSort: 0, openGroups: {}, sideCollapsed: false };
 const cfg = { port: 4147, file: DEFAULT_FILE, backupDir: DEFAULT_BACKUP_DIR, ui: { ...UI_DEFAULTS } };
 let hadConfig = true;
 try { Object.assign(cfg, JSON.parse(fs.readFileSync(CONFIG, 'utf8'))); } catch (e) { hadConfig = false; }
@@ -137,6 +167,18 @@ if (!hadConfig) saveConfig();
 // 英雄技能表：hero_id -> [{abilityId, name} x4]，来自参考配装 + 技能对照表
 let skillMap = {};
 try { skillMap = JSON.parse(fs.readFileSync(path.join(__dirname, 'lib', 'skills.json'), 'utf8')); } catch (e) { /* 缺失时降级 */ }
+
+// 复刻商店完整装备与官方过滤表
+let shopData = null;
+try { shopData = JSON.parse(fs.readFileSync(path.join(__dirname, 'lib', 'shop-items.json'), 'utf8')); } catch (e) { /* 缺失时降级 */ }
+
+// 配装标签与技能/装备图标映射（346 条）
+let tagIconsMap = {};
+try { tagIconsMap = JSON.parse(fs.readFileSync(path.join(__dirname, 'lib', 'tag-icons.json'), 'utf8')).icons || {}; } catch (e) { /* 缺失时降级 */ }
+
+// 复刻技能详情悬浮卡数据（176 条可用英雄技能）
+let skillDetailsData = null;
+try { skillDetailsData = JSON.parse(fs.readFileSync(path.join(__dirname, 'lib', 'skill-details.json'), 'utf8')); } catch (e) { /* 缺失时降级 */ }
 
 // 英雄表（从 Deadlock Hero Build Cleaner 的资源里提取）
 // 装备目录（从参考配装文件里提取的 156 件装备）
@@ -229,6 +271,7 @@ function toModel() {
     ui: cfg.ui,
     heroes: Object.values(heroMap).sort((a, b) => a.heroField - b.heroField),
     items: ITEMS_CATALOG,
+    tagIcons: tagIconsMap,
   };
 }
 
@@ -236,6 +279,16 @@ function itemNameOf(id) {
   const it = ITEMS_CATALOG.find((x) => x.id === id);
   return it ? it.name : '未知装备 #' + id;
 }
+
+const CATEGORY_NAME_TOKEN_TO_ZH = {
+  '#Citadel_HeroBuilds_EarlyGame': '游戏前期',
+  '#Citadel_HeroBuilds_MidGame': '游戏中期',
+  '#Citadel_HeroBuilds_LateGame': '游戏后期',
+  '#Citadel_HeroBuilds_Early': '前期',
+  '#Citadel_HeroBuilds_Mid': '中期',
+  '#Citadel_HeroBuilds_Late': '后期',
+  '#Citadel_HeroBuilds_Lane': '对线',
+};
 
 // 校验：同一套配装里装备不能重复（跨类别也算重复）
 function findDuplicateItems(entries) {
@@ -262,7 +315,8 @@ function findDuplicateItems(entries) {
     for (const [id, cis] of dups) {
       const catNames = cis.map((ci) => {
         const c = cats2[ci] || {};
-        return '「' + (c.name || ('第 ' + (ci + 1) + ' 类')) + '」';
+        const disp = CATEGORY_NAME_TOKEN_TO_ZH[c.name] || c.name || ('第 ' + (ci + 1) + ' 类');
+        return '「' + disp + '」';
       }).join(' ');
       lines.push('   · ' + itemNameOf(id) + ' 出现在 ' + catNames);
     }
@@ -360,10 +414,35 @@ function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   try {
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/shop.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, must-revalidate' });
-      res.end(fs.readFileSync(path.join(__dirname, 'public', 'index.html')));
+      res.end(fs.readFileSync(path.join(__dirname, 'public', 'shop.html')));
       return;
+    }
+    if (req.method === 'GET' && (url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/'))) {
+      const rel = decodeURIComponent(url.pathname.slice(1));
+      const pubDir = path.join(__dirname, 'public');
+      const fp = path.join(pubDir, rel);
+      if (!fp.startsWith(pubDir + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('not found');
+      }
+      const ext = path.extname(fp).toLowerCase();
+      const mime = ext === '.html' ? 'text/html; charset=utf-8'
+        : ext === '.css' ? 'text/css; charset=utf-8'
+        : (ext === '.js' || ext === '.mjs') ? 'application/javascript; charset=utf-8'
+        : ext === '.json' ? 'application/json; charset=utf-8'
+        : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store, must-revalidate' });
+      return res.end(fs.readFileSync(fp));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/shop-data') {
+      if (!shopData) return json(res, 404, { error: '缺少 lib/shop-items.json，请先运行 生成商店数据.mjs 与 同步到编辑器.mjs' });
+      return json(res, 200, shopData);
+    }
+    if (req.method === 'GET' && url.pathname === '/api/skill-details') {
+      if (!skillDetailsData) return json(res, 404, { error: '缺少 lib/skill-details.json，请先运行 生成技能数据.mjs 与 同步到编辑器.mjs' });
+      return json(res, 200, skillDetailsData);
     }
     if (req.method === 'GET' && url.pathname.startsWith('/assets/')) {
       // 静态素材（图标等），只允许 public/assets 下、禁止路径穿越
@@ -375,8 +454,35 @@ const server = http.createServer(async (req, res) => {
         return res.end('not found');
       }
       const ext = path.extname(fp).toLowerCase();
-      const mime = ext === '.svg' ? 'image/svg+xml' : ext === '.png' ? 'image/png' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.webp' ? 'image/webp' : 'application/octet-stream';
+      const mime = ext === '.svg' ? 'image/svg+xml'
+        : ext === '.png' ? 'image/png'
+        : (ext === '.jpg' || ext === '.jpeg') ? 'image/jpeg'
+        : ext === '.webp' ? 'image/webp'
+        : ext === '.mp3' ? 'audio/mpeg'
+        : ext === '.ogg' ? 'audio/ogg'
+        : ext === '.wav' ? 'audio/wav'
+        : 'application/octet-stream';
       res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+      return res.end(fs.readFileSync(fp));
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/game-fonts/')) {
+      if (!gameFontsDir) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('game fonts directory not found');
+      }
+      const fname = decodeURIComponent(url.pathname.slice('/game-fonts/'.length));
+      if (!/^[a-z0-9._-]+\.(ttf|otf)$/i.test(fname)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('not found');
+      }
+      const fp = path.join(gameFontsDir, fname);
+      if (!fp.startsWith(gameFontsDir + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('not found');
+      }
+      const ext = path.extname(fp).toLowerCase();
+      const mime = ext === '.otf' ? 'font/otf' : 'font/ttf';
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=86400' });
       return res.end(fs.readFileSync(fp));
     }
     if (req.method === 'GET' && url.pathname === '/api/pick-folder') {
@@ -452,6 +558,7 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.onlyWithBuilds === 'boolean') cfg.ui.onlyWithBuilds = body.onlyWithBuilds;
       if (Number.isInteger(body.heroSort)) cfg.ui.heroSort = Math.max(0, Math.min(3, body.heroSort));
       if (Number.isInteger(body.buildSort)) cfg.ui.buildSort = Math.max(0, Math.min(3, body.buildSort));
+      if (typeof body.sideCollapsed === 'boolean') cfg.ui.sideCollapsed = body.sideCollapsed;
       if (body.openGroups && typeof body.openGroups === 'object' && !Array.isArray(body.openGroups)) {
         const g = {};
         let n = 0;

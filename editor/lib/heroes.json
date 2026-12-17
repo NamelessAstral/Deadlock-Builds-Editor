@@ -5,7 +5,9 @@
     "englishName": "Infernus",
     "zhName": "炽焱",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_inferno_mm.png",
+    "smallIcon": "assets/heroes/hero_inferno_sm.png"
   },
   {
     "heroField": 2,
@@ -13,7 +15,9 @@
     "englishName": "Seven",
     "zhName": "柒",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_gigawatt_mm.png",
+    "smallIcon": "assets/heroes/hero_gigawatt_sm.png"
   },
   {
     "heroField": 3,
@@ -21,7 +25,9 @@
     "englishName": "Vindicta",
     "zhName": "薇妲",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_hornet_mm.png",
+    "smallIcon": "assets/heroes/hero_hornet_sm.png"
   },
   {
     "heroField": 4,
@@ -29,7 +35,9 @@
     "englishName": "Lady Geist",
     "zhName": "盖斯特夫人",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_ghost_mm.png",
+    "smallIcon": "assets/heroes/hero_ghost_sm.png"
   },
   {
     "heroField": 6,
@@ -37,7 +45,9 @@
     "englishName": "Abrams",
     "zhName": "亚伯兰",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_atlas_mm.png",
+    "smallIcon": "assets/heroes/hero_atlas_sm.png"
   },
   {
     "heroField": 7,
@@ -45,7 +55,9 @@
     "englishName": "Wraith",
     "zhName": "灵魅",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_wraith_mm.png",
+    "smallIcon": "assets/heroes/hero_wraith_sm.png"
   },
   {
     "heroField": 8,
@@ -53,7 +65,9 @@
     "englishName": "McGinnis",
     "zhName": "麦金妮",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_forge_mm.png",
+    "smallIcon": "assets/heroes/hero_forge_sm.png"
   },
   {
     "heroField": 10,
@@ -61,7 +75,9 @@
     "englishName": "Paradox",
     "zhName": "悖论",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_chrono_mm.png",
+    "smallIcon": "assets/heroes/hero_chrono_sm.png"
   },
   {
     "heroField": 11,
@@ -69,7 +85,9 @@
     "englishName": "Dynamo",
     "zhName": "奇能",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_dynamo_mm.png",
+    "smallIcon": "assets/heroes/hero_dynamo_sm.png"
   },
   {
     "heroField": 12,
@@ -77,7 +95,9 @@
     "englishName": "Kelvin",
     "zhName": "开尔文",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_kelvin_mm.png",
+    "smallIcon": "assets/heroes/hero_kelvin_sm.png"
   },
   {
     "heroField": 13,
@@ -85,7 +105,9 @@
     "englishName": "Haze",
     "zhName": "岚梦",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_haze_mm.png",
+    "smallIcon": "assets/heroes/hero_haze_sm.png"
   },
   {
     "heroField": 14,
@@ -93,7 +115,9 @@
     "englishName": "Holliday",
     "zhName": "哈雷黛",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_astro_mm.png",
+    "smallIcon": "assets/heroes/hero_astro_sm.png"
   },
   {
     "heroField": 15,
@@ -101,7 +125,9 @@
     "englishName": "Bebop",
     "zhName": "比波普",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_bebop_mm.png",
+    "smallIcon": "assets/heroes/hero_bebop_sm.png"
   },
   {
     "heroField": 16,
@@ -109,7 +135,9 @@
     "englishName": "Calico",
     "zhName": "卡厉可",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_nano_mm.png",
+    "smallIcon": "assets/heroes/hero_nano_sm.png"
   },
   {
     "heroField": 17,
@@ -117,7 +145,9 @@
     "englishName": "Grey Talon",
     "zhName": "灰爪",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_orion_mm.png",
+    "smallIcon": "assets/heroes/hero_orion_sm.png"
   },
   {
     "heroField": 18,
@@ -125,7 +155,9 @@
     "englishName": "Mo & Krill",
     "zhName": "莫克双雄",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_krill_mm.png",
+    "smallIcon": "assets/heroes/hero_krill_sm.png"
   },
   {
     "heroField": 19,
@@ -133,7 +165,9 @@
     "englishName": "Shiv",
     "zhName": "希弗",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_shiv_mm.png",
+    "smallIcon": "assets/heroes/hero_shiv_sm.png"
   },
   {
     "heroField": 20,
@@ -141,7 +175,9 @@
     "englishName": "Ivy",
     "zhName": "青藤",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_tengu_mm.png",
+    "smallIcon": "assets/heroes/hero_tengu_sm.png"
   },
   {
     "heroField": 21,
@@ -157,7 +193,9 @@
     "englishName": "Warden",
     "zhName": "沃督",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_warden_mm.png",
+    "smallIcon": "assets/heroes/hero_warden_sm.png"
   },
   {
     "heroField": 27,
@@ -165,7 +203,9 @@
     "englishName": "Yamato",
     "zhName": "大和",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_yamato_mm.png",
+    "smallIcon": "assets/heroes/hero_yamato_sm.png"
   },
   {
     "heroField": 31,
@@ -173,7 +213,9 @@
     "englishName": "Lash",
     "zhName": "劳什",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_lash_mm.png",
+    "smallIcon": "assets/heroes/hero_lash_sm.png"
   },
   {
     "heroField": 35,
@@ -181,7 +223,9 @@
     "englishName": "Viscous",
     "zhName": "魔液",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_viscous_mm.png",
+    "smallIcon": "assets/heroes/hero_viscous_sm.png"
   },
   {
     "heroField": 38,
@@ -221,7 +265,9 @@
     "englishName": "Pocket",
     "zhName": "口袋",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_synth_mm.png",
+    "smallIcon": "assets/heroes/hero_synth_sm.png"
   },
   {
     "heroField": 51,
@@ -237,7 +283,9 @@
     "englishName": "Mirage",
     "zhName": "蜃景",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_mirage_mm.png",
+    "smallIcon": "assets/heroes/hero_mirage_sm.png"
   },
   {
     "heroField": 53,
@@ -277,7 +325,9 @@
     "englishName": "Vyper",
     "zhName": "蝰邪",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_viper_mm.png",
+    "smallIcon": "assets/heroes/hero_viper_sm.png"
   },
   {
     "heroField": 59,
@@ -293,7 +343,9 @@
     "englishName": "Sinclair",
     "zhName": "无双魔术师",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_magician_mm.png",
+    "smallIcon": "assets/heroes/hero_magician_sm.png"
   },
   {
     "heroField": 61,
@@ -317,7 +369,9 @@
     "englishName": "Mina",
     "zhName": "米娜",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_vampirebat_mm.png",
+    "smallIcon": "assets/heroes/hero_vampirebat_sm.png"
   },
   {
     "heroField": 64,
@@ -325,7 +379,9 @@
     "englishName": "Drifter",
     "zhName": "孤猎",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_drifter_mm.png",
+    "smallIcon": "assets/heroes/hero_drifter_sm.png"
   },
   {
     "heroField": 65,
@@ -333,7 +389,9 @@
     "englishName": "Venator",
     "zhName": "诛邪者",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_priest_mm.png",
+    "smallIcon": "assets/heroes/hero_priest_sm.png"
   },
   {
     "heroField": 66,
@@ -341,7 +399,9 @@
     "englishName": "Victor",
     "zhName": "维克多",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_frank_mm.png",
+    "smallIcon": "assets/heroes/hero_frank_sm.png"
   },
   {
     "heroField": 67,
@@ -349,7 +409,9 @@
     "englishName": "Paige",
     "zhName": "佩吉",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_bookworm_mm.png",
+    "smallIcon": "assets/heroes/hero_bookworm_sm.png"
   },
   {
     "heroField": 68,
@@ -365,7 +427,9 @@
     "englishName": "The Doorman",
     "zhName": "门侍",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_doorman_mm.png",
+    "smallIcon": "assets/heroes/hero_doorman_sm.png"
   },
   {
     "heroField": 70,
@@ -389,7 +453,9 @@
     "englishName": "Billy",
     "zhName": "比利",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_punkgoat_mm.png",
+    "smallIcon": "assets/heroes/hero_punkgoat_sm.png"
   },
   {
     "heroField": 73,
@@ -421,7 +487,9 @@
     "englishName": "Graves",
     "zhName": "格瑞墓",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_necro_mm.png",
+    "smallIcon": "assets/heroes/hero_necro_sm.png"
   },
   {
     "heroField": 77,
@@ -429,7 +497,9 @@
     "englishName": "Apollo",
     "zhName": "阿波罗",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_fencer_mm.png",
+    "smallIcon": "assets/heroes/hero_fencer_sm.png"
   },
   {
     "heroField": 78,
@@ -437,7 +507,9 @@
     "englishName": "Deadman Danny",
     "zhName": "空骨丹尼",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_deadpack_mm.png",
+    "smallIcon": "assets/heroes/hero_deadpack_sm.png"
   },
   {
     "heroField": 79,
@@ -445,7 +517,9 @@
     "englishName": "Rem",
     "zhName": "雷姆",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_familiar_mm.png",
+    "smallIcon": "assets/heroes/hero_familiar_sm.png"
   },
   {
     "heroField": 80,
@@ -453,7 +527,9 @@
     "englishName": "Silver",
     "zhName": "西尔芙",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_werewolf_mm.png",
+    "smallIcon": "assets/heroes/hero_werewolf_sm.png"
   },
   {
     "heroField": 81,
@@ -461,7 +537,9 @@
     "englishName": "Celeste",
     "zhName": "赛凌",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_unicorn_mm.png",
+    "smallIcon": "assets/heroes/hero_unicorn_sm.png"
   },
   {
     "heroField": 82,
@@ -485,7 +563,9 @@
     "englishName": "Rat King",
     "zhName": "鼠王",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_ratking_mm.png",
+    "smallIcon": "assets/heroes/hero_ratking_sm.png"
   },
   {
     "heroField": 85,
@@ -493,7 +573,9 @@
     "englishName": "Solomon",
     "zhName": "所罗门",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_chessmaster_mm.png",
+    "smallIcon": "assets/heroes/hero_chessmaster_sm.png"
   },
   {
     "heroField": 86,
@@ -501,7 +583,9 @@
     "englishName": "Violet",
     "zhName": "阿紫",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_artist_mm.png",
+    "smallIcon": "assets/heroes/hero_artist_sm.png"
   },
   {
     "heroField": 87,
@@ -509,7 +593,9 @@
     "englishName": "Nurse Harrow",
     "zhName": "亥芮护士",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_nurse_mm.png",
+    "smallIcon": "assets/heroes/hero_nurse_sm.png"
   },
   {
     "heroField": 88,
@@ -517,6 +603,8 @@
     "englishName": "Baba",
     "zhName": "婆婆",
     "playable": true,
-    "devState": "release"
+    "devState": "release",
+    "minimapIcon": "assets/heroes/hero_baba_mm.png",
+    "smallIcon": "assets/heroes/hero_baba_sm.png"
   }
 ]

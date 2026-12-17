@@ -1,0 +1,301 @@
+// 装备悬浮详情卡控制器（CitadelTooltipModDetails, 450px）
+
+const SECTION_LABEL_ZH = {
+  innate: '固有属性',
+  passive: '被动',
+  active: '主动',
+};
+
+const TIER_ROMAN = ['', 'I 阶', 'II 阶', 'III 阶', 'IV 阶'];
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// 清洗官方 loc_string：保留官方 span/br/svg/img 本地图标，剔除脚本及外链
+function sanitizeInlineHtml(html) {
+  if (!html) return '';
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html);
+  const walk = (node) => {
+    for (let i = node.childNodes.length - 1; i >= 0; i--) {
+      const ch = node.childNodes[i];
+      if (ch.nodeType === Node.TEXT_NODE) continue;
+      if (ch.nodeType !== Node.ELEMENT_NODE) {
+        ch.remove();
+        continue;
+      }
+      const tag = ch.tagName.toLowerCase();
+      if (tag === 'script' || tag === 'iframe' || tag === 'style' || tag === 'object') {
+        ch.remove();
+        continue;
+      }
+      for (const attr of Array.from(ch.attributes)) {
+        const an = attr.name.toLowerCase();
+        if (an.startsWith('on')) ch.removeAttribute(attr.name);
+        if (tag === 'img' && an === 'src' && /^https?:/i.test(attr.value)) {
+          ch.setAttribute('src', 'assets/properties/debuff.svg');
+        }
+      }
+      walk(ch);
+    }
+  };
+  walk(tpl.content);
+  return tpl.innerHTML;
+}
+
+function renderPropIcon(stat) {
+  if (!stat || !stat.icon) return '';
+  if (stat.preColored) {
+    return `<img class="tt-prop-ico-img" src="${esc(stat.icon)}" alt="">`;
+  }
+  const wash = stat.wash || '#FFEFD7';
+  const maskCss = `background-color:${esc(wash)};-webkit-mask-image:url('${esc(stat.icon)}');mask-image:url('${esc(stat.icon)}');`;
+  return `<span class="tt-prop-ico-mask" style="${maskCss}"></span>`;
+}
+
+function importantLabelCls(stat) {
+  const cc = stat.cssClass || '';
+  if (cc === 'bullet_damage' || cc === 'melee_damage' || cc === 'fire_rate' || cc === 'clipsize') return 'courage';
+  if (cc === 'tech_damage' || cc === 'tech_power' || cc === 'spirit' || cc === 'slow') return 'spirit';
+  if (cc === 'health' || cc === 'healing' || cc === 'move_speed' || cc === 'movement_speed' || cc === 'combat_barrier') return 'armor';
+  return '';
+}
+
+function formatStatValue(stat) {
+  const valStr = stat.value == null ? '' : String(stat.value);
+  let prefixStr = stat.prefix || '';
+  if (prefixStr === '{s:sign}') {
+    prefixStr = valStr && !/^[+-]/.test(valStr) ? '+' : '';
+  }
+  const pre = prefixStr ? `<span class="tt-stat-fix">${esc(prefixStr)}</span>` : '';
+  const val = esc(valStr);
+  const post = stat.postfix ? `<span class="tt-stat-fix">${esc(stat.postfix)}</span>` : '';
+  return `${pre}${val}${post}`;
+}
+
+function renderImportantCard(stat) {
+  const scaling = stat.scaling
+    ? `<div class="tt-scaling-badge"><img src="${esc(stat.scaling.arrow)}" alt=""><span style="color:${esc(stat.scaling.color)}">x${esc(stat.scaling.multiplier)}</span></div>`
+    : '';
+  const ico = renderPropIcon(stat);
+  const lblCls = importantLabelCls(stat);
+  return `
+    <div class="tt-important-card">
+      ${scaling}
+      <div class="tt-imp-val-row">${ico}<span class="tt-imp-val">${formatStatValue(stat)}</span></div>
+      <div class="tt-imp-label ${lblCls}">${esc(stat.label)}</div>
+    </div>`;
+}
+
+function renderStatRow(stat) {
+  const rowCls = 'tt-stat-row' + (stat.elevated ? ' elevated' : '') + (stat.negative ? ' negative' : '');
+  const ico = renderPropIcon(stat);
+  const scaleInline = stat.scaling
+    ? `<span class="tt-stat-scale-inline" style="color:${esc(stat.scaling.color)}"><img src="${esc(stat.scaling.arrow)}" alt="">x${esc(stat.scaling.multiplier)}</span>`
+    : '';
+  return `
+    <div class="${rowCls}">
+      ${ico}
+      <span class="tt-stat-val">${formatStatValue(stat)}</span>
+      <span class="tt-stat-name">${esc(stat.label)}</span>
+      ${scaleInline}
+    </div>`;
+}
+
+function renderSections(item) {
+  const secs = item.sections && item.sections.length ? item.sections : [];
+  if (!secs.length && item.fallbackDesc) {
+    return `<div class="tt-sections"><div class="tt-section innate"><div class="tt-block"><div class="tt-desc">${sanitizeInlineHtml(item.fallbackDesc)}</div></div></div></div>`;
+  }
+  const html = secs.map((sec) => {
+    const type = sec.type || 'innate';
+    let bar = '';
+    if (type !== 'innate') {
+      const pills = [];
+      if (sec.cooldown) {
+        pills.push(`<span class="tt-cd-pill"><span class="tt-cd-ico"></span>${esc(sec.cooldown.value)}${esc(sec.cooldown.postfix || 's')}</span>`);
+      }
+      if (sec.chargeUp) {
+        pills.push(`<span class="tt-cd-pill"><span class="tt-charge-ico"></span>${esc(sec.chargeUp.value)}${esc(sec.chargeUp.postfix || 's')}</span>`);
+      }
+      bar = `
+        <div class="tt-sec-bar">
+          <span class="tt-sec-label">${esc(SECTION_LABEL_ZH[type] || type)}</span>
+          <div class="tt-sec-pills">${pills.join('')}</div>
+        </div>`;
+    }
+
+    const blocks = (sec.blocks || []).map((blk) => {
+      const desc = blk.descHtml ? `<div class="tt-desc">${sanitizeInlineHtml(blk.descHtml)}</div>` : '';
+      const imp = blk.importantStats || [];
+      const rows = blk.stats || [];
+      if (!imp.length && !rows.length) {
+        return `<div class="tt-block">${desc}</div>`;
+      }
+      const stackCol = imp.length >= 2 ? ' stack-col' : '';
+      const impHtml = imp.length
+        ? `<div class="tt-important-wrap">${imp.map(renderImportantCard).join('')}</div>`
+        : '';
+      const rowsHtml = rows.length
+        ? `<div class="tt-rows-wrap">${rows.map(renderStatRow).join('')}</div>`
+        : '';
+      return `
+        <div class="tt-block">
+          ${desc}
+          <div class="tt-stats-box${stackCol}">
+            ${impHtml}
+            ${rowsHtml}
+          </div>
+        </div>`;
+    }).join('');
+
+    return `<div class="tt-section ${esc(type)}">${bar}${blocks}</div>`;
+  }).join('');
+
+  return `<div class="tt-sections">${html}</div>`;
+}
+
+function renderComponentGroup(title, list) {
+  if (!list || !list.length) return '';
+  const chips = list.map((c) => `
+    <div class="tt-comp-chip">
+      <img src="${esc(c.icon)}" alt="">
+      <span>${esc(c.name)}</span>
+      <span class="tt-comp-cost">${esc(c.cost)}</span>
+    </div>`).join('');
+  return `
+    <div class="tt-comp-group">
+      <div class="tt-comp-hdr">${esc(title)}</div>
+      <div class="tt-comp-list">${chips}</div>
+    </div>`;
+}
+
+function renderBuildInfo(buildMeta) {
+  if (!buildMeta) return '';
+  const hasNote = !!(buildMeta.annotation && String(buildMeta.annotation).trim());
+  const hasImbue = !!(buildMeta.imbueSkill && buildMeta.imbueSkill.name);
+  const hasSell = Number(buildMeta.sellPriority) > 0;
+  const hasReplace = !!(buildMeta.advReplaceLine && String(buildMeta.advReplaceLine).trim());
+  if (!hasNote && !hasImbue && !hasSell && !hasReplace) return '';
+
+  const rows = [];
+  if (hasReplace) {
+    rows.push(`<div class="tt-build-replace">${esc(buildMeta.advReplaceLine)}</div>`);
+  }
+  if (hasNote) {
+    rows.push(`<div class="tt-build-note">${esc(buildMeta.annotation)}</div>`);
+  }
+  if (hasImbue) {
+    const ico = buildMeta.imbueSkill.icon
+      ? `<span class="tt-build-imbue-ico"><img src="${esc(buildMeta.imbueSkill.icon)}" alt=""></span>`
+      : '';
+    rows.push(`
+      <div class="tt-build-imbue-row">
+        <span class="tt-build-lbl">加强建议：</span>
+        ${ico}
+        <span class="tt-build-imbue-name">${esc(buildMeta.imbueSkill.name)}</span>
+      </div>`);
+  }
+  if (hasSell) {
+    rows.push(`<div class="tt-build-sell"><span class="tt-build-lbl">出售优先级：</span><span>#${esc(Number(buildMeta.sellPriority))}</span></div>`);
+  }
+
+  return `<div class="tt-build-info">${rows.join('')}</div>`;
+}
+
+export function buildItemTooltipHtml(item, buildMeta = null) {
+  const imbueBadge = item.imbueZh
+    ? `<span class="tt-imbue-chip" title="${esc(item.imbueZh)}">强化技能</span>`
+    : '';
+  const compHtml = (item.components && item.components.length) || (item.upgradesInto && item.upgradesInto.length)
+    ? `<div class="tt-components">
+        ${renderComponentGroup('所需前置组件', item.components)}
+        ${renderComponentGroup('可合成升级为', item.upgradesInto)}
+      </div>`
+    : '';
+  const buildInfoHtml = renderBuildInfo(buildMeta);
+
+  return `
+    <div class="mod-tooltip-card ${esc(item.category)}">
+      <div class="tt-header">
+        <div class="tt-header-left">
+          <div class="tt-title">${esc(item.name)}</div>
+          <div class="tt-sub-en">${esc(item.englishName)}</div>
+          <div class="tt-cost-row">
+            <span class="tt-soul-icon"></span>
+            <span class="tt-cost">${esc(item.cost)}</span>
+            <span class="tt-tier-badge">${esc(item.categoryZh)} ${esc(TIER_ROMAN[item.tier] || '')}</span>
+            ${imbueBadge}
+          </div>
+        </div>
+        <img class="tt-header-icon${item.isActive ? ' active' : ''}" src="${esc(item.icon)}" alt="">
+      </div>
+      ${renderSections(item)}
+      ${compHtml}
+    </div>
+    ${buildInfoHtml}`;
+}
+
+export function createTooltipController(rootEl) {
+  let currentKey = null;
+
+  function positionNear(anchorRect, opts = null) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 12;
+    const gap = 14;
+    const ttW = 450;
+    const ttH = rootEl.offsetHeight || 360;
+    const alignTop = !!(opts && opts.alignTop);
+    const avoidRect = opts && opts.avoidRect;
+
+    let top = alignTop ? anchorRect.top : (anchorRect.top - 12);
+    if (top + ttH + margin > vh) {
+      top = vh - ttH - margin;
+    }
+    if (top < 8) top = 8;
+
+    const overlapsAvoidVertically = !!(avoidRect && top < avoidRect.bottom + 4);
+
+    // 优先放在卡片右侧；空间不足放左侧（若上移可能碰到三系胶囊则顺便外扩避开）
+    let left = anchorRect.right + gap;
+    if (overlapsAvoidVertically) {
+      left = Math.max(left, avoidRect.right + 10);
+    }
+    if (left + ttW + margin > vw) {
+      left = anchorRect.left - ttW - gap;
+      if (overlapsAvoidVertically) {
+        left = Math.min(left, avoidRect.left - ttW - 10);
+      }
+    }
+    if (left < margin) {
+      left = Math.max(margin, Math.min(vw - ttW - margin, anchorRect.left));
+    }
+
+    rootEl.style.left = `${Math.round(left)}px`;
+    rootEl.style.top = `${Math.round(top)}px`;
+  }
+
+  function show(item, anchorEl, buildMeta = null, opts = null) {
+    if (!item || !anchorEl) return;
+    const cacheKey = `${item.id}|${JSON.stringify(buildMeta || null)}`;
+    if (currentKey !== cacheKey) {
+      rootEl.innerHTML = buildItemTooltipHtml(item, buildMeta);
+      currentKey = cacheKey;
+    }
+    rootEl.hidden = false;
+    positionNear(anchorEl.getBoundingClientRect(), opts);
+  }
+
+  function hide() {
+    rootEl.hidden = true;
+    currentKey = null;
+  }
+
+  return { show, hide };
+}

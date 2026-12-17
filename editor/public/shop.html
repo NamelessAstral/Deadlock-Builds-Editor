@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deadlock 高级出装编辑器 - Bili UID 675652</title>
+  <link rel="stylesheet" href="css/shop.css">
+  <link rel="stylesheet" href="css/tooltip.css">
+  <link rel="stylesheet" href="css/builds.css">
+  <link rel="stylesheet" href="css/advanced.css">
+</head>
+<body>
+  <!-- 复刻 Source 2 Panorama 线性空间下 opacity: 2 对 maxA=125 符文图的混合效果：a_css(x) = 1 - (1 - min(1, 2x))^(1/2.2) -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <filter id="sigilLinear2x" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncA type="table" tableValues="0 .009 .018 .028 .037 .047 .056 .066 .076 .086 .096 .107 .117 .128 .139 .150 .161 .172 .184 .195 .207 .219 .232 .244 .257 .270 .284 .297 .311 .326 .341 .356 .371 .388 .404 .421 .439 .458 .477 .498 .519 .541 .565 .591 .619 .649 .683 .722 .768 .831 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="workspace-shell">
+    <!-- 左侧可折叠浮层：存档操作与英雄配装列表 -->
+    <div class="side-panel-wrap" id="buildSidebarWrap">
+      <aside class="build-sidebar" aria-label="英雄与配装列表">
+        <div class="build-sidebar-inner">
+          <div class="bs-file-bar">
+            <div class="bs-file-row">
+              <div class="audio-ctrl" id="audioCtrl">
+                <button type="button" class="util-btn audio-btn" id="audioMuteBtn" title="音量" aria-label="静音或调节音量" aria-pressed="false">
+                  <svg class="audio-ico audio-ico-on" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor"/>
+                    <path class="audio-wave-1" d="M15.2 8.8a4.5 4.5 0 0 1 0 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path class="audio-wave-2" d="M18.3 5.7a9 9 0 0 1 0 12.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                  <svg class="audio-ico audio-ico-off" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" opacity="0.72"/>
+                    <line x1="2.5" y1="2.5" x2="21.5" y2="21.5" stroke="#1E2430" stroke-width="4.4" stroke-linecap="round"/>
+                    <line x1="2.5" y1="2.5" x2="21.5" y2="21.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <div class="audio-slider-pop" id="audioSliderPop">
+                  <input type="range" class="audio-slider" id="audioVolumeSlider" min="0" max="100" step="1" value="100" aria-label="音效音量">
+                  <span class="audio-pct" id="audioVolumePct">100%</span>
+                </div>
+              </div>
+              <a class="util-btn github-btn" id="githubRepoBtn" href="https://github.com/NamelessAstral/Deadlock-Builds-Editor" target="_blank" rel="noopener noreferrer" title="GitHub 项目主页">
+                <svg class="github-ico" viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true">
+                  <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+                </svg>
+                <span>GitHub</span>
+              </a>
+            </div>
+            <div class="bs-action-row">
+              <button type="button" class="util-btn" id="pickFileBtn" title="从已检测到的 Steam 账号里选，或浏览本机文件">选择文件…</button>
+              <button type="button" class="util-btn" id="reloadBuildsBtn">重新加载</button>
+              <button type="button" class="util-btn primary" id="saveBuildsBtn" title="暂无未保存的更改" disabled>保存</button>
+              <button type="button" class="util-btn" id="backupDirBtn" title="设置备份目录（旧备份会自动迁移）">备份目录</button>
+            </div>
+            <div class="util-status" id="buildStatus"></div>
+          </div>
+          <div class="bs-top">
+            <div class="bs-search-row">
+              <input id="heroBuildSearch" placeholder="搜索英雄 / 配装 / ID">
+              <button type="button" class="b-btn sm primary" id="newBuildBtn" title="为指定英雄创建一条新配装">+ 新建</button>
+            </div>
+            <div class="bs-chk-row">
+              <label title="隐藏未发布/测试英雄，仅显示可玩英雄"><input type="checkbox" id="onlyOfficialChk" checked> 仅可用英雄</label>
+              <label><input type="checkbox" id="onlyWithBuildsChk" checked> 仅显示有配装</label>
+            </div>
+            <div class="bs-sort-row">
+              <button type="button" class="bs-sort-btn" id="sortHeroBtn">英雄：编号 ↑</button>
+              <button type="button" class="bs-sort-btn" id="sortBuildBtn">配装：编号 ↑</button>
+            </div>
+          </div>
+          <div class="bs-list" id="heroBuildList"></div>
+        </div>
+      </aside>
+      <button id="sideToggle" class="edge-toggle left" type="button" title="收起英雄列表" aria-label="收起英雄列表" aria-expanded="true">
+        <svg viewBox="0 0 7 10" width="9" height="13" aria-hidden="true"><polygon points="5.5,1 1,5 5.5,9" fill="currentColor"/></svg>
+      </button>
+    </div>
+
+    <!-- 中间：1200×960 等比缩放复刻商店画布 -->
+    <main class="shop-viewport" id="shopViewport">
+      <div class="pick-mode-banner" id="pickModeBanner" hidden>
+        <span class="pick-mode-badge">商店选装中</span>
+        <span id="pickModeText">点击商店装备卡添加到配装</span>
+      </div>
+
+      <div class="shop-stage" id="shopStage">
+        <div class="shop-main-panel" id="mainPanel">
+          <!-- 左侧竖向 6 书签导航 -->
+          <nav class="shop-nav" id="shopNavigation" aria-label="商店分类">
+            <button type="button" class="nav-btn active" data-tab="builds" data-tooltip="出装（配装编辑器）" aria-label="出装">
+              <span class="nav-bg"></span>
+              <span class="nav-edge"></span>
+              <span class="nav-icon" style="background-image:url('assets/shop/ui/catalog_shop_tab_icon_builds.png')"></span>
+            </button>
+            <button type="button" class="nav-btn disabled" data-tab="popular" data-tooltip="热门物品（离线暂不开放）" aria-label="热门物品">
+              <span class="nav-bg"></span>
+              <span class="nav-edge"></span>
+              <span class="nav-icon" style="background-image:url('assets/shop/ui/catalog_shop_tab_icon_recommendations.png')"></span>
+            </button>
+            <button type="button" class="nav-btn" data-tab="all" data-tooltip="全部物品" aria-label="全部物品">
+              <span class="nav-bg"></span>
+              <span class="nav-edge"></span>
+              <span class="nav-icon" style="background-image:url('assets/shop/ui/catalog_shop_tab_icon_all.png')"></span>
+            </button>
+            <button type="button" class="nav-btn narrow" data-tab="weapon" data-tooltip="武器物品" aria-label="武器物品">
+              <span class="nav-bg"></span>
+              <span class="nav-edge"></span>
+              <span class="nav-icon" style="background-image:url('assets/shop/ui/catalog_shop_tab_icon_weapon.png')"></span>
+            </button>
+            <button type="button" class="nav-btn narrow" data-tab="spirit" data-tooltip="元灵物品" aria-label="元灵物品">
+              <span class="nav-bg"></span>
+              <span class="nav-edge"></span>
+              <span class="nav-icon" style="background-image:url('assets/shop/ui/catalog_shop_tab_icon_spirit.png')"></span>
+            </button>
+            <button type="button" class="nav-btn narrow" data-tab="vitality" data-tooltip="活力物品" aria-label="活力物品">
+              <span class="nav-bg"></span>
+              <span class="nav-edge"></span>
+              <span class="nav-icon" style="background-image:url('assets/shop/ui/catalog_shop_tab_icon_vitality.png')"></span>
+            </button>
+          </nav>
+
+          <!-- 右侧商店主体画布 -->
+          <section class="shop-canvas" id="shopCanvas" data-mode="builds">
+            <!-- 出装（Builds）页签视图 -->
+            <div class="view-builds" id="viewBuilds"></div>
+
+            <!-- 全部物品视图 -->
+            <div class="view-all" id="viewAll" hidden>
+              <!-- 顶部 78px 筛选与搜索栏 -->
+              <div class="filters-root" id="filtersRoot"></div>
+
+              <!-- 3 列抬头 + T1-T4 档位行（随列表滚动，不被底部覆盖条挤压） -->
+              <div class="all-tiers-scroll" id="allTiersScroll">
+                <div class="tree-headers" id="treeHeaders">
+                  <div class="tree-header-all"></div>
+                </div>
+                <div class="all-tiers-list" id="allTiersContainer"></div>
+              </div>
+
+              <!-- 底部覆盖层：生效条件面包屑条 -->
+              <div class="active-filters-bar" id="activeFiltersBar" hidden>
+                <span class="filters-active-label">生效的筛选条件：</span>
+                <div class="breadcrumbs-list" id="breadcrumbsList"></div>
+                <div class="filters-bar-spacer"></div>
+                <div class="and-or-switch" id="andOrSwitch" role="switch" aria-checked="false" tabindex="0" title="点击切换「或（满足任意条件）/ 且（满足全部条件）」模式">
+                  <button type="button" class="switch-btn active" data-mode="or">或</button>
+                  <button type="button" class="switch-btn" data-mode="and">且</button>
+                </div>
+                <button type="button" class="clear-filters-btn" id="clearFiltersBtn">清除</button>
+              </div>
+            </div>
+
+            <!-- 单分类四象限视图（武器 / 元灵 / 活力） -->
+            <div class="view-category" id="viewCategory" hidden></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- 右侧可折叠浮层：出装/类别/装备属性编辑栏（全页签常驻） -->
+    <div class="build-inspector-wrap" id="buildInspectorWrap">
+      <button id="inspectorToggle" class="edge-toggle right" type="button" title="收起编辑属性栏" aria-label="收起编辑属性栏" aria-expanded="true">
+        <svg viewBox="0 0 7 10" width="9" height="13" aria-hidden="true"><polygon points="1.5,1 6,5 1.5,9" fill="currentColor"/></svg>
+      </button>
+      <aside class="build-inspector" aria-label="配装属性编辑栏">
+        <div class="build-inspector-inner" id="buildInspectorBody"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 展开技能抽屉时撑开网页底部，向下滚动页面即可看到被遮挡区域的商店/编辑器 -->
+  <div id="skillDockScrollSpacer" class="skill-dock-spacer" aria-hidden="true"></div>
+
+  <!-- 底部向上展开的技能点分配顺序页签（覆盖商店，不挤压上方画面） -->
+  <div id="skillDock" class="skill-dock">
+    <button type="button" id="skillDockTab" class="skill-dock-tab" aria-expanded="false">
+      <span class="sdt-pip"></span>
+      <span class="sdt-label">技能点分配顺序</span>
+      <span class="sdt-arrow" id="skillDockArrow">▲</span>
+    </button>
+    <div id="skillDockPanel" class="skill-dock-panel" hidden></div>
+  </div>
+
+  <!-- 悬浮详情卡与右键/弹窗节点 -->
+  <div id="itemTooltipRoot" class="item-tooltip-root" hidden></div>
+  <div id="abilityTooltipRoot" class="ability-tooltip-root" hidden></div>
+  <div id="navTooltip" class="nav-tooltip" hidden></div>
+  <div id="ctxMenu" class="ctx-menu" hidden></div>
+  <div id="toastRoot" class="toast-root" hidden></div>
+
+  <div id="modalBackdrop" class="bm-backdrop" hidden>
+    <div class="bm-dialog">
+      <div class="bm-head">
+        <span id="modalTitle">提示</span>
+        <button type="button" class="bm-close" id="modalClose" title="关闭">✕</button>
+      </div>
+      <div class="bm-body" id="modalBody"></div>
+      <div class="bm-foot">
+        <button type="button" class="b-btn primary" id="modalOk">确定</button>
+        <button type="button" class="b-btn" id="modalCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tagPickerModal" class="bm-backdrop" hidden>
+    <div class="bm-dialog wide">
+      <div class="bm-head">
+        <span class="tp-title">选择标签图标</span>
+        <button type="button" class="bm-close tp-close" title="关闭">✕</button>
+      </div>
+      <div class="tp-bar">
+        <div class="tp-tabs">
+          <button type="button" class="b-btn sm tp-tab active" data-sub="tags">标准标签 (14)</button>
+          <button type="button" class="b-btn sm tp-tab" data-sub="skills">当前英雄技能 (4)</button>
+          <button type="button" class="b-btn sm tp-tab" data-sub="items">全部装备 (156)</button>
+        </div>
+        <input class="tp-search" placeholder="搜索名称 / ID">
+        <button type="button" class="b-btn sm danger tp-clear">清空槽位</button>
+      </div>
+      <div class="tp-grid"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/shop-app.js"></script>
+</body>
+</html>

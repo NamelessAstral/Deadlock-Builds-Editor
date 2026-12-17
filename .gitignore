@@ -8,8 +8,12 @@ editor/backups/
 # Large/ephemeral caches & auto-backups
 会话工作区/api-cache/
 会话工作区/legacy-editor-lib/
+会话工作区/tools/
+会话工作区/panorama-dump/
+会话工作区/_归档-旧版编辑页/
 图标素材/
 游戏信息抓取/图标素材/
+音效素材/
 
 # OS / Editor noise
 .DS_Store

@@ -1,0 +1,418 @@
+{
+  "generatedAt": "2026-12-09T08:39:31.967Z",
+  "note": "2026 现行无后缀版技能加点界面与技能信息卡片 UI 素材清单（原样字节）；数值图标复用 assets/properties/，箭头复用 assets/tooltips/",
+  "counts": {
+    "upgrade": {
+      "files": 12,
+      "bytes": 18073
+    },
+    "frames": {
+      "files": 14,
+      "bytes": 764263
+    },
+    "tooltip": {
+      "files": 11,
+      "bytes": 21970
+    },
+    "totalFiles": 37,
+    "totalBytes": 804306
+  },
+  "groups": {
+    "upgrade": [
+      {
+        "fileName": "ability_point_indicator_active.png",
+        "file": "assets/ability-ui/upgrade/ability_point_indicator_active.png",
+        "apiPath": "images/hud/ability_point_indicator_active.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/ability_point_indicator_active.png",
+        "format": "png",
+        "bytes": 4082,
+        "sha256": "51ce7940ba29eb971050fff37c57e4b029cc7b11671a57d397153fd7920e3e23",
+        "width": 112,
+        "height": 112,
+        "colorType": 6
+      },
+      {
+        "fileName": "ability_point_indicator.png",
+        "file": "assets/ability-ui/upgrade/ability_point_indicator.png",
+        "apiPath": "images/hud/ability_point_indicator.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/ability_point_indicator.png",
+        "format": "png",
+        "bytes": 2563,
+        "sha256": "36e81ba288083a046cc059b70bc7ab821fca3375e31532e59f7b60de96d299e8",
+        "width": 112,
+        "height": 112,
+        "colorType": 6
+      },
+      {
+        "fileName": "ability_upgrade_check.png",
+        "file": "assets/ability-ui/upgrade/ability_upgrade_check.png",
+        "apiPath": "images/hud/ability_upgrade_check.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/ability_upgrade_check.png",
+        "format": "png",
+        "bytes": 869,
+        "sha256": "d1575066ba6f8be65c5d3aa8e936e41ab3c26b93a36507da20bf7e4603a14aec",
+        "width": 64,
+        "height": 64,
+        "colorType": 6
+      },
+      {
+        "fileName": "ap_icon.png",
+        "file": "assets/ability-ui/upgrade/ap_icon.png",
+        "apiPath": "images/hud/ap_icon.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/ap_icon.png",
+        "format": "png",
+        "bytes": 2508,
+        "sha256": "a074e44ae5680425d30f549b162dc4bdadc31fd558c02a59dfcf1c060cd5c884",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "ap_icon.svg",
+        "file": "assets/ability-ui/upgrade/ap_icon.svg",
+        "apiPath": "icons/hud/ap_icon.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/ap_icon.svg",
+        "format": "svg",
+        "bytes": 1033,
+        "sha256": "b7a7413b8ff1af3cdcccd7fd3ac9a3922e4a03e1330be8f2f315291119e01d3d"
+      },
+      {
+        "fileName": "hero_ability_pip_empty.png",
+        "file": "assets/ability-ui/upgrade/hero_ability_pip_empty.png",
+        "apiPath": "images/hud/hero_ability_pip_empty.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/hero_ability_pip_empty.png",
+        "format": "png",
+        "bytes": 306,
+        "sha256": "3f5a08098795ad52695d2c5d1c2a8ef59e866d49e5959614651ed22a1e22629e",
+        "width": 32,
+        "height": 32,
+        "colorType": 6
+      },
+      {
+        "fileName": "hero_ability_pip_upgraded.png",
+        "file": "assets/ability-ui/upgrade/hero_ability_pip_upgraded.png",
+        "apiPath": "images/hud/hero_ability_pip_upgraded.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/hero_ability_pip_upgraded.png",
+        "format": "png",
+        "bytes": 324,
+        "sha256": "0058c93a8041f586898dbec494bda07fa860d7442d8b1fc1245e9e36745a53b3",
+        "width": 24,
+        "height": 24,
+        "colorType": 3
+      },
+      {
+        "fileName": "icon_ultimate.svg",
+        "file": "assets/ability-ui/upgrade/icon_ultimate.svg",
+        "apiPath": "icons/hud/icons/icon_ultimate.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/icons/icon_ultimate.svg",
+        "format": "svg",
+        "bytes": 673,
+        "sha256": "dbfd0d326fd38d987e85126b7b63bf6d7feb841e0ea2b3a68e16104c9afce4b5"
+      },
+      {
+        "fileName": "lock_icon.svg",
+        "file": "assets/ability-ui/upgrade/lock_icon.svg",
+        "apiPath": "icons/upgrades/lock_icon.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/upgrades/lock_icon.svg",
+        "format": "svg",
+        "bytes": 425,
+        "sha256": "6189e0f056a9a6cfda458d4b8f6217d3a5d4f8f46f2e4cbd61d870e8069ae0ff"
+      },
+      {
+        "fileName": "locked_icon.png",
+        "file": "assets/ability-ui/upgrade/locked_icon.png",
+        "apiPath": "images/hud/core/locked_icon.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/core/locked_icon.png",
+        "format": "png",
+        "bytes": 1815,
+        "sha256": "e0a4390ffecdc7c28da31b4a7259c28ac79cd496db8dec4805c34286f8ebd4fe",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "shop_ability_upgrades_lock_icon.png",
+        "file": "assets/ability-ui/upgrade/shop_ability_upgrades_lock_icon.png",
+        "apiPath": "images/hud/shop_ability_upgrades_lock_icon.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/shop_ability_upgrades_lock_icon.png",
+        "format": "png",
+        "bytes": 337,
+        "sha256": "9de43093a0f44fda3a6ed7f7ca7ca5608189d125ca2a387f5268814d7ce01d0a",
+        "width": 24,
+        "height": 32,
+        "colorType": 6
+      },
+      {
+        "fileName": "unlock_icon.svg",
+        "file": "assets/ability-ui/upgrade/unlock_icon.svg",
+        "apiPath": "icons/hud/unlock_icon.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/unlock_icon.svg",
+        "format": "svg",
+        "bytes": 3138,
+        "sha256": "b30500c02614262dafc3d5d01da73b5fdcc4532c3d443a70593a70b76c96b64e"
+      }
+    ],
+    "frames": [
+      {
+        "fileName": "ability_active_backer.svg",
+        "file": "assets/ability-ui/frames/ability_active_backer.svg",
+        "apiPath": "icons/hud/core/ability_active_backer.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_active_backer.svg",
+        "format": "svg",
+        "bytes": 390,
+        "sha256": "a835de23a7017b8bd115d1b51c11c44df11751b9fe88e491cabf660e82cbecf1"
+      },
+      {
+        "fileName": "ability_frame_0.svg",
+        "file": "assets/ability-ui/frames/ability_frame_0.svg",
+        "apiPath": "icons/hud/core/ability_frame_0.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_0.svg",
+        "format": "svg",
+        "bytes": 978,
+        "sha256": "207ad0ef9e5901486e250b212ee533243df3ca07cffaab46f207698ef942ae4b"
+      },
+      {
+        "fileName": "ability_frame_1.svg",
+        "file": "assets/ability-ui/frames/ability_frame_1.svg",
+        "apiPath": "icons/hud/core/ability_frame_1.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_1.svg",
+        "format": "svg",
+        "bytes": 978,
+        "sha256": "05e78143bc3b6aa8f6d8cd9e47fdae382f443079fa6d5ebf48c93dfbc0bfaf20"
+      },
+      {
+        "fileName": "ability_frame_2.svg",
+        "file": "assets/ability-ui/frames/ability_frame_2.svg",
+        "apiPath": "icons/hud/core/ability_frame_2.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_2.svg",
+        "format": "svg",
+        "bytes": 1777,
+        "sha256": "6b7470fea8f9723f0695aa7964a009b29212a1b03e5ed39518bf5642a35722be"
+      },
+      {
+        "fileName": "ability_frame_3.svg",
+        "file": "assets/ability-ui/frames/ability_frame_3.svg",
+        "apiPath": "icons/hud/core/ability_frame_3.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_3.svg",
+        "format": "svg",
+        "bytes": 3398,
+        "sha256": "16f9d0eb67956aea1932887004bb8bb210065b73954761246553db54f46c639e"
+      },
+      {
+        "fileName": "ability_frame_passive_0.svg",
+        "file": "assets/ability-ui/frames/ability_frame_passive_0.svg",
+        "apiPath": "icons/hud/core/ability_frame_passive_0.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_passive_0.svg",
+        "format": "svg",
+        "bytes": 264,
+        "sha256": "5c47e9f224b6dda56c88ba486330ae32193d5519bbc8bca687081a9234708579"
+      },
+      {
+        "fileName": "ability_frame_passive_1.svg",
+        "file": "assets/ability-ui/frames/ability_frame_passive_1.svg",
+        "apiPath": "icons/hud/core/ability_frame_passive_1.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_passive_1.svg",
+        "format": "svg",
+        "bytes": 264,
+        "sha256": "5c47e9f224b6dda56c88ba486330ae32193d5519bbc8bca687081a9234708579"
+      },
+      {
+        "fileName": "ability_frame_passive_2.svg",
+        "file": "assets/ability-ui/frames/ability_frame_passive_2.svg",
+        "apiPath": "icons/hud/core/ability_frame_passive_2.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_passive_2.svg",
+        "format": "svg",
+        "bytes": 1272,
+        "sha256": "2d1225083900462937c5299ca016f7001eb54da77e5b77782d88f68baa5563f5"
+      },
+      {
+        "fileName": "ability_frame_passive_3.svg",
+        "file": "assets/ability-ui/frames/ability_frame_passive_3.svg",
+        "apiPath": "icons/hud/core/ability_frame_passive_3.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_passive_3.svg",
+        "format": "svg",
+        "bytes": 3004,
+        "sha256": "1f978920868154fd93ac015be8a1ca6b048f808ec2f3f78fa366f1453f4f8655"
+      },
+      {
+        "fileName": "ability_frame_standard.svg",
+        "file": "assets/ability-ui/frames/ability_frame_standard.svg",
+        "apiPath": "icons/hud/core/ability_frame_standard.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_frame_standard.svg",
+        "format": "svg",
+        "bytes": 2686,
+        "sha256": "82299f1ae784a47b0c04d8fcd5187155300fb7080e548fede5e48fc4dab9cf57"
+      },
+      {
+        "fileName": "ability_static_frame_border.svg",
+        "file": "assets/ability-ui/frames/ability_static_frame_border.svg",
+        "apiPath": "icons/hud/core/ability_static_frame_border.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_static_frame_border.svg",
+        "format": "svg",
+        "bytes": 2658,
+        "sha256": "e823653a9d41ba51ea59b3b406bfe65f7fa55251473473ce6fdbd3083d410d2b"
+      },
+      {
+        "fileName": "ability_static_frame_icon_tex.svg",
+        "file": "assets/ability-ui/frames/ability_static_frame_icon_tex.svg",
+        "apiPath": "icons/hud/core/ability_static_frame_icon_tex.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_static_frame_icon_tex.svg",
+        "format": "svg",
+        "bytes": 744819,
+        "sha256": "a0d1c443fd1f0dc1a02b837efc7ad33993656b2ae8b7583dfec537ab25a08c9f"
+      },
+      {
+        "fileName": "ability_static_frame_icon.svg",
+        "file": "assets/ability-ui/frames/ability_static_frame_icon.svg",
+        "apiPath": "icons/hud/core/ability_static_frame_icon.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/hud/core/ability_static_frame_icon.svg",
+        "format": "svg",
+        "bytes": 413,
+        "sha256": "f8f09cb5e03cac9ff2253730104d72074151a89c0014184cfc7bf24e91c185fc"
+      },
+      {
+        "fileName": "ability_sub_frame.png",
+        "file": "assets/ability-ui/frames/ability_sub_frame.png",
+        "apiPath": "images/hud/core/ability_sub_frame.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/hud/core/ability_sub_frame.png",
+        "format": "png",
+        "bytes": 1362,
+        "sha256": "06e176bbe9522d7632eb0f5a0205c75b03e395072eabec4e81e4595e45dc4c59",
+        "width": 73,
+        "height": 73,
+        "colorType": 6
+      }
+    ],
+    "tooltip": [
+      {
+        "fileName": "ability_upgrade_bg_tile.png",
+        "file": "assets/ability-ui/tooltip/ability_upgrade_bg_tile.png",
+        "apiPath": "images/upgrades/ability_upgrade_bg_tile.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/ability_upgrade_bg_tile.png",
+        "format": "png",
+        "bytes": 3881,
+        "sha256": "b6cde5fbc0aa628c189e4b2cf3f61e7f24c149cea5eef364bfad1f219744450e",
+        "width": 128,
+        "height": 384,
+        "colorType": 6
+      },
+      {
+        "fileName": "arrow_delta.png",
+        "file": "assets/ability-ui/tooltip/arrow_delta.png",
+        "apiPath": "images/upgrades/arrow_delta.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/arrow_delta.png",
+        "format": "png",
+        "bytes": 385,
+        "sha256": "da69ce7e5fd34b863a5be1d0647a021a437f2f06c43f83e8446be406aac3100f",
+        "width": 32,
+        "height": 32,
+        "colorType": 6
+      },
+      {
+        "fileName": "checkmark_purchased.png",
+        "file": "assets/ability-ui/tooltip/checkmark_purchased.png",
+        "apiPath": "images/upgrades/checkmark_purchased.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/checkmark_purchased.png",
+        "format": "png",
+        "bytes": 411,
+        "sha256": "670ef5b99c23c9d0eaeaae03b1ecd58f82984f0d0be29c77d11aca5dfd12f7d7",
+        "width": 64,
+        "height": 64,
+        "colorType": 6
+      },
+      {
+        "fileName": "diagonal_stripes.svg",
+        "file": "assets/ability-ui/tooltip/diagonal_stripes.svg",
+        "apiPath": "icons/textures/diagonal_stripes.svg",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/icons/textures/diagonal_stripes.svg",
+        "format": "svg",
+        "bytes": 276,
+        "sha256": "f81a6621f2ddeacb2a9f6c6538735dc1a0ab07bd0ae9994b1dd0005f73528f7c"
+      },
+      {
+        "fileName": "infinity.png",
+        "file": "assets/ability-ui/tooltip/infinity.png",
+        "apiPath": "images/upgrades/infinity.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/infinity.png",
+        "format": "png",
+        "bytes": 2664,
+        "sha256": "a5de69279fd44d28296a8199f0d9b68acceb64cb30815347847a7d36ee2a32a0",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "recommended_star.png",
+        "file": "assets/ability-ui/tooltip/recommended_star.png",
+        "apiPath": "images/upgrades/recommended_star.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/recommended_star.png",
+        "format": "png",
+        "bytes": 2346,
+        "sha256": "f4a53b9c2c6a15c5d92c8ff058f2464e9c5fb429eb8b8709d8fdc218b845bc22",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "upgrade_active_gold.png",
+        "file": "assets/ability-ui/tooltip/upgrade_active_gold.png",
+        "apiPath": "images/upgrades/upgrade_active_gold.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/upgrade_active_gold.png",
+        "format": "png",
+        "bytes": 2175,
+        "sha256": "ba5cb67cd50e71f154cddee501892c80a24ae1f53e96f9b3d515ba7f3544ec6f",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "upgrade_active.png",
+        "file": "assets/ability-ui/tooltip/upgrade_active.png",
+        "apiPath": "images/upgrades/upgrade_active.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/upgrade_active.png",
+        "format": "png",
+        "bytes": 2161,
+        "sha256": "bda5dc6ffa95692da302aec58de1e5f6ccd0adab6e631a1846b2263e863ee63c",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "upgrade_infinite.png",
+        "file": "assets/ability-ui/tooltip/upgrade_infinite.png",
+        "apiPath": "images/upgrades/upgrade_infinite.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/upgrade_infinite.png",
+        "format": "png",
+        "bytes": 2779,
+        "sha256": "cb16f06661086e2d9b7889f83a3ddbf85c8a0dd5f040f523420430b6c3383967",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "upgrade_passive.png",
+        "file": "assets/ability-ui/tooltip/upgrade_passive.png",
+        "apiPath": "images/upgrades/upgrade_passive.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/upgrade_passive.png",
+        "format": "png",
+        "bytes": 1675,
+        "sha256": "9792352c9d028911f6432987193829749dbc6b047281ec461c08d21c37c95909",
+        "width": 128,
+        "height": 128,
+        "colorType": 6
+      },
+      {
+        "fileName": "upgrade_shield.png",
+        "file": "assets/ability-ui/tooltip/upgrade_shield.png",
+        "apiPath": "images/upgrades/upgrade_shield.png",
+        "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/upgrades/upgrade_shield.png",
+        "format": "png",
+        "bytes": 3217,
+        "sha256": "c6d5b477bff16e560b4a49eccf7c857312099d56621031b000c11ce08f85625f",
+        "width": 128,
+        "height": 128,
+        "colorType": 4
+      }
+    ]
+  }
+}

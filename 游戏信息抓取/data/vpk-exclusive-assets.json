@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-12-14T11:10:29.688Z",
+  "note": "以下 11 张素材未在 deadlock-api 收录，系通过 Source2Viewer-CLI 从本地游戏 pak01_dir.vpk 解包收编（原字节落盘）。",
+  "count": 11,
+  "assets": [
+    {
+      "priority": "high",
+      "file": "assets/ability-ui/tooltip/ability_tooltip_bg.png",
+      "vpkPath": "panorama/images/tooltips/ability/ability_tooltip_bg_png.vtex_c",
+      "bytes": 313388,
+      "sha256": "a320468e36a9e9b1ffd0ef9c5b4a7938855603e4b1f22d683ff74930ff3a10ee",
+      "source": "local-vpk-only",
+      "role": "技能悬浮卡主体底图 (.TexturePanel)"
+    },
+    {
+      "priority": "high",
+      "file": "assets/ability-ui/tooltip/ap_rect_default.png",
+      "vpkPath": "panorama/images/tooltips/ability/ap_rect_default_png.vtex_c",
+      "bytes": 33656,
+      "sha256": "3e944544146dc880f7f593b3cded90711610a75bd4d854bca0e34afcade5ccc1",
+      "source": "local-vpk-only",
+      "role": "技能悬浮卡 T1/T2/T3 默认底图"
+    },
+    {
+      "priority": "high",
+      "file": "assets/ability-ui/tooltip/ap_rect_available.png",
+      "vpkPath": "panorama/images/tooltips/ability/ap_rect_available_png.vtex_c",
+      "bytes": 42352,
+      "sha256": "6d403da7ae18ef6f389ec2aa112117ab69d1c1c09b564d615c86f42a272b88b9",
+      "source": "local-vpk-only",
+      "role": "技能悬浮卡 T1/T2/T3 可升级底图"
+    },
+    {
+      "priority": "high",
+      "file": "assets/ability-ui/tooltip/ap_rect_cant_afford.png",
+      "vpkPath": "panorama/images/tooltips/ability/ap_rect_cant_afford_png.vtex_c",
+      "bytes": 50878,
+      "sha256": "d4e654e502781cb923f89efa8377d249dc58f2e1e93aede07a546808d38ea046",
+      "source": "local-vpk-only",
+      "role": "技能悬浮卡 T1/T2/T3 点数不足底图"
+    },
+    {
+      "priority": "medium",
+      "file": "assets/ability-ui/tooltip/ap_backer_default.png",
+      "vpkPath": "panorama/images/tooltips/ability/ap_backer_default_png.vtex_c",
+      "bytes": 33656,
+      "sha256": "3e944544146dc880f7f593b3cded90711610a75bd4d854bca0e34afcade5ccc1",
+      "source": "local-vpk-only",
+      "role": "轮盘技能详情默认底图"
+    },
+    {
+      "priority": "medium",
+      "file": "assets/ability-ui/tooltip/ap_backer_available.png",
+      "vpkPath": "panorama/images/tooltips/ability/ap_backer_available_png.vtex_c",
+      "bytes": 42352,
+      "sha256": "6d403da7ae18ef6f389ec2aa112117ab69d1c1c09b564d615c86f42a272b88b9",
+      "source": "local-vpk-only",
+      "role": "轮盘技能详情可升级底图"
+    },
+    {
+      "priority": "medium",
+      "file": "assets/ability-ui/tooltip/ap_backer_cantafford.png",
+      "vpkPath": "panorama/images/tooltips/ability/ap_backer_cantafford_png.vtex_c",
+      "bytes": 50878,
+      "sha256": "d4e654e502781cb923f89efa8377d249dc58f2e1e93aede07a546808d38ea046",
+      "source": "local-vpk-only",
+      "role": "轮盘技能详情点数不足底图"
+    },
+    {
+      "priority": "medium",
+      "file": "assets/ability-ui/tooltip/ap_backer_owned.png",
+      "vpkPath": "panorama/images/tooltips/ability/ap_backer_owned_png.vtex_c",
+      "bytes": 89389,
+      "sha256": "21871c90662b0388006e4867ae1cf495b07e7240904c4e67519752e63987f05f",
+      "source": "local-vpk-only",
+      "role": "轮盘技能详情已拥有横向底图"
+    },
+    {
+      "priority": "medium",
+      "file": "assets/ability-ui/upgrade/hero_ability_pip_psd.png",
+      "vpkPath": "panorama/images/hud/hero_ability_pip_psd.vtex_c",
+      "bytes": 615,
+      "sha256": "942003827a6795fe7d6a00bd0ca69b0a889e7c89d50bf47037c9ae9e1300a328",
+      "source": "local-vpk-only",
+      "role": "原版带闪电菱形技能点图标"
+    },
+    {
+      "priority": "medium",
+      "file": "assets/properties/icon_courage.svg",
+      "vpkPath": "panorama/images/hud/core/icon_courage.vsvg_c",
+      "bytes": 4414,
+      "sha256": "5b1bedb03de749fa0bea1312e8d733e33e0c68f0d7336e1da2399bee5aad8ed9",
+      "source": "local-vpk-only",
+      "role": "武器核心属性矢量图标 (与 icon_spirit 同套)"
+    },
+    {
+      "priority": "medium",
+      "file": "assets/properties/icon_fortitude.svg",
+      "vpkPath": "panorama/images/hud/core/icon_fortitude.vsvg_c",
+      "bytes": 2618,
+      "sha256": "1811dda03b1235f4f5458dad998e6c85c375e9fc20fb4a62caae5e5079b91b4e",
+      "source": "local-vpk-only",
+      "role": "活力核心属性矢量图标 (与 icon_spirit 同套)"
+    }
+  ]
+}
