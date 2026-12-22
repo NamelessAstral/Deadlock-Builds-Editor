@@ -183,7 +183,7 @@
     "heroField": 21,
     "heroKey": "hero_kali",
     "englishName": "Kali",
-    "zhName": "Kali",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -231,7 +231,7 @@
     "heroField": 38,
     "heroKey": "hero_gunslinger",
     "englishName": "Gunslinger",
-    "zhName": "Gunslinger",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -239,7 +239,7 @@
     "heroField": 39,
     "heroKey": "hero_yakuza",
     "englishName": "The Boss",
-    "zhName": "Boss",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -255,7 +255,7 @@
     "heroField": 49,
     "heroKey": "hero_rutger",
     "englishName": "Rutger",
-    "zhName": "Rutger",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -273,7 +273,7 @@
     "heroField": 51,
     "heroKey": "hero_thumper",
     "englishName": "Thumper",
-    "zhName": "Thumper",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -299,7 +299,7 @@
     "heroField": 54,
     "heroKey": "hero_cadence",
     "englishName": "Cadence",
-    "zhName": "Cadence",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -307,7 +307,7 @@
     "heroField": 56,
     "heroKey": "hero_bomber",
     "englishName": "Bomber",
-    "zhName": "Bomber",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -333,7 +333,7 @@
     "heroField": 59,
     "heroKey": "hero_vandal",
     "englishName": "Vandal",
-    "zhName": "Vandal",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -461,7 +461,7 @@
     "heroField": 73,
     "heroKey": "hero_druid",
     "englishName": "Druid",
-    "zhName": "Druid",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -469,7 +469,7 @@
     "heroField": 74,
     "heroKey": "hero_graf",
     "englishName": "Graf",
-    "zhName": "Graf",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -477,7 +477,7 @@
     "heroField": 75,
     "heroKey": "hero_fortuna",
     "englishName": "Fortuna",
-    "zhName": "Fortuna",
+    "zhName": "",
     "playable": false,
     "devState": null
   },
@@ -545,7 +545,7 @@
     "heroField": 82,
     "heroKey": "hero_opera",
     "englishName": "Opera",
-    "zhName": "Opera",
+    "zhName": "",
     "playable": false,
     "devState": null
   },

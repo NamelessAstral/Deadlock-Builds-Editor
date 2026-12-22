@@ -11,7 +11,13 @@ import { decode as decodeProto, encode as encodeProto, BUILD_ENTRY } from './lib
 import { inspectEntry } from './lib/entries.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG = path.join(__dirname, 'config.json');
+let configFile = path.join(__dirname, 'config.json');
+for (let i = 2; i < process.argv.length; i++) {
+  if (process.argv[i] === '--config' && process.argv[i + 1]) {
+    configFile = path.resolve(process.argv[i + 1]);
+    break;
+  }
+}
 const DEADLOCK_APP_ID = '1422450';
 const BUILD_REL = path.join(DEADLOCK_APP_ID, 'remote', 'cfg', 'cached_hero_builds.kv3');
 
@@ -136,12 +142,86 @@ function autoDetectFile() {
 
 const DEFAULT_FILE = autoDetectFile() || 'cached_hero_builds.kv3';
 
-const DEFAULT_BACKUP_DIR = path.join(__dirname, 'backups');
-const UI_DEFAULTS = { onlyOfficial: true, onlyWithBuilds: true, heroSort: 0, buildSort: 0, openGroups: {}, sideCollapsed: false };
-const cfg = { port: 4147, file: DEFAULT_FILE, backupDir: DEFAULT_BACKUP_DIR, ui: { ...UI_DEFAULTS } };
+let cliBackupDir = null;
+for (let i = 2; i < process.argv.length; i++) {
+  if (process.argv[i] === '--backup-dir' && process.argv[i + 1]) {
+    cliBackupDir = path.resolve(process.argv[i + 1]);
+    break;
+  }
+}
+const DEFAULT_BACKUP_DIR = cliBackupDir || path.join(__dirname, 'backups');
+const ADVANCED_UI_DEFAULTS = {
+  enabled: false,
+  dockHeightPx: 536,
+  axisZoom: 1.0,
+  uiScale: 1.0,
+  soulsScale: 1.0,
+  boonScale: 1.0,
+  skillIconScale: 1.0,
+  itemScale: 1.0,
+  sellChipScale: 1.0,
+  nodeToolScale: 1.0,
+  catSpendScale: 1.0,
+  starScale: 1.0,
+  priceDeltaScale: 1.0,
+  hoverSoulScale: 1.0,
+  tickScaleIdx: 3,
+  boonMode: 'remaining',
+  showPriceTicks: false,
+  showBoonTicks: true,
+  showAxisSkills: false,
+  showPriceDelta: true,
+};
+const ADVANCED_BOON_MODES = new Set(['remaining', 'points', 'level']);
+function clampNum(v, min, max, digits = 3) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  const clamped = Math.max(min, Math.min(max, n));
+  const f = 10 ** digits;
+  return Math.round(clamped * f) / f;
+}
+function sanitizeAdvancedUi(raw, base = ADVANCED_UI_DEFAULTS) {
+  const out = Object.assign({}, ADVANCED_UI_DEFAULTS, base || {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  if (typeof raw.enabled === 'boolean') out.enabled = raw.enabled;
+  if (typeof raw.showPriceTicks === 'boolean') out.showPriceTicks = raw.showPriceTicks;
+  if (typeof raw.showBoonTicks === 'boolean') out.showBoonTicks = raw.showBoonTicks;
+  if (typeof raw.showAxisSkills === 'boolean') out.showAxisSkills = raw.showAxisSkills;
+  if (typeof raw.showPriceDelta === 'boolean') out.showPriceDelta = raw.showPriceDelta;
+  const h = clampNum(raw.dockHeightPx, 320, 2400, 0);
+  if (h != null) out.dockHeightPx = h;
+  const az = clampNum(raw.axisZoom, 0.12, 3.2, 4);
+  if (az != null) out.axisZoom = az;
+  const us = clampNum(raw.uiScale, 0.5, 1.6, 3);
+  if (us != null) out.uiScale = us;
+  for (const k of ['soulsScale', 'boonScale', 'skillIconScale', 'itemScale', 'sellChipScale', 'nodeToolScale', 'catSpendScale', 'starScale', 'priceDeltaScale', 'hoverSoulScale']) {
+    const pv = clampNum(raw[k], 0.5, 2.0, 3);
+    if (pv != null) out[k] = pv;
+  }
+  if (Number.isInteger(raw.tickScaleIdx) && raw.tickScaleIdx >= 0 && raw.tickScaleIdx <= 3) {
+    out.tickScaleIdx = raw.tickScaleIdx;
+  }
+  if (typeof raw.boonMode === 'string' && ADVANCED_BOON_MODES.has(raw.boonMode)) {
+    out.boonMode = raw.boonMode;
+  }
+  return out;
+}
+const UI_DEFAULTS = {
+  onlyOfficial: true,
+  onlyWithBuilds: true,
+  heroSort: 0,
+  buildSort: 0,
+  openGroups: {},
+  sideCollapsed: false,
+  advanced: { ...ADVANCED_UI_DEFAULTS },
+};
+const cfg = { port: 4147, file: DEFAULT_FILE, backupDir: DEFAULT_BACKUP_DIR, ui: { ...UI_DEFAULTS, advanced: { ...ADVANCED_UI_DEFAULTS } } };
 let hadConfig = true;
-try { Object.assign(cfg, JSON.parse(fs.readFileSync(CONFIG, 'utf8'))); } catch (e) { hadConfig = false; }
-cfg.ui = Object.assign({}, UI_DEFAULTS, cfg.ui || {});
+try { Object.assign(cfg, JSON.parse(fs.readFileSync(configFile, 'utf8'))); } catch (e) { hadConfig = false; }
+const rawUi = cfg.ui || {};
+cfg.ui = Object.assign({}, UI_DEFAULTS, rawUi);
+delete cfg.ui.skillDockOpen;
+cfg.ui.advanced = sanitizeAdvancedUi(rawUi.advanced, ADVANCED_UI_DEFAULTS);
 if (!cfg.backupDir || typeof cfg.backupDir !== 'string') cfg.backupDir = DEFAULT_BACKUP_DIR;
 function backupDirPath() { return cfg.backupDir || DEFAULT_BACKUP_DIR; }
 let autoOpen = false;
@@ -151,10 +231,12 @@ for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
   if (a === '--port') cfg.port = Number(process.argv[++i]);
   else if (a === '--file') { cfg.file = process.argv[++i]; fileFromCli = true; }
+  else if (a === '--config') { ++i; }
+  else if (a === '--backup-dir') { ++i; }
   else if (a === '--open') autoOpen = true;
 }
 function saveConfig() {
-  try { fs.writeFileSync(CONFIG, JSON.stringify({ port: savedPort, file: cfg.file, backupDir: cfg.backupDir, ui: cfg.ui }, null, 2), 'utf8'); } catch (e) { /* 只读目录就跳过 */ }
+  try { fs.writeFileSync(configFile, JSON.stringify({ port: savedPort, file: cfg.file, backupDir: cfg.backupDir, ui: cfg.ui }, null, 2), 'utf8'); } catch (e) { /* 只读目录就跳过 */ }
 }
 if (!fileFromCli) {
   if (!cfg.file || !fs.existsSync(cfg.file)) {
@@ -325,6 +407,16 @@ function findDuplicateItems(entries) {
   return '有 ' + count + ' 条配装存在重复装备（同一套配装里每件装备只能出现一次），已取消保存：\n\n' + lines.join('\n');
 }
 
+function formatLocalStamp(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear()
+    + '-' + pad(d.getMonth() + 1)
+    + '-' + pad(d.getDate())
+    + '_' + pad(d.getHours())
+    + '-' + pad(d.getMinutes())
+    + '-' + pad(d.getSeconds());
+}
+
 function saveModel(model) {
   if (!state.root) throw new Error('尚未加载文件');
   const dupMsg = findDuplicateItems(model.entries || []);
@@ -360,12 +452,18 @@ function saveModel(model) {
   }
   if (blobBytes === 0) throw new Error('所有配装 blob 都是空的，已中止');
 
-  // 1) 带时间戳的备份（放在编辑器的 backups/ 里，不动游戏目录）
+  // 1) 带时间戳的备份（放在编辑器的 backups/ 里，不动游戏目录；使用本机本地时间，同秒重名自动加序号）
   let backup = null;
   try {
     fs.mkdirSync(backupDirPath(), { recursive: true });
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').slice(0, 19);
-    backup = path.join(backupDirPath(), path.basename(state.file, '.kv3') + '.' + stamp + '.kv3');
+    const baseName = path.basename(state.file, '.kv3');
+    const stamp = formatLocalStamp();
+    backup = path.join(backupDirPath(), baseName + '.' + stamp + '.kv3');
+    let seq = 1;
+    while (fs.existsSync(backup)) {
+      backup = path.join(backupDirPath(), baseName + '.' + stamp + '-' + seq + '.kv3');
+      seq++;
+    }
     fs.copyFileSync(state.file, backup);
     pruneBackups();
   } catch (e) { backup = null; }
@@ -559,6 +657,9 @@ const server = http.createServer(async (req, res) => {
       if (Number.isInteger(body.heroSort)) cfg.ui.heroSort = Math.max(0, Math.min(3, body.heroSort));
       if (Number.isInteger(body.buildSort)) cfg.ui.buildSort = Math.max(0, Math.min(3, body.buildSort));
       if (typeof body.sideCollapsed === 'boolean') cfg.ui.sideCollapsed = body.sideCollapsed;
+      if (body.advanced && typeof body.advanced === 'object' && !Array.isArray(body.advanced)) {
+        cfg.ui.advanced = sanitizeAdvancedUi(body.advanced, cfg.ui.advanced);
+      }
       if (body.openGroups && typeof body.openGroups === 'object' && !Array.isArray(body.openGroups)) {
         const g = {};
         let n = 0;
@@ -644,11 +745,14 @@ server.on('error', (e) => {
 });
 
 server.listen(cfg.port, '127.0.0.1', () => {
-  const url = 'http://127.0.0.1:' + cfg.port;
+  const addr = server.address();
+  const actualPort = addr && typeof addr === 'object' ? addr.port : cfg.port;
+  const url = 'http://127.0.0.1:' + actualPort;
   console.log('');
   console.log('  Deadlock 配装编辑器已启动');
   console.log('  地址: ' + url);
   console.log('  文件: ' + cfg.file);
+  console.log('DBE_READY_URL=' + url);
   console.log('');
   console.log('  如果浏览器没自动打开，复制上面的地址到浏览器里。关闭这个窗口即退出。');
   console.log('');
@@ -658,3 +762,10 @@ server.listen(cfg.port, '127.0.0.1', () => {
     } catch (e) { /* 打不开就让用户手动访问 */ }
   }
 });
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    try { server.close(() => process.exit(0)); } catch (e) { process.exit(0); }
+    setTimeout(() => process.exit(0), 2000).unref();
+  });
+}

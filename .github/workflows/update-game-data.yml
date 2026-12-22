@@ -1,0 +1,57 @@
+name: Update Game Data
+
+on:
+  schedule:
+    # 每周一、周四 UTC 04:00 自动检查 Deadlock 数值与本地化更新
+    - cron: '0 4 * * 1,4'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '更新模式（patch = 常规数值补丁，major = 含新英雄/新装备图标）'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - major
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run data update pipeline and tests
+        run: |
+          node scripts/update-data.mjs --mode "${{ inputs.mode || 'patch' }}" --refresh --report .local/update-report.md
+
+      - name: Check for tracked changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain editor/ scripts/data/ scripts/reference/)" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No game data changes detected."
+          fi
+
+      - name: Create or update Pull Request
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: 'chore(data): 自动更新 Deadlock 游戏数据'
+          branch: chore/update-game-data
+          title: 'chore(data): 更新 Deadlock 游戏数据与本地化'
+          body-path: .local/update-report.md
+          labels: 'data-update,automated'
+          delete-branch: true

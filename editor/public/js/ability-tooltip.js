@@ -1,4 +1,4 @@
-// 技能悬浮详情卡控制器（CitadelTooltipAbilityDetails, 560px；基础模式位于加点表上方，高级模式浮现于锚点元素旁）
+// 技能悬浮详情卡控制器（CitadelTooltipAbilityDetails, 560px；基础模式位于加点表上方，高级模式位于技能轨道/魂魄轴上方）
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -339,48 +339,38 @@ export function buildAbilityTooltipHtml(detail, stateMeta = null) {
         ${renderSections(detail, activePUs)}
       </div>
       <div class="ab-upgrades-row">${upgradesHtml}</div>
-      <div class="ab-tt-footer">左键加点 · 右键退点</div>
     </div>`;
 }
 
 export function createAbilityTooltipController(rootEl) {
   let currentKey = null;
 
-  function positionAboveDock(anchorRect, dockRect) {
+  function positionAboveY(anchorRect, ceilingY, { centerAnchor = true } = {}) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const margin = 12;
     const ttW = 560;
 
-    // 优先位于技能抽屉上方；若高级画布拉高导致上方空间不足，则自动改为视口侧上方兜底避免压扁
-    const dockTop = dockRect ? dockRect.top : anchorRect.top;
-    const gap = 10;
-    const availAbove = Math.floor(dockTop - 16);
-    if (availAbove >= 320) {
-      rootEl.style.maxHeight = `${availAbove}px`;
-      rootEl.style.top = 'auto';
-      rootEl.style.bottom = `${Math.max(12, Math.round(vh - dockTop + gap))}px`;
+    const bottomPx = Math.max(margin, Math.round(vh - ceilingY));
+    const availAbove = Math.max(160, Math.floor(vh - bottomPx - margin));
+    rootEl.style.maxHeight = `${availAbove}px`;
+    rootEl.style.top = 'auto';
+    rootEl.style.bottom = `${bottomPx}px`;
 
-      let left = anchorRect.left;
-      if (left + ttW + margin > vw) {
-        left = vw - ttW - margin;
-      }
-      if (left < margin) left = margin;
-      rootEl.style.left = `${Math.round(left)}px`;
-      return;
-    }
-
-    rootEl.style.maxHeight = `${Math.max(240, vh - margin * 2)}px`;
-    rootEl.style.bottom = 'auto';
-    rootEl.style.top = `${margin}px`;
-    let left = anchorRect.right + 14;
+    let left = centerAnchor
+      ? (anchorRect.left + anchorRect.width * 0.5 - ttW * 0.5)
+      : anchorRect.left;
     if (left + ttW + margin > vw) {
-      left = anchorRect.left - ttW - 14;
+      left = vw - ttW - margin;
     }
-    if (left < margin) {
-      left = Math.max(margin, Math.min(vw - ttW - margin, anchorRect.left));
-    }
+    if (left < margin) left = margin;
     rootEl.style.left = `${Math.round(left)}px`;
+  }
+
+  function positionAboveDock(anchorRect, dockRect, opts = null) {
+    const dockTop = dockRect ? dockRect.top : anchorRect.top;
+    const ceilingY = dockTop - 10;
+    positionAboveY(anchorRect, ceilingY, { centerAnchor: !!(opts && opts.centerAnchor) });
   }
 
   function positionNear(anchorRect) {
@@ -426,10 +416,12 @@ export function createAbilityTooltipController(rootEl) {
     }
     rootEl.hidden = false;
     const anchorRect = anchorEl.getBoundingClientRect();
-    if ((opts && opts.placement === 'side') || !dockRect) {
+    if (opts && opts.placement === 'above' && Number.isFinite(opts.ceilingY)) {
+      positionAboveY(anchorRect, opts.ceilingY, { centerAnchor: opts.centerAnchor !== false });
+    } else if (opts && opts.placement === 'side') {
       positionNear(anchorRect);
     } else {
-      positionAboveDock(anchorRect, dockRect);
+      positionAboveDock(anchorRect, dockRect, opts);
     }
   }
 

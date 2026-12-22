@@ -1,7 +1,7 @@
 // 高级模式（高级编辑器）纯数据与经济推演引擎（零 DOM，浏览器 / Node.js 共用）
 
 export const PROG_SOULS_NUM = [
-  600, 800, 1100, 1500, 2000, 2600, 3200, 3800, 4500, 5200,
+  0, 800, 1100, 1500, 2000, 2600, 3200, 3800, 4500, 5200,
   5900, 6600, 7400, 8200, 9000, 9800, 10700, 11600, 12500, 13400,
   14400, 15500, 16700, 18000, 19500, 21200, 23000, 25200, 27500, 30000,
   32700, 35600, 38700, 42000, 45500, 49200,
@@ -23,7 +23,22 @@ export const SHOP_CATEGORIES = ['Weapon', 'Vitality', 'Spirit'];
 
 export const CACHE_CAT_NAME = 'Advance Build Editor Cache';
 export const CACHE_HEADER = '[高级编辑器数据]';
-export const ABE_RE = /<<ABE1:([A-Za-z0-9_-]+)>>/;
+export const CACHE_DESC_MAX_BYTES = 980;
+export const CACHE_SHARD_NAME_RE = /^Advance Build Editor Cache (\d+)$/;
+export const ABE_RE = /<<ABE2:([A-Za-z0-9_-]+)>>/;
+export const ABE_PART_RE = /<<ABE2#(\d+)\/(\d+):([A-Za-z0-9_-]+)>>/;
+export const ABE_ANY_RE = /<<ABE2(?:#\d+\/\d+)?:([A-Za-z0-9_-]+)>>/;
+const ABE_ANY_G_RE = /<<ABE2(?:#\d+\/\d+)?:[A-Za-z0-9_-]+>>/g;
+const UTF8_ENCODER = new TextEncoder();
+
+function utf8ByteLength(s) {
+  return UTF8_ENCODER.encode(String(s || '')).length;
+}
+
+export function getCacheShardCategoryName(partIndex) {
+  const n = Number(partIndex);
+  return n >= 2 ? `${CACHE_CAT_NAME} ${Math.floor(n)}` : CACHE_CAT_NAME;
+}
 
 export function getItem(itemById, aid) {
   if (!itemById || aid == null) return null;
@@ -90,18 +105,20 @@ export function collectPlanItemIds(plan) {
   return set;
 }
 
-// ---- UTF-8 Base64URL（兼容浏览器与 Node.js） ----
-function utf8ToBase64Url(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  const b64 = typeof btoa === 'function'
-    ? btoa(bin)
-    : Buffer.from(bytes).toString('base64');
+// ---- 字节数组 / UTF-8 Base64URL 与 LEB128 Varint（兼容浏览器与 Node.js） ----
+function bytesToBase64Url(bytes) {
+  let b64;
+  if (typeof btoa === 'function') {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    b64 = btoa(bin);
+  } else {
+    b64 = Buffer.from(bytes).toString('base64');
+  }
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-function base64UrlToUtf8(b64u) {
+function base64UrlToBytes(b64u) {
   const norm = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/');
   const padLen = (4 - (norm.length % 4)) % 4;
   const padded = norm + '='.repeat(padLen);
@@ -109,43 +126,165 @@ function base64UrlToUtf8(b64u) {
     const bin = atob(padded);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
+    return bytes;
   }
-  return Buffer.from(padded, 'base64').toString('utf8');
+  return new Uint8Array(Buffer.from(padded, 'base64'));
 }
 
-function stripAbeMarkerLines(rawDesc) {
-  const s = String(rawDesc == null ? '' : rawDesc).replace(/\r\n/g, '\n');
-  const lines = s.split('\n').filter((line) => {
-    const t = line.trim();
-    if (!t) return false;
-    if (t === CACHE_HEADER) return false;
-    if (ABE_RE.test(t)) return false;
-    return true;
+function writeVarint(arr, value) {
+  let v = value >>> 0;
+  while (v >= 0x80) {
+    arr.push((v & 0x7f) | 0x80);
+    v >>>= 7;
+  }
+  arr.push(v);
+}
+
+function readVarint(bytes, cursor) {
+  let result = 0;
+  let shift = 0;
+  while (cursor.pos < bytes.length) {
+    const b = bytes[cursor.pos++];
+    result |= (b & 0x7f) << shift;
+    if ((b & 0x80) === 0) return result >>> 0;
+    shift += 7;
+    if (shift >= 35) throw new Error('varint overflow');
+  }
+  throw new Error('varint eof');
+}
+
+export function stripAbeMarkersFromDesc(rawDesc) {
+  let s = String(rawDesc == null ? '' : rawDesc).replace(/\r\n/g, '\n');
+  s = s.replace(ABE_ANY_G_RE, ' ');
+  s = s.split('\n')
+    .filter((line) => line.trim() !== CACHE_HEADER)
+    .join(' ')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return s;
+}
+
+function encodeAbe2Bytes(norm) {
+  const te = new TextEncoder();
+  const dict = [];
+  const dictIdxByAid = new Map();
+  const newNodeIdByOld = new Map();
+  let nextCompactId = 1;
+
+  for (const br of norm.branches) {
+    for (const it of br.items) {
+      newNodeIdByOld.set(it.id, nextCompactId++);
+      if (!dictIdxByAid.has(it.aid)) {
+        dictIdxByAid.set(it.aid, dict.length);
+        dict.push(it.aid >>> 0);
+      }
+    }
+  }
+
+  const branchIdxById = new Map();
+  norm.branches.forEach((br, bi) => {
+    branchIdxById.set(br.id, bi);
   });
-  return lines.join('\n').trim();
+
+  const out = [];
+  out.push(2); // version = 2
+  writeVarint(out, dict.length);
+  for (const aid of dict) {
+    out.push(aid & 0xff, (aid >>> 8) & 0xff, (aid >>> 16) & 0xff, (aid >>> 24) & 0xff);
+  }
+  writeVarint(out, norm.branches.length);
+  for (let bi = 0; bi < norm.branches.length; bi++) {
+    const br = norm.branches[bi];
+    if (bi > 0) {
+      const parentIdx = branchIdxById.has(br.parentId) ? branchIdxById.get(br.parentId) : 0;
+      const forkId = (br.forkAfterNodeId != null && newNodeIdByOld.has(br.forkAfterNodeId))
+        ? newNodeIdByOld.get(br.forkAfterNodeId)
+        : 0;
+      writeVarint(out, parentIdx);
+      writeVarint(out, forkId);
+    }
+    const nameBytes = te.encode(br.name || '');
+    writeVarint(out, nameBytes.length);
+    for (let j = 0; j < nameBytes.length; j++) out.push(nameBytes[j]);
+    writeVarint(out, br.items.length);
+    for (const it of br.items) {
+      const dIdx = dictIdxByAid.get(it.aid);
+      const sellId = (it.sellNodeId != null && newNodeIdByOld.has(it.sellNodeId))
+        ? newNodeIdByOld.get(it.sellNodeId)
+        : 0;
+      const hasSell = sellId > 0 ? 1 : 0;
+      writeVarint(out, (dIdx << 1) | hasSell);
+      if (hasSell) {
+        writeVarint(out, (sellId << 1) | (it.sellManual ? 1 : 0));
+      }
+    }
+  }
+  return new Uint8Array(out);
+}
+
+function decodeAbe2Bytes(bytes) {
+  if (!bytes || bytes.length < 3 || bytes[0] !== 2) return null;
+  const td = new TextDecoder();
+  const cursor = { pos: 1 };
+  const dictLen = readVarint(bytes, cursor);
+  const dict = new Array(dictLen);
+  for (let i = 0; i < dictLen; i++) {
+    if (cursor.pos + 4 > bytes.length) throw new Error('dict eof');
+    const aid = (
+      bytes[cursor.pos]
+      | (bytes[cursor.pos + 1] << 8)
+      | (bytes[cursor.pos + 2] << 16)
+      | (bytes[cursor.pos + 3] << 24)
+    ) >>> 0;
+    cursor.pos += 4;
+    dict[i] = aid;
+  }
+
+  const branchCount = readVarint(bytes, cursor);
+  const branches = [];
+  let nextId = 1;
+  for (let bi = 0; bi < branchCount; bi++) {
+    const id = bi + 1;
+    let parentId = null;
+    let forkAfterNodeId = null;
+    if (bi > 0) {
+      parentId = readVarint(bytes, cursor) + 1;
+      const rawFork = readVarint(bytes, cursor);
+      forkAfterNodeId = rawFork > 0 ? rawFork : null;
+    }
+    const nameLen = readVarint(bytes, cursor);
+    if (cursor.pos + nameLen > bytes.length) throw new Error('name eof');
+    const name = td.decode(bytes.subarray(cursor.pos, cursor.pos + nameLen));
+    cursor.pos += nameLen;
+
+    const itemCount = readVarint(bytes, cursor);
+    const items = [];
+    for (let j = 0; j < itemCount; j++) {
+      const packed = readVarint(bytes, cursor);
+      const dIdx = packed >>> 1;
+      const hasSell = (packed & 1) === 1;
+      const aid = dict[dIdx];
+      let sellNodeId = null;
+      let sellManual = false;
+      if (hasSell) {
+        const sellPacked = readVarint(bytes, cursor);
+        sellNodeId = sellPacked >>> 1;
+        sellManual = (sellPacked & 1) === 1 && sellNodeId > 0;
+      }
+      items.push({ id: nextId++, aid, sellNodeId, sellManual });
+    }
+    branches.push({ id, parentId, forkAfterNodeId, name, items });
+  }
+  return normalizePlan({ branches });
 }
 
 export function encodePlanToDesc(plan, existingDesc = '') {
   const norm = normalizePlan(plan);
-  const wire = {
-    v: 1,
-    b: norm.branches.map((br) => [
-      br.id,
-      br.parentId || 0,
-      br.forkAfterNodeId || 0,
-      br.name || '',
-      br.items.map((it) => (
-        it.sellNodeId
-          ? (it.sellManual ? [it.id, it.aid, it.sellNodeId, 1] : [it.id, it.aid, it.sellNodeId])
-          : [it.id, it.aid]
-      )),
-    ]),
-  };
-  const b64 = utf8ToBase64Url(JSON.stringify(wire));
-  const block = `${CACHE_HEADER}\n<<ABE1:${b64}>>`;
-  const userPrefix = stripAbeMarkerLines(existingDesc);
-  return userPrefix ? `${userPrefix}\n\n${block}` : block;
+  const b64 = bytesToBase64Url(encodeAbe2Bytes(norm));
+  const block = `<<ABE2:${b64}>>`;
+  const userPrefix = stripAbeMarkersFromDesc(existingDesc);
+  return userPrefix ? `${userPrefix} ${block}` : block;
 }
 
 export function normalizePlan(rawPlan) {
@@ -217,45 +356,118 @@ export function normalizePlan(rawPlan) {
 }
 
 export function decodePlanFromDesc(desc) {
-  const m = String(desc || '').match(ABE_RE);
+  const raw = String(desc || '');
+  const m = raw.match(ABE_RE);
   if (!m) return createEmptyPlan();
   try {
-    const json = JSON.parse(base64UrlToUtf8(m[1]));
-    if (!json || !Array.isArray(json.b)) return createEmptyPlan();
-    const branches = json.b.map((row) => ({
-      id: Number(row[0]),
-      parentId: Number(row[1]) > 0 ? Number(row[1]) : null,
-      forkAfterNodeId: Number(row[2]) > 0 ? Number(row[2]) : null,
-      name: typeof row[3] === 'string' ? row[3] : '',
-      items: Array.isArray(row[4])
-        ? row[4].map((it) => ({
-          id: Number(it[0]),
-          aid: Number(it[1]),
-          sellNodeId: it.length >= 3 && Number(it[2]) > 0 ? Number(it[2]) : null,
-          sellManual: it.length >= 4 && Number(it[3]) === 1 && Number(it[2]) > 0,
-        }))
-        : [],
-    }));
-    return normalizePlan({ branches });
+    return decodeAbe2Bytes(base64UrlToBytes(m[1])) || createEmptyPlan();
   } catch {
     return createEmptyPlan();
   }
 }
 
+export function isCacheShardCategoryName(name) {
+  const m = String(name || '').match(CACHE_SHARD_NAME_RE);
+  return !!(m && Number(m[1]) >= 2);
+}
+
+export function isCacheCategory(cat) {
+  if (!cat) return false;
+  const d = String(cat.description || '');
+  return ABE_ANY_RE.test(d)
+    || cat.name === CACHE_CAT_NAME
+    || cat.name === 'cache'
+    || isCacheShardCategoryName(cat.name);
+}
+
 export function findCacheCategoryIndex(cats) {
   if (!Array.isArray(cats)) return -1;
-  const byMarker = cats.findIndex((c) => c && ABE_RE.test(String(c.description || '')));
-  if (byMarker >= 0) return byMarker;
-  return cats.findIndex((c) => c && (c.name === CACHE_CAT_NAME || c.name === 'cache'));
+  const byPrimaryMarker = cats.findIndex((c) => {
+    const d = String((c && c.description) || '');
+    if (ABE_RE.test(d)) return true;
+    const pm = d.match(ABE_PART_RE);
+    return !!(pm && Number(pm[1]) === 1);
+  });
+  if (byPrimaryMarker >= 0) return byPrimaryMarker;
+  const byName = cats.findIndex((c) => c && (c.name === CACHE_CAT_NAME || c.name === 'cache'));
+  if (byName >= 0) return byName;
+  return cats.findIndex((c) => ABE_ANY_RE.test(String((c && c.description) || '')));
+}
+
+export function findAllCacheCategoryIndices(cats) {
+  if (!Array.isArray(cats)) return [];
+  const out = [];
+  for (let i = 0; i < cats.length; i++) {
+    if (isCacheCategory(cats[i])) out.push(i);
+  }
+  return out;
+}
+
+export function getCacheDescMaxBytes(build) {
+  const cats = build && build.details && Array.isArray(build.details.mod_categories)
+    ? build.details.mod_categories
+    : [];
+  const indices = findAllCacheCategoryIndices(cats);
+  let abeCount = 0;
+  let maxBytes = 0;
+  for (const ci of indices) {
+    const d = String((cats[ci] && cats[ci].description) || '');
+    if (ABE_ANY_RE.test(d)) {
+      abeCount++;
+      const bl = utf8ByteLength(d);
+      if (bl > maxBytes) maxBytes = bl;
+    }
+  }
+  return { shardCount: indices.length, abeCount, maxBytes };
 }
 
 export function readPlanFromBuild(build) {
   if (!build || !build.details || !Array.isArray(build.details.mod_categories)) {
     return createEmptyPlan();
   }
-  const idx = findCacheCategoryIndex(build.details.mod_categories);
-  if (idx < 0) return createEmptyPlan();
-  return decodePlanFromDesc(build.details.mod_categories[idx].description);
+  const cats = build.details.mod_categories;
+  // 第一遍：单类别格式 <<ABE2:...>>
+  for (const c of cats) {
+    const d = String((c && c.description) || '');
+    const m = d.match(ABE_RE);
+    if (m) {
+      try {
+        return decodeAbe2Bytes(base64UrlToBytes(m[1])) || createEmptyPlan();
+      } catch {
+        return createEmptyPlan();
+      }
+    }
+  }
+  // 第二遍：多类别分片格式 <<ABE2#i/N:...>>（与类别排序无关）
+  const parts = new Map();
+  let expectedTotal = 0;
+  for (const c of cats) {
+    const d = String((c && c.description) || '');
+    const m = d.match(ABE_PART_RE);
+    if (!m) continue;
+    const part = Number(m[1]);
+    const total = Number(m[2]);
+    const chunk = m[3];
+    if (!Number.isInteger(total) || total < 2 || !Number.isInteger(part) || part < 1 || part > total) {
+      return createEmptyPlan();
+    }
+    if (expectedTotal === 0) expectedTotal = total;
+    else if (expectedTotal !== total) return createEmptyPlan();
+    if (parts.has(part)) return createEmptyPlan();
+    parts.set(part, chunk);
+  }
+  if (expectedTotal === 0 || parts.size !== expectedTotal) {
+    return createEmptyPlan();
+  }
+  let joined = '';
+  for (let i = 1; i <= expectedTotal; i++) {
+    joined += parts.get(i);
+  }
+  try {
+    return decodeAbe2Bytes(base64UrlToBytes(joined)) || createEmptyPlan();
+  } catch {
+    return createEmptyPlan();
+  }
 }
 
 export function ensureCacheCategory(build) {
@@ -278,32 +490,195 @@ export function ensureCacheCategory(build) {
   return idx;
 }
 
+function cacheOverflowSortKey(cat, origIdx) {
+  const d = String((cat && cat.description) || '');
+  const pm = d.match(ABE_PART_RE);
+  if (pm) return [0, Number(pm[1]), origIdx];
+  const nm = String((cat && cat.name) || '').match(CACHE_SHARD_NAME_RE);
+  if (nm) return [1, Number(nm[1]), origIdx];
+  return [2, origIdx, origIdx];
+}
+
+function prefixMetaOfCat(cat) {
+  const prefix = stripAbeMarkersFromDesc(cat && cat.description);
+  const prefixBytes = prefix ? utf8ByteLength(prefix) + 1 : 0;
+  return { prefix, prefixBytes };
+}
+
+function normalizeCacheCatMeta(cat, defaultName) {
+  cat.optional = true;
+  if (!cat.name || (defaultName && CACHE_SHARD_NAME_RE.test(cat.name))) {
+    cat.name = defaultName || CACHE_CAT_NAME;
+  }
+  if (!Number.isFinite(Number(cat.width)) || Number(cat.width) <= 0) cat.width = 196;
+  if (!Number.isFinite(Number(cat.height)) || Number(cat.height) <= 0) cat.height = 112;
+}
+
+function writeShardChunks(slotEntries, b64, total) {
+  let offset = 0;
+  for (let i = 0; i < total; i++) {
+    const slot = slotEntries[i];
+    const partNum = i + 1;
+    const wLen = 11 + String(partNum).length + String(total).length;
+    const cap = Math.max(0, CACHE_DESC_MAX_BYTES - slot.prefixBytes - wLen);
+    const chunk = b64.slice(offset, offset + cap);
+    offset += chunk.length;
+    const block = `<<ABE2#${partNum}/${total}:${chunk}>>`;
+    slot.cat.description = slot.prefix ? `${slot.prefix} ${block}` : block;
+  }
+  return offset >= b64.length;
+}
+
 export function writePlanToBuild(build, plan) {
   if (!build) return false;
   const norm = normalizePlan(plan);
   build.details = build.details || {};
   if (!Array.isArray(build.details.mod_categories)) build.details.mod_categories = [];
   const cats = build.details.mod_categories;
-  const idx = findCacheCategoryIndex(cats);
 
   if (isPlanEmpty(norm)) {
-    if (idx < 0) return false;
-    const cat = cats[idx];
-    const cleaned = stripAbeMarkerLines(cat.description);
-    cat.description = cleaned;
-    if ((!cat.mods || cat.mods.length === 0) && !cleaned) {
-      cats.splice(idx, 1);
+    const allIndices = findAllCacheCategoryIndices(cats);
+    if (!allIndices.length) return false;
+    for (let k = allIndices.length - 1; k >= 0; k--) {
+      const ci = allIndices[k];
+      const cat = cats[ci];
+      const cleaned = stripAbeMarkersFromDesc(cat.description);
+      cat.description = cleaned;
+      if ((!cat.mods || cat.mods.length === 0) && !cleaned) {
+        cats.splice(ci, 1);
+      }
     }
     return true;
   }
 
-  const targetIdx = idx >= 0 ? idx : ensureCacheCategory(build);
-  const cat = cats[targetIdx];
-  cat.optional = true;
-  if (!cat.name) cat.name = CACHE_CAT_NAME;
-  if (!Number.isFinite(Number(cat.width)) || Number(cat.width) <= 0) cat.width = 196;
-  if (!Number.isFinite(Number(cat.height)) || Number(cat.height) <= 0) cat.height = 112;
-  cat.description = encodePlanToDesc(norm, cat.description);
+  let primaryIdx = findCacheCategoryIndex(cats);
+  if (primaryIdx < 0) primaryIdx = ensureCacheCategory(build);
+  const primaryCat = cats[primaryIdx];
+  primaryCat.optional = true;
+  if (!primaryCat.name) primaryCat.name = CACHE_CAT_NAME;
+  if (!Number.isFinite(Number(primaryCat.width)) || Number(primaryCat.width) <= 0) primaryCat.width = 196;
+  if (!Number.isFinite(Number(primaryCat.height)) || Number(primaryCat.height) <= 0) primaryCat.height = 112;
+
+  const existingOverflows = [];
+  for (let i = 0; i < cats.length; i++) {
+    if (i === primaryIdx) continue;
+    if (isCacheCategory(cats[i])) {
+      existingOverflows.push({ cat: cats[i], key: cacheOverflowSortKey(cats[i], i) });
+    }
+  }
+  existingOverflows.sort((a, b) => (a.key[0] - b.key[0]) || (a.key[1] - b.key[1]) || (a.key[2] - b.key[2]));
+  const overflowCats = existingOverflows.map((x) => x.cat);
+
+  const b64 = bytesToBase64Url(encodeAbe2Bytes(norm));
+  const { prefix: p0, prefixBytes: pb0 } = prefixMetaOfCat(primaryCat);
+  const usedOverflows = new Set();
+
+  const makeOverflowCat = (nameNum) => {
+    const c = {
+      mods: [],
+      name: getCacheShardCategoryName(nameNum),
+      description: '',
+      width: 196,
+      height: 112,
+      optional: true,
+    };
+    cats.push(c);
+    return c;
+  };
+
+  if (pb0 + 9 + b64.length <= CACHE_DESC_MAX_BYTES) {
+    // 单类别快路径
+    primaryCat.description = p0 ? `${p0} <<ABE2:${b64}>>` : `<<ABE2:${b64}>>`;
+  } else {
+    const MIN_CHUNK = 32;
+    const primaryCanHoldShard = (CACHE_DESC_MAX_BYTES - pb0 - 13) >= MIN_CHUNK;
+    const eligibleOverflows = overflowCats.map((cat) => ({ cat, ...prefixMetaOfCat(cat) }));
+
+    if (!primaryCanHoldShard) {
+      // 主 Cache 类别被超长备注占满：保留备注并剥离标记，数据写入溢出类别
+      primaryCat.description = p0;
+      const singleFit = eligibleOverflows.find((ov) => ov.prefixBytes + 9 + b64.length <= CACHE_DESC_MAX_BYTES);
+      if (singleFit) {
+        normalizeCacheCatMeta(singleFit.cat, getCacheShardCategoryName(2));
+        singleFit.cat.description = singleFit.prefix ? `${singleFit.prefix} <<ABE2:${b64}>>` : `<<ABE2:${b64}>>`;
+        usedOverflows.add(singleFit.cat);
+      } else if (9 + b64.length <= CACHE_DESC_MAX_BYTES) {
+        const ov = makeOverflowCat(2);
+        ov.description = `<<ABE2:${b64}>>`;
+        usedOverflows.add(ov);
+      } else {
+        let total = 2;
+        let chosenSlots = null;
+        while (total <= 999) {
+          const wLen = 11 + 2 * String(total).length;
+          const slots = eligibleOverflows.filter((ov) => CACHE_DESC_MAX_BYTES - ov.prefixBytes - wLen >= MIN_CHUNK).slice(0, total);
+          let totalCap = slots.reduce((s, ov) => s + (CACHE_DESC_MAX_BYTES - ov.prefixBytes - wLen), 0);
+          const freshCap = CACHE_DESC_MAX_BYTES - wLen;
+          if (slots.length < total) {
+            totalCap += (total - slots.length) * freshCap;
+          }
+          if (totalCap >= b64.length) {
+            chosenSlots = slots;
+            break;
+          }
+          total++;
+        }
+        const finalSlots = chosenSlots ? chosenSlots.slice() : [];
+        while (finalSlots.length < total) {
+          const ov = makeOverflowCat(finalSlots.length + 2);
+          finalSlots.push({ cat: ov, prefix: '', prefixBytes: 0 });
+        }
+        for (let i = 0; i < finalSlots.length; i++) {
+          normalizeCacheCatMeta(finalSlots[i].cat, getCacheShardCategoryName(i + 2));
+          usedOverflows.add(finalSlots[i].cat);
+        }
+        writeShardChunks(finalSlots, b64, total);
+      }
+    } else {
+      // 常规多类别分片：主类别存 #1/N，溢出类别存 #2/N..#N/N
+      let total = 2;
+      let chosenOverflows = null;
+      while (total <= 999) {
+        const wLen = 11 + 2 * String(total).length;
+        const cap0 = CACHE_DESC_MAX_BYTES - pb0 - wLen;
+        const needOv = total - 1;
+        const usable = eligibleOverflows.filter((ov) => CACHE_DESC_MAX_BYTES - ov.prefixBytes - wLen >= MIN_CHUNK).slice(0, needOv);
+        let totalCap = cap0 + usable.reduce((s, ov) => s + (CACHE_DESC_MAX_BYTES - ov.prefixBytes - wLen), 0);
+        const freshCap = CACHE_DESC_MAX_BYTES - wLen;
+        if (usable.length < needOv) {
+          totalCap += (needOv - usable.length) * freshCap;
+        }
+        if (cap0 >= MIN_CHUNK && totalCap >= b64.length) {
+          chosenOverflows = usable;
+          break;
+        }
+        total++;
+      }
+      const finalSlots = [{ cat: primaryCat, prefix: p0, prefixBytes: pb0 }];
+      const ovList = chosenOverflows ? chosenOverflows.slice() : [];
+      while (ovList.length < total - 1) {
+        const ov = makeOverflowCat(ovList.length + 2);
+        ovList.push({ cat: ov, prefix: '', prefixBytes: 0 });
+      }
+      for (let i = 0; i < ovList.length; i++) {
+        normalizeCacheCatMeta(ovList[i].cat, getCacheShardCategoryName(i + 2));
+        usedOverflows.add(ovList[i].cat);
+        finalSlots.push(ovList[i]);
+      }
+      writeShardChunks(finalSlots, b64, total);
+    }
+  }
+
+  // 自动回收不再使用的溢出类别（仅移除无装备且无用户备注的空类别）
+  for (const ovCat of overflowCats) {
+    if (usedOverflows.has(ovCat)) continue;
+    const cleaned = stripAbeMarkersFromDesc(ovCat.description);
+    ovCat.description = cleaned;
+    if ((!ovCat.mods || ovCat.mods.length === 0) && !cleaned) {
+      const ri = cats.indexOf(ovCat);
+      if (ri >= 0) cats.splice(ri, 1);
+    }
+  }
   return true;
 }
 
@@ -312,20 +687,30 @@ export function pruneUnusedCacheMods(build, plan) {
     return { removedCount: 0, removedCategory: false };
   }
   const cats = build.details.mod_categories;
-  const idx = findCacheCategoryIndex(cats);
-  if (idx < 0) return { removedCount: 0, removedCategory: false };
+  const allIndices = findAllCacheCategoryIndices(cats);
+  if (!allIndices.length) return { removedCount: 0, removedCategory: false };
 
-  const cat = cats[idx];
   const usedIds = collectPlanItemIds(plan);
-  const before = Array.isArray(cat.mods) ? cat.mods.length : 0;
-  cat.mods = (cat.mods || []).filter((m) => m && usedIds.has(Number(m.ability_id)));
-  const removedCount = Math.max(0, before - cat.mods.length);
-
-  let removedCategory = false;
   const norm = normalizePlan(plan);
-  if (cat.mods.length === 0 && isPlanEmpty(norm) && !stripAbeMarkerLines(cat.description)) {
-    cats.splice(idx, 1);
-    removedCategory = true;
+  const planEmpty = isPlanEmpty(norm);
+  let removedCount = 0;
+  let removedCategory = false;
+
+  for (let k = allIndices.length - 1; k >= 0; k--) {
+    const ci = allIndices[k];
+    const cat = cats[ci];
+    const before = Array.isArray(cat.mods) ? cat.mods.length : 0;
+    cat.mods = (cat.mods || []).filter((m) => m && usedIds.has(Number(m.ability_id)));
+    removedCount += Math.max(0, before - cat.mods.length);
+
+    if (
+      cat.mods.length === 0
+      && !stripAbeMarkersFromDesc(cat.description)
+      && (planEmpty || !ABE_ANY_RE.test(String(cat.description || '')))
+    ) {
+      cats.splice(ci, 1);
+      removedCategory = true;
+    }
   }
   return { removedCount, removedCategory };
 }
@@ -857,6 +1242,27 @@ export function getSkillStateAtLevel(places, abilityId, maxLevel) {
     else if (x.tier === 'T1') out.upgradedTiers.add(1);
     else if (x.tier === 'T2') out.upgradedTiers.add(2);
     else if (x.tier === 'T3') out.upgradedTiers.add(3);
+  }
+  return out;
+}
+
+const SKILL_TIER_COST = { T1: 1, T2: 2, T3: 5 };
+
+export function computeRemainingSkillPoints(places, progPoints) {
+  const pts = Array.isArray(progPoints) ? progPoints : [];
+  const spentAtLevel = new Array(pts.length).fill(0);
+  for (const x of places || []) {
+    const cost = SKILL_TIER_COST[x && x.tier] || 0;
+    const lv = Number(x && x.level);
+    if (cost > 0 && Number.isInteger(lv) && lv >= 0 && lv < pts.length) {
+      spentAtLevel[lv] += cost;
+    }
+  }
+  const out = new Array(pts.length);
+  let cumSpent = 0;
+  for (let L = 0; L < pts.length; L++) {
+    cumSpent += spentAtLevel[L];
+    out[L] = Math.max(0, (Number(pts[L]) || 0) - cumSpent);
   }
   return out;
 }

@@ -97,15 +97,6 @@
   font-weight: 700;
   color: #99FFD6;
 }
-.tt-tier-badge {
-  font-size: 12px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 3px;
-  background: rgba(16, 19, 13, 0.55);
-  color: rgba(255, 239, 215, 0.88);
-  margin-left: 6px;
-}
 .tt-imbue-chip {
   font-size: 12px;
   font-weight: 700;
@@ -203,11 +194,21 @@
   color: #D4D2CE;
 }
 .tt-desc svg,
-.tt-desc img {
+.tt-desc img,
+.tt-desc .inline-attribute-ico-mask {
+  display: inline-block;
   width: 15px;
   height: 15px;
   vertical-align: -2px;
-  margin: 0 2px;
+  margin: 0 1px 0 2px;
+}
+.tt-desc .inline-attribute-ico-mask {
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 .tt-desc .highlight { font-weight: 700; color: #F8F8F8; }
 .tt-desc .diminish { font-size: 12px; font-style: italic; color: rgba(191, 187, 176, 0.7); }
@@ -215,6 +216,27 @@
 .tt-desc .highlight_armor, .tt-desc .highlight_fortitude { font-weight: 700; color: #7BBA1D; }
 .tt-desc .highlight_tech, .tt-desc .highlight_spirit { font-weight: 700; color: #CE90FF; }
 .tt-desc .isNegative { font-weight: 700; color: #FF6A6A; }
+.tt-desc .inline-attribute-label { font-weight: 700; }
+.tt-desc .inline-attribute-label.WeaponDamage,
+.tt-desc .inline-attribute-label.BonusWeaponDamage,
+.tt-desc .inline-attribute-label.BulletDamage,
+.tt-desc .inline-attribute-label.BulletResist,
+.tt-desc .inline-attribute-label.MeleeDamage,
+.tt-desc .inline-attribute-label.FireRate,
+.tt-desc .inline-attribute-label.BonusFireRate { color: #EC9719; }
+.tt-desc .inline-attribute-label.SpiritDamage,
+.tt-desc .inline-attribute-label.BonusSpiritDamage,
+.tt-desc .inline-attribute-label.SpiritDPS,
+.tt-desc .inline-attribute-label.Spirit,
+.tt-desc .inline-attribute-label.SpiritResist,
+.tt-desc .inline-attribute-label.Slow,
+.tt-desc .inline-attribute-label.Silence { color: #CE90FF; }
+.tt-desc .inline-attribute-label.Heal,
+.tt-desc .inline-attribute-label.Healing,
+.tt-desc .inline-attribute-label.Regen,
+.tt-desc .inline-attribute-label.MoveSpeed,
+.tt-desc .inline-attribute-label.BonusMoveSpeed { color: #00FF99; }
+.tt-desc .inline-attribute-label.Stun { color: #FFFF00; }
 
 /* Stats Box (Important Left + Rows Right) */
 .tt-stats-box {
@@ -865,13 +887,4 @@
 .ab-basic-scale.is-upgraded {
   color: #A8FFC9 !important;
   text-shadow: 0 0 8px rgba(105, 231, 153, 0.35);
-}
-
-.ab-tt-footer {
-  padding: 4px 12px;
-  background: #0D100D;
-  border-top: 1px solid rgba(255, 239, 215, 0.08);
-  font-size: 11px;
-  color: rgba(133, 181, 255, 0.88);
-  text-align: center;
 }

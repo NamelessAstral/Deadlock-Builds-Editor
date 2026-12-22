@@ -1,15 +1,44 @@
 import { createItemCard } from './item-card.js';
 import { createAdvancedController } from './advanced-view.js';
-import { findCacheCategoryIndex } from './advanced-model.js';
+import {
+  ABE_ANY_RE,
+  createEmptyPlan,
+  isCacheCategory,
+  getSkillStateAtLevel,
+  stripAbeMarkersFromDesc,
+  writePlanToBuild,
+} from './advanced-model.js';
 import {
   createBuildStore,
+  groupSkillPlacements,
+  reorderSkillUnlock,
+  reorderSkillUpgrade,
+  swapSkillRows,
+  transferSkillNodeToRow,
+  SKILL_TIER_ORDER,
   PROG_SOULS,
   PROG_POINTS,
+  UNLOCK_SLOTS,
   ULT_SLOT,
   MAX_LEVEL,
   HERO_SORT_LABELS,
   BUILD_SORT_LABELS,
 } from './build-store.js';
+
+function getAllocFromPlaces(places, aid) {
+  const target = Number(aid);
+  let unlocked = false;
+  const upgradedTiers = new Set();
+  for (const p of places || []) {
+    if (Number(p.aid) !== target) continue;
+    if (p.tier === '解锁') unlocked = true;
+    else {
+      const tNum = SKILL_TIER_ORDER[p.tier];
+      if (tNum >= 1 && tNum <= 3) upgradedTiers.add(tNum);
+    }
+  }
+  return { unlocked, upgradedTiers };
+}
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -56,10 +85,45 @@ export function createBuildsController({
   let favDropdownOpen = false;
   let dragModPayload = null;
   let dragModEl = null;
+  let dragModOrigin = null;
+  let dragModPreview = null;
+  let dragModDropped = false;
   let dragCatIndex = -1;
+  let basicSkillDrag = null;
+  let basicSkillRowDrag = null;
+  let justFinishedBasicSkillDrag = false;
   let toastTimer = null;
-  let hoveredSkillState = null; // null | { baseAid: number, displayAid: number }
+  let hoveredSkillState = null; // null | { kind: 'btn'|'cell', baseAid: number, displayAid: number, level?: number }
+  let lastBasicSkillPlaces = [];
   let advancedModeOn = false;
+  let advUiSaveTimer = 0;
+  let lastRenderedBuildsKey = null;
+  let savedBuildsScrollTop = 0;
+  let lastRenderedInspKey = null;
+
+  function schedulePersistAdvancedUi(advCfg, { immediate = false } = {}) {
+    if (!advCfg) return;
+    S.advancedUi = { ...advCfg, enabled: !!advancedModeOn };
+    if (advUiSaveTimer) {
+      clearTimeout(advUiSaveTimer);
+      advUiSaveTimer = 0;
+    }
+    if (immediate) {
+      store.persistUi();
+    } else {
+      advUiSaveTimer = setTimeout(() => {
+        advUiSaveTimer = 0;
+        store.persistUi();
+      }, 250);
+    }
+  }
+
+  function flushPendingUiPersist({ beacon = false } = {}) {
+    if (!advUiSaveTimer) return;
+    clearTimeout(advUiSaveTimer);
+    advUiSaveTimer = 0;
+    store.persistUi({ beacon });
+  }
 
   const advancedCtrl = createAdvancedController({
     store,
@@ -72,12 +136,23 @@ export function createBuildsController({
     askConfirm,
     syncDockSpacer,
     onToggleEditMode: () => toggleEditMode(),
+    onCancelEditMode: () => {
+      if (store.cancelEditMode()) {
+        advancedCtrl.syncPlanFromEntry(store.currentEntry());
+        renderAll();
+        showToast('已取消本次编辑改动', 'info');
+      }
+    },
     onExitAdvanced: () => {
       advancedModeOn = false;
+      schedulePersistAdvancedUi(advancedCtrl.getPersistedConfig(), { immediate: true });
       audio?.playAdvancedOff();
       renderSkillDock();
       renderBuildsCanvas();
       syncShopPickHighlights();
+    },
+    onConfigChange: (advCfg, opts) => {
+      schedulePersistAdvancedUi(advCfg, opts);
     },
     onClearSkillOrder: async () => {
       const e = store.currentEntry();
@@ -90,14 +165,20 @@ export function createBuildsController({
       }
     },
     onPlanCommitted: (entry, { rerenderCanvas = true } = {}) => {
+      const allScrollEl = document.getElementById('allTiersScroll');
+      const prevAllScrollTop = allScrollEl ? allScrollEl.scrollTop : 0;
+      if (entry && entry.build && S.selection.type === 'category' && !store.catsOf(entry.build)[S.selection.ci]) {
+        store.focusBuild();
+      }
       renderStatus();
       if (rerenderCanvas) {
         renderBuildsCanvas();
         renderInspector();
-      } else {
-        syncBuildAxisHighlights();
       }
       syncShopPickHighlights();
+      if (allScrollEl && prevAllScrollTop > 0 && allScrollEl.scrollTop !== prevAllScrollTop) {
+        allScrollEl.scrollTop = prevAllScrollTop;
+      }
     },
     onSourceHighlightPulse: (aid) => {
       applySourceAxisPulse(aid);
@@ -112,16 +193,6 @@ export function createBuildsController({
     const target = aid != null ? Number(aid) : null;
     for (const el of els.shopCanvas.querySelectorAll('.mod-card-outer')) {
       el.classList.toggle('adv-pulse', target != null && Number(el.dataset.id) === target);
-    }
-  }
-
-  function syncBuildAxisHighlights() {
-    if (!els.viewBuilds) return;
-    const e = store.currentEntry();
-    const axisIds = (advancedModeOn && e) ? advancedCtrl.getActiveBranchItemIds(e) : null;
-    for (const el of els.viewBuilds.querySelectorAll('.mod-card-outer')) {
-      const id = Number(el.dataset.id);
-      el.classList.toggle('on-adv-axis', !!(axisIds && axisIds.has(id)));
     }
   }
 
@@ -187,10 +258,117 @@ export function createBuildsController({
   let modalState = null;
 
   function closeModal(val = null) {
-    if (els.modalBackdrop) els.modalBackdrop.hidden = true;
+    if (els.modalBackdrop) {
+      els.modalBackdrop.hidden = true;
+      els.modalBackdrop.querySelector('.bm-dialog')?.classList.remove('help-dialog');
+    }
     const st = modalState;
     modalState = null;
     if (st && st.resolve) st.resolve(val);
+  }
+
+  function openHelpDialog() {
+    if (!els.modalBackdrop) return;
+    modalState = { type: 'help', resolve: null };
+    els.modalBackdrop.querySelector('.bm-dialog')?.classList.add('help-dialog');
+    els.modalTitle.textContent = '使用说明';
+    els.modalCancel.hidden = true;
+    els.modalOk.textContent = '知道了';
+    els.modalOk.disabled = false;
+    els.modalBody.innerHTML = `
+      <div class="help-doc">
+        <div class="help-sec">
+          <div class="help-sec-title">左侧英雄与配装栏</div>
+          <div class="help-list">
+            <div class="help-row">
+              <span class="help-where">配装条目</span>
+              <span class="help-kbd">右键</span>
+              <span class="help-desc">打开操作菜单（复制配装、复制并发送到其他英雄、删除配装）</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">音量百分比</span>
+              <span class="help-kbd">双击</span>
+              <span class="help-desc">直接输入 0–100% 音量（左键喇叭静音，悬停拖滑条）</span>
+            </div>
+          </div>
+        </div>
+        <div class="help-sec">
+          <div class="help-sec-title">商店与出装页</div>
+          <div class="help-list">
+            <div class="help-row">
+              <span class="help-where">装备卡片（高级模式）</span>
+              <span class="help-kbd">右键</span>
+              <span class="help-desc">加入当前激活的购买轴；已在当前轴上则移出</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">全部物品筛选器</span>
+              <span class="help-kbd">左键 / 右键</span>
+              <span class="help-desc">左键单选；右键或 Ctrl + 左键多选叠加</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">编辑撤回 / 重做</span>
+              <span class="help-kbd">Ctrl + Z / Y / Shift + Z</span>
+              <span class="help-desc">编辑模式下撤回与重做（完成编辑后保留记录，取消编辑则抛弃本次记录）</span>
+            </div>
+          </div>
+        </div>
+        <div class="help-sec">
+          <div class="help-sec-title">技能加点（基础表 / 高级模式）</div>
+          <div class="help-list">
+            <div class="help-row">
+              <span class="help-where">左侧技能按钮</span>
+              <span class="help-kbd">左键 / 右键 / 上下拖</span>
+              <span class="help-desc">编辑模式下左键加点、右键退点；上下拖拽可与其他技能互换整行加点（涉及大招仅互换升级，解锁时间不变）</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">解锁 / 升级标记</span>
+              <span class="help-kbd">悬停 / 拖拽</span>
+              <span class="help-desc">悬停查看该节点当时技能状态的详述卡片；编辑模式下起手横拖调时序（合并格拖至 0/2/4 级换解锁位），起手纵拖跨技能同阶互换或自动改点并补解锁</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">合并技能节点</span>
+              <span class="help-kbd">Shift + 拖拽</span>
+              <span class="help-desc">强制拆出升级重排（不触发换解锁位）；同级多阶连升（如 T1+T2）时仅拆出最高阶升级单独移动</span>
+            </div>
+          </div>
+        </div>
+        <div class="help-sec">
+          <div class="help-sec-title">高级编辑器（购买轴画布）</div>
+          <div class="help-list">
+            <div class="help-row">
+              <span class="help-where">轴上装备卡片</span>
+              <span class="help-kbd">左键</span>
+              <span class="help-desc">点击切换分支；编辑模式下按住拖拽可实时重排插入卡片之间、跨分支移动，拖出分支外松手移出</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">轴上装备卡片</span>
+              <span class="help-kbd">右键</span>
+              <span class="help-desc">编辑模式下从购买轴移出装备（不影响出装页）</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">汰换点选模式</span>
+              <span class="help-kbd">左键 / 右键</span>
+              <span class="help-desc">点装备上的汰换图标后，左键点此前已持有的装备绑定为汰换目标；右键任意处退出</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">分支名称</span>
+              <span class="help-kbd">左键</span>
+              <span class="help-desc">编辑模式下单击分支名或铅笔图标重命名</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">画布空白处</span>
+              <span class="help-kbd">左键 / 滚轮</span>
+              <span class="help-desc">左键拖拽平移画布；滚轮缩放整体元素大小；Alt + 滚轮缩放魂魄轴比例尺</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">顶栏「元素缩放」</span>
+              <span class="help-kbd">左键 / 双击</span>
+              <span class="help-desc">单击某项标签重置该项为 100%；双击百分比直接输入数值</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    els.modalBackdrop.hidden = false;
   }
 
   function askConfirm(text, title = '确认') {
@@ -582,6 +760,18 @@ export function createBuildsController({
 
   function refreshHoveredAbilityTooltip(entry) {
     if (!abilityTooltip || !hoveredSkillState || !S.skillDockOpen || !entry || advancedModeOn) return;
+    if (hoveredSkillState.kind === 'cell') {
+      const { baseAid, level } = hoveredSkillState;
+      const detail = skillDetailsMap && skillDetailsMap[String(baseAid)];
+      const cellEl = els.skillDockPanel && els.skillDockPanel.querySelector(`.pk-cell[data-skill-node-aid="${baseAid}"][data-skill-node-level="${level}"]`);
+      if (!detail || !cellEl) {
+        abilityTooltip.hide();
+        return;
+      }
+      const snapState = getSkillStateAtLevel(lastBasicSkillPlaces, baseAid, level);
+      abilityTooltip.show(detail, cellEl, els.skillDockPanel.getBoundingClientRect(), snapState, { centerAnchor: true });
+      return;
+    }
     const { baseAid, displayAid } = hoveredSkillState;
     const detail = skillDetailsMap && skillDetailsMap[String(displayAid)];
     const btn = els.skillDockPanel && els.skillDockPanel.querySelector(`.skill-btn[data-skill="${baseAid}"]`);
@@ -610,6 +800,7 @@ export function createBuildsController({
     if (!S.skillDockOpen) {
       hoveredSkillState = null;
       if (abilityTooltip) abilityTooltip.hide();
+      advancedCtrl.hideCrosshair?.();
     }
     renderSkillDock();
     if (!S.skillDockOpen && window.scrollY > 0) {
@@ -617,10 +808,12 @@ export function createBuildsController({
     }
   }
 
-  function renderSkillDock() {
+  function renderSkillDock({ overridePlaces = null, draggingSkill = null } = {}) {
     const e = store.currentEntry();
     const ch = (e && e.parsed && e.build) ? store.changesOf(e.build) : [];
     const hasValidBuild = !!(e && e.parsed && e.build);
+    const prevAoWrap = els.skillDockPanel ? els.skillDockPanel.querySelector('.ao-wrap') : null;
+    const prevAoScrollLeft = prevAoWrap ? prevAoWrap.scrollLeft : 0;
 
     if (els.skillDock) {
       els.skillDock.hidden = !S.model;
@@ -646,6 +839,7 @@ export function createBuildsController({
 
     if (advancedModeOn) {
       hoveredSkillState = null;
+      lastBasicSkillPlaces = [];
       abilityTooltip?.hide();
       tooltip?.hide();
       advancedCtrl.render(e);
@@ -655,12 +849,14 @@ export function createBuildsController({
     advancedCtrl.clearAdvancedPanelStyle(els.skillDockPanel);
 
     if (!hasValidBuild) {
+      lastBasicSkillPlaces = [];
       els.skillDockPanel.innerHTML = `<div class="bm-empty">${e ? '当前配装为只读损坏条目，无法编辑技能加点。' : '尚未选择配装。'}</div>`;
       syncDockSpacer();
       return;
     }
 
-    const places = store.computePlacements(e, ch);
+    const places = overridePlaces || store.computePlacements(e, ch);
+    if (!overridePlaces) lastBasicSkillPlaces = places;
     const skills = store.heroSkills(e.heroId);
     const rows = skills.slice();
     for (const c of ch) {
@@ -684,7 +880,7 @@ export function createBuildsController({
 
       const out = [];
       out.push('<div class="ao-wrap"><table class="ao2"><thead>');
-      out.push(`<tr class="ref ref-souls"><th class="rowh"><div class="ao-rowh-inner"><button type="button" class="b-btn sm sd-tool-btn ${S.editMode ? 'active' : 'primary'}" data-dock-act="toggle-edit-mode" title="切换编辑模式与预览模式">${S.editMode ? '退出编辑' : '编辑出装'}</button><span class="ao-soul-label"><span class="ao-soul-ico-wrap" aria-hidden="true"><span class="ao-soul-ico"></span></span><span>魂魄</span></span></div></th>`);
+      out.push(`<tr class="ref ref-souls"><th class="rowh"><div class="ao-rowh-inner"><span class="ao-rowh-edit-wrap"><button type="button" class="b-btn sm sd-tool-btn ${S.editMode ? 'active' : 'primary'}" data-dock-act="toggle-edit-mode" title="切换编辑模式与预览模式">${S.editMode ? '完成编辑' : '编辑出装'}</button>${S.editMode ? '<button type="button" class="b-btn sm sd-tool-btn b-btn-cancel-edit ao-rowh-cancel-float" data-dock-act="cancel-edit-mode" title="放弃本次进入编辑模式后的所有改动并退出编辑">取消编辑</button>' : ''}</span><span class="ao-soul-label"><span class="ao-soul-ico-wrap" aria-hidden="true"><span class="ao-soul-ico"></span></span><span>魂魄</span></span></div></th>`);
       for (let L = 0; L <= maxL; L++) out.push(`<th class="ao-soul-num">${esc(PROG_SOULS[L] || '')}</th>`);
       out.push(`</tr><tr class="ref ref-boon"><th class="rowh"><div class="ao-rowh-inner"><button type="button" class="b-btn sm sd-tool-btn sd-adv-btn${advancedModeOn ? ' active' : ''}" data-dock-act="advanced" aria-pressed="${advancedModeOn ? 'true' : 'false'}" title="切换高级模式">高级模式</button><span class="ao-rowh-label">恩赐等级</span></div></th>`);
       for (let L = 0; L <= maxL; L++) out.push(`<th class="ao-boon-num">${L}</th>`);
@@ -701,13 +897,13 @@ export function createBuildsController({
       out.push('</tr></thead><tbody>');
 
       const clsOf = { '解锁': 'unlock', T1: 't1', T2: 't2', T3: 't3' };
-      const COST = { T1: 1, T2: 2, T3: 5 };
+      const groupedPlaces = groupSkillPlacements(places);
 
       rows.forEach((s, rowIdx) => {
         const aid = Number(s.abilityId);
         const detail = skillDetailsMap && skillDetailsMap[String(aid)];
         const icoPath = store.getSkillIcon(aid) || (detail && detail.icon);
-        const alloc = store.getSkillAllocatedState(e, aid);
+        const alloc = getAllocFromPlaces(places, aid);
         const frameTier = Math.min(3, alloc.upgradedTiers.size);
         const isPassive = !!(detail && detail.isPassive);
         const frameFile = isPassive
@@ -721,7 +917,10 @@ export function createBuildsController({
         ].join('');
 
         const subAb = detail && detail.subAbility;
-        out.push(`<tr><td class="rowh"><button type="button" class="skill-btn${alloc.unlocked ? ' unlocked' : ''}" data-skill="${esc(aid)}" data-slot="${rowIdx}">`);
+        const isRowSrc = !!(draggingSkill && draggingSkill.sourceRowAid === aid);
+        const isRowTarget = !!(draggingSkill && draggingSkill.dropTargetAid === aid);
+        const trCls = `${isRowSrc ? 'is-drag-row-source' : ''}${isRowTarget ? ' is-drop-row-target' : ''}`.trim();
+        out.push(`<tr${trCls ? ` class="${trCls}"` : ''}><td class="rowh"><button type="button" class="skill-btn${alloc.unlocked ? ' unlocked' : ''}" data-skill="${esc(aid)}" data-slot="${rowIdx}">`);
         out.push(`<span class="sk-frame${alloc.unlocked ? ' unlocked' : ''}${subAb ? ' has-sub' : ''}">`);
         out.push(`<span class="sk-frame-bg" style="-webkit-mask-image:url('${frameFile}');mask-image:url('${frameFile}');"></span>`);
         out.push(`<span class="sk-frame-border"></span>`);
@@ -738,21 +937,35 @@ export function createBuildsController({
         out.push(`<span class="sk-meta"><span class="sk-name">${esc(s.name || aid)}</span><span class="sk-pips">${pipsHtml}</span></span>`);
         out.push(`</button></td>`);
 
-        const cells = {};
-        for (const x of places) {
-          if (Number(x.aid) === aid) cells[x.level] = x.tier;
+        const cellByLevel = new Map();
+        for (const g of groupedPlaces) {
+          if (Number(g.aid) === aid) cellByLevel.set(g.level, g);
         }
         for (let L = 0; L <= maxL; L++) {
-          const t = cells[L];
-          if (!t) {
+          const g = cellByLevel.get(L);
+          if (!g) {
             out.push('<td></td>');
             continue;
           }
-          const cls = clsOf[t] || '';
-          const inner = t === '解锁'
-            ? '<span class="pk-cell unlock"><i class="pt-ico"></i></span>'
-            : `<span class="pk-cell up"><i class="pt-ico"></i><b>${COST[t] || ''}</b></span>`;
-          out.push(`<td class="${cls}">${inner}</td>`);
+          const tip = esc(g.tooltipText);
+          const nodeAttrs = `data-skill-node-aid="${esc(aid)}" data-skill-node-level="${L}"`;
+          const isMovable = S.editMode && !(g.kind === 'unlock' && store.isUltSkill(e, aid));
+          const isDragPreview = !!(
+            draggingSkill
+            && draggingSkill.aid != null
+            && draggingSkill.aid === aid
+            && Array.isArray(draggingSkill.tiers)
+            && g.tiers.some((t) => draggingSkill.tiers.includes(t))
+          );
+          const cellExtraCls = `${isMovable ? ' is-draggable' : ''}${isDragPreview ? ' is-drag-preview' : ''}`;
+          if (g.kind === 'unlock') {
+            out.push(`<td class="unlock"><span class="pk-cell unlock${cellExtraCls}" ${nodeAttrs} title="${tip}"><i class="pt-ico"></i></span></td>`);
+          } else if (g.kind === 'unlock-up') {
+            out.push(`<td class="unlock-up"><span class="pk-cell unlock-up${cellExtraCls}" ${nodeAttrs} title="${tip}"><i class="pt-ico"></i><b>${g.totalCost}</b></span></td>`);
+          } else {
+            const cls = clsOf[g.upgradeTiers[g.upgradeTiers.length - 1]] || 'up';
+            out.push(`<td class="${cls}"><span class="pk-cell up${cellExtraCls}" ${nodeAttrs} title="${tip}"><i class="pt-ico"></i><b>${g.totalCost}</b></span></td>`);
+          }
         }
         out.push('</tr>');
       });
@@ -761,9 +974,42 @@ export function createBuildsController({
     }
 
     els.skillDockPanel.innerHTML = tableHtml;
+    if (prevAoScrollLeft > 0) {
+      const nextAoWrap = els.skillDockPanel.querySelector('.ao-wrap');
+      if (nextAoWrap) nextAoWrap.scrollLeft = prevAoScrollLeft;
+    }
 
     syncDockSpacer();
-    refreshHoveredAbilityTooltip(e);
+    if (!draggingSkill) refreshHoveredAbilityTooltip(e);
+  }
+
+  const CAT_DESC_LINE_H = 18;
+  function applyCategoryBoxMetrics(catEl, cat) {
+    if (!catEl || !cat) return;
+    const mods = store.modsOf(cat);
+    const rawW = Number(cat.width);
+    const colW = Number.isFinite(rawW) && rawW >= 80
+      ? Math.max(100, rawW)
+      : Math.max(100, Math.min(12, Math.max(1, mods.length)) * 82 + 12);
+    const rawH = Number(cat.height);
+    const colH = Number.isFinite(rawH) && rawH >= 40
+      ? Math.max(60, rawH)
+      : 164.25;
+    catEl.style.width = `${colW}px`;
+    catEl.style.minHeight = `${colH}px`;
+
+    // 计算装备区所需高度：空类别占 0；有装备时按卡片外框宽 81.5px、高 120px + 容器上下 padding 8px 计算
+    let modsH = 0;
+    if (mods.length > 0) {
+      const innerW = Math.max(82, colW - 12);
+      const cols = Math.max(1, Math.floor((innerW + 0.5) / 81.5));
+      const rows = Math.ceil(mods.length / cols);
+      modsH = rows * 120 + 8;
+    }
+    // 顶栏可用高度 = 框体高度 - 上下边框 4px - 装备区高度（至少保留 32px 单行顶栏）
+    const availHdrH = Math.max(32, colH - 4 - modsH);
+    const maxLines = Math.max(1, Math.floor((availHdrH - 8) / CAT_DESC_LINE_H));
+    catEl.style.setProperty('--desc-lines', String(maxLines));
   }
 
   function renderBuildsCanvas() {
@@ -771,6 +1017,13 @@ export function createBuildsController({
     if (!viewEl) return;
 
     const e = store.currentEntry();
+    if (!e || e.key !== lastRenderedBuildsKey) {
+      savedBuildsScrollTop = 0;
+      lastRenderedBuildsKey = e ? e.key : null;
+    } else if (!viewEl.hidden) {
+      const oldContainer = viewEl.querySelector('#buildCatContainer');
+      if (oldContainer) savedBuildsScrollTop = oldContainer.scrollTop;
+    }
     viewEl.classList.toggle('editing-builds', !!(e && e.parsed && S.editMode));
 
     if (!S.model) {
@@ -779,16 +1032,7 @@ export function createBuildsController({
     }
 
     if (!e) {
-      viewEl.innerHTML = `
-        <div class="build-header">
-          <div class="build-header-left">
-            <span class="build-header-name">尚未选择配装</span>
-          </div>
-          <div class="build-header-actions">
-            <button type="button" class="b-btn primary" data-act="new-build">+ 新建配装</button>
-          </div>
-        </div>
-        <div class="build-empty-state">请在左侧选择一条英雄配装，或点击右上角「+ 新建配装」开始创建。</div>`;
+      viewEl.innerHTML = '';
       return;
     }
 
@@ -805,7 +1049,7 @@ export function createBuildsController({
         ${S.editMode ? '<button type="button" class="b-btn" data-act="compact-all" title="按装备数量整理全部类别尺寸">整理尺寸</button>' : ''}
         ${S.editMode ? '<button type="button" class="b-btn primary" data-act="cat-add">+ 添加类别</button>' : ''}
         ${S.editMode ? '<button type="button" class="b-btn b-btn-cancel-edit" data-act="cancel-edit-mode" title="放弃本次进入编辑模式后的所有改动并退出编辑">取消编辑</button>' : ''}
-        <button type="button" class="b-btn b-btn-edit-toggle ${S.editMode ? 'active' : 'primary'}" data-act="toggle-edit-mode" title="切换编辑模式与预览模式">${S.editMode ? '退出编辑' : '编辑出装'}</button>`
+        <button type="button" class="b-btn b-btn-edit-toggle ${S.editMode ? 'active' : 'primary'}" data-act="toggle-edit-mode" title="切换编辑模式与预览模式">${S.editMode ? '完成编辑' : '编辑出装'}</button>`
       : `<button type="button" class="b-btn danger" data-act="delete-cur-build">删除此只读配装</button>`;
 
     const headerHtml = `
@@ -843,7 +1087,6 @@ export function createBuildsController({
     }
 
     let cardSeq = 0;
-    const axisIds = advancedModeOn ? advancedCtrl.getActiveBranchItemIds(e) : null;
     cats.forEach((cat, ci) => {
       const mods = store.modsOf(cat);
       const isFocusedCat = S.editMode && S.selection.type === 'category' && S.selection.ci === ci;
@@ -851,19 +1094,10 @@ export function createBuildsController({
       catEl.className = 'build-cat' + (cat.optional ? ' optional' : '') + (isFocusedCat ? ' focused' : '');
       catEl.dataset.ci = String(ci);
 
-      const rawW = Number(cat.width);
-      const colW = Number.isFinite(rawW) && rawW >= 80
-        ? Math.max(100, rawW)
-        : Math.max(100, Math.min(12, Math.max(1, mods.length)) * 82 + 12);
-      catEl.style.width = `${colW}px`;
-      const rawH = Number(cat.height);
-      const colH = Number.isFinite(rawH) && rawH >= 40
-        ? Math.max(60, rawH)
-        : 164.25;
-      catEl.style.minHeight = `${colH}px`;
+      applyCategoryBoxMetrics(catEl, cat);
 
       const hdr = document.createElement('div');
-      const dispCatDesc = String(cat.description || '').replace(/\r?\n?<<ABE1:[A-Za-z0-9_-]+>>/g, '').trim();
+      const dispCatDesc = stripAbeMarkersFromDesc(cat.description);
       hdr.className = 'build-cat-hdr' + (dispCatDesc ? ' has-desc' : '');
       const dispCatName = store.displayCategoryName(cat.name);
       hdr.innerHTML = `
@@ -885,7 +1119,7 @@ export function createBuildsController({
       }
 
       const modsWrap = document.createElement('div');
-      modsWrap.className = 'build-cat-mods';
+      modsWrap.className = 'build-cat-mods' + (mods.length === 0 ? ' is-empty' : '');
       mods.forEach((mod, mi) => {
         const shopItem = itemById.get(String(mod.ability_id));
         const isFocusedMod = S.editMode && S.selection.type === 'mod' && S.selection.ci === ci && S.selection.mi === mi;
@@ -896,9 +1130,6 @@ export function createBuildsController({
         entryWrap.draggable = S.editMode;
 
         const cardEl = shopItem ? createItemCard(shopItem, cardSeq++, { showTier: true }) : renderUnknownCard(mod);
-        if (shopItem && axisIds && axisIds.has(Number(shopItem.id))) {
-          cardEl.classList.add('on-adv-axis');
-        }
         entryWrap.appendChild(cardEl);
 
         if (mod.imbue_target_ability_id) {
@@ -920,6 +1151,7 @@ export function createBuildsController({
 
         if (shopItem) {
           entryWrap.addEventListener('mouseenter', () => {
+            if (dragModPayload || dragCatIndex >= 0) return;
             const buildMeta = buildModMetaForTooltip(e, mod);
             tooltip.show(shopItem, cardEl, buildMeta);
             audio?.playCardHover(shopItem.category, audio?.panFromElement(cardEl, els.shopCanvas));
@@ -949,6 +1181,9 @@ export function createBuildsController({
 
       container.appendChild(catEl);
     });
+    if (savedBuildsScrollTop > 0) {
+      container.scrollTop = savedBuildsScrollTop;
+    }
   }
 
   // ---- Right Collapsible Build Inspector ----
@@ -973,6 +1208,9 @@ export function createBuildsController({
   function renderInspector() {
     if (!els.inspectorBody) return;
     const e = store.currentEntry();
+    const sameInspEntry = !!(e && e.key === lastRenderedInspKey);
+    const prevInspScroll = sameInspEntry ? els.inspectorBody.scrollTop : 0;
+    lastRenderedInspKey = e ? e.key : null;
     if (!e || !e.parsed || !e.build) {
       els.inspectorBody.innerHTML = `
         <div class="insp-section">
@@ -1104,6 +1342,9 @@ export function createBuildsController({
 
     els.inspectorBody.innerHTML = sections.join('');
     autoGrowInspectorTextareas();
+    if (sameInspEntry && prevInspScroll > 0) {
+      els.inspectorBody.scrollTop = prevInspScroll;
+    }
   }
 
   // ---- Shop Picking Mode Bridge & Hero Item Restrictions ----
@@ -1176,14 +1417,12 @@ export function createBuildsController({
     }
 
     const used = (isPicking && e) ? store.usedItemMap(e) : new Map();
-    const axisIds = (advancedModeOn && e) ? advancedCtrl.getActiveBranchItemIds(e) : null;
     for (const scopeSelector of ['#viewAll .mod-card-outer', '#viewCategory .mod-card-outer']) {
       for (const el of els.shopCanvas.querySelectorAll(scopeSelector)) {
         const id = Number(el.dataset.id);
         const shopItem = itemById.get(String(id));
         const heroDisabled = hasHero && isItemDisabledForHero(e, shopItem);
         el.classList.toggle('hero-disabled', heroDisabled);
-        el.classList.toggle('on-adv-axis', !!(axisIds && axisIds.has(id)));
 
         const where = isPicking ? used.get(id) : null;
         const inTarget = !!(where && where.ci === pm.ci);
@@ -1223,14 +1462,19 @@ export function createBuildsController({
       const used = store.usedItemMap(e);
       const where = used.get(Number(item.id));
       if (where) {
+        const whereCat = store.catsOf(e.build)[where.ci];
+        const pmCat = store.catsOf(e.build)[pm.ci];
         const syncRes = advancedCtrl.removeAidFromBuildSync(e, item.id);
         if (!syncRes.ok) {
           showToast(syncRes.message, 'err', 3600);
           return true;
         }
-        store.removeModFromCategory(e, where.ci, where.mi);
+        const liveWhereCi = store.catsOf(e.build).indexOf(whereCat);
+        if (liveWhereCi >= 0) {
+          store.removeModFromCategory(e, liveWhereCi, where.mi);
+        }
         audio?.playModActivate(item);
-        if (where.ci === pm.ci) {
+        if (whereCat === pmCat) {
           showToast(`已从当前类别移出「${item.name}」`);
         } else {
           showToast(`已从「${where.catName}」类别移除此装备`);
@@ -1457,9 +1701,30 @@ export function createBuildsController({
     });
   }
 
-  async function reloadFrom(file = '', { playSound = false } = {}) {
+  async function reloadFrom(file = '', { playSound = false, preserveCurrent = false } = {}) {
+    const prevEntry = preserveCurrent ? store.currentEntry() : null;
+    const prevMatch = prevEntry
+      ? { buildId: Number(prevEntry.buildId), heroId: Number(prevEntry.heroId) }
+      : null;
+    const prevDockOpen = preserveCurrent ? !!S.skillDockOpen : false;
+    const prevAdvMode = preserveCurrent ? !!advancedModeOn : false;
     try {
+      flushPendingUiPersist();
       await store.loadFile(file);
+      if (S.advancedUi) {
+        advancedModeOn = S.advancedUi.enabled === true;
+        advancedCtrl.applyPersistedConfig(S.advancedUi);
+      }
+      if (prevMatch) {
+        const matched = store.visibleEntries().find(
+          (e) => Number(e.buildId) === prevMatch.buildId && Number(e.heroId) === prevMatch.heroId
+        );
+        if (matched) {
+          store.selectEntry(matched.key);
+          S.skillDockOpen = prevDockOpen;
+          if (prevDockOpen) advancedModeOn = prevAdvMode;
+        }
+      }
       if (playSound) audio?.playFileOpen();
       favDropdownOpen = false;
       advancedCtrl.syncPlanFromEntry(store.currentEntry());
@@ -1491,11 +1756,66 @@ export function createBuildsController({
     });
 
     // Global keydown & context dismissal
+    const isTextEditingTarget = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      if (el.isContentEditable) return true;
+      const tag = el.tagName;
+      if (tag === 'TEXTAREA') return !el.readOnly && !el.disabled;
+      if (tag === 'INPUT') {
+        const type = String(el.type || 'text').toLowerCase();
+        return ['text', 'search', 'number', 'url', 'email', 'password', 'tel'].includes(type) && !el.readOnly && !el.disabled;
+      }
+      return false;
+    };
+
     document.addEventListener('keydown', (ev) => {
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
-        ev.preventDefault();
-        handleSave();
-        return;
+      if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.isComposing) {
+        const k = ev.key.toLowerCase();
+        if (k === 's') {
+          ev.preventDefault();
+          handleSave();
+          return;
+        }
+        const isUndo = k === 'z' && !ev.shiftKey;
+        const isRedo = (k === 'y' && !ev.shiftKey) || (k === 'z' && ev.shiftKey);
+        if (isUndo || isRedo) {
+          if (els.modalBackdrop && !els.modalBackdrop.hidden) return;
+          if (els.tagPickerModal && !els.tagPickerModal.hidden) return;
+          if (isTextEditingTarget(ev.target) || isTextEditingTarget(document.activeElement)) return;
+          const e = store.currentEntry();
+          if (!e || !e.parsed || !e.build) return;
+          if (!S.editMode) {
+            if (isUndo && store.canUndo(e)) {
+              ev.preventDefault();
+              showToast('当前为预览模式，请先点击「编辑出装」后再撤回', 'info', 2800);
+            } else if (isRedo && store.canRedo(e)) {
+              ev.preventDefault();
+              showToast('当前为预览模式，请先点击「编辑出装」后再重做', 'info', 2800);
+            }
+            return;
+          }
+          ev.preventDefault();
+          if (isUndo) {
+            if (store.undo()) {
+              tooltip.hide();
+              abilityTooltip.hide();
+              advancedCtrl.syncPlanFromEntry(store.currentEntry());
+              renderAll();
+              showToast('已撤回', 'info', 1400);
+            } else {
+              showToast('没有可撤回的操作', 'info', 1600);
+            }
+          } else if (store.redo()) {
+            tooltip.hide();
+            abilityTooltip.hide();
+            advancedCtrl.syncPlanFromEntry(store.currentEntry());
+            renderAll();
+            showToast('已重做', 'info', 1400);
+          } else {
+            showToast('没有可重做的操作', 'info', 1600);
+          }
+          return;
+        }
       }
       if (ev.key === 'Escape') {
         if (els.modalBackdrop && !els.modalBackdrop.hidden) { closeModal(false); return; }
@@ -1518,7 +1838,11 @@ export function createBuildsController({
       }
     });
     window.addEventListener('blur', closeContextMenu);
+    window.addEventListener('pagehide', () => {
+      flushPendingUiPersist({ beacon: true });
+    });
     window.addEventListener('beforeunload', (ev) => {
+      flushPendingUiPersist({ beacon: true });
       if (S.dirty) {
         ev.preventDefault();
         ev.returnValue = '';
@@ -1529,10 +1853,11 @@ export function createBuildsController({
     els.pickFileBtn?.addEventListener('click', handleOpenFileDialog);
     els.reloadBtn?.addEventListener('click', async () => {
       if (S.dirty && !(await askConfirm('确定重新加载并丢弃所有未保存的修改？', '重新加载'))) return;
-      reloadFrom((S.model && S.model.file) || '', { playSound: true });
+      reloadFrom((S.model && S.model.file) || '', { playSound: true, preserveCurrent: true });
     });
     els.saveBtn?.addEventListener('click', handleSave);
     els.backupDirBtn?.addEventListener('click', handlePickBackupDir);
+    els.helpBtn?.addEventListener('click', openHelpDialog);
 
     // Sidebars collapse/expand
     els.sideToggle?.addEventListener('click', () => {
@@ -1615,6 +1940,11 @@ export function createBuildsController({
     });
 
     // Center Builds canvas interactions
+    els.viewBuilds?.addEventListener('scroll', (ev) => {
+      if (ev.target && ev.target.id === 'buildCatContainer') {
+        savedBuildsScrollTop = ev.target.scrollTop;
+      }
+    }, true);
     els.viewBuilds?.addEventListener('click', async (ev) => {
       const e = store.currentEntry();
 
@@ -1674,8 +2004,14 @@ export function createBuildsController({
           const ci = Number(actEl.dataset.ci);
           const cats = store.catsOf(e.build);
           const cat = cats[ci];
-          const isCacheCat = ci === findCacheCategoryIndex(cats);
-          const ok = await askConfirm(`确定删除类别「${store.displayCategoryName(cat && cat.name) || '未命名'}」（含 ${(cat && store.modsOf(cat).length) || 0} 件装备）？`, '删除类别');
+          const isCacheCat = isCacheCategory(cat);
+          const hadAbeData = !!(cat && ABE_ANY_RE.test(String(cat.description || '')));
+          const dispName = store.displayCategoryName(cat && cat.name) || '未命名';
+          const modCount = (cat && store.modsOf(cat).length) || 0;
+          const confirmMsg = hadAbeData
+            ? `删除该 Cache 类别将同时清空高级编辑器路线数据，确定删除「${dispName}」（含 ${modCount} 件装备）？`
+            : `确定删除类别「${dispName}」（含 ${modCount} 件装备）？`;
+          const ok = await askConfirm(confirmMsg, '删除类别');
           if (!ok) return;
           if (!isCacheCat && cat) {
             for (const m of store.modsOf(cat)) {
@@ -1686,8 +2022,16 @@ export function createBuildsController({
               }
             }
           }
-          store.deleteCategory(e, ci);
-          if (isCacheCat) advancedCtrl.syncPlanFromEntry(e);
+          const liveCi = store.catsOf(e.build).indexOf(cat);
+          if (liveCi >= 0) {
+            store.deleteCategory(e, liveCi);
+          }
+          if (isCacheCat) {
+            if (hadAbeData) {
+              writePlanToBuild(e.build, createEmptyPlan());
+            }
+            advancedCtrl.syncPlanFromEntry(e);
+          }
           renderAll();
           return;
         }
@@ -1727,14 +2071,60 @@ export function createBuildsController({
       }
     });
 
-    // Drag & drop for mod cards and categories
+    // Drag & drop for mod cards and categories (with live-preview rearranging & remove SFX)
+    const syncCatWrapEmptyState = (wrapEl) => {
+      if (!wrapEl) return;
+      wrapEl.classList.toggle('is-empty', !wrapEl.querySelector('.build-mod-entry'));
+    };
+
+    const restoreDraggedModToOrigin = () => {
+      if (!dragModEl || !dragModOrigin || !dragModOrigin.parent) return;
+      const oldParent = dragModEl.parentElement;
+      const { parent, nextSibling } = dragModOrigin;
+      if (dragModEl.parentElement !== parent || dragModEl.nextSibling !== nextSibling) {
+        parent.insertBefore(dragModEl, (nextSibling && nextSibling.parentElement === parent) ? nextSibling : null);
+        syncCatWrapEmptyState(oldParent);
+        syncCatWrapEmptyState(parent);
+      }
+      dragModPreview = null;
+    };
+
+    const computeCatInsertIdx = (targetCat, targetModsWrap, targetMod, clientX, clientY) => {
+      if (!targetModsWrap) return 0;
+      if (targetMod && targetMod === dragModEl) return null;
+      const others = Array.from(targetModsWrap.querySelectorAll('.build-mod-entry')).filter((el) => el !== dragModEl);
+      if (!others.length) return 0;
+      if (targetMod) {
+        const rect = targetMod.getBoundingClientRect();
+        const idx = others.indexOf(targetMod);
+        if (idx >= 0) {
+          return clientX >= (rect.left + rect.width * 0.5) ? idx + 1 : idx;
+        }
+      }
+      for (let i = 0; i < others.length; i++) {
+        const r = others[i].getBoundingClientRect();
+        if (clientY < r.top || (clientY <= r.bottom && clientX < (r.left + r.width * 0.5))) {
+          return i;
+        }
+      }
+      void targetCat;
+      return others.length;
+    };
+
+    const resetModDragState = () => {
+      dragModPayload = null;
+      dragModEl = null;
+      dragModOrigin = null;
+      dragModPreview = null;
+      dragModDropped = false;
+    };
+
     els.viewBuilds?.addEventListener('dragstart', (ev) => {
       if (!S.editMode) { ev.preventDefault(); return; }
       const catDrag = ev.target.closest('[data-cat-drag]');
       if (catDrag) {
         dragCatIndex = Number(catDrag.dataset.catDrag);
-        dragModPayload = null;
-        dragModEl = null;
+        resetModDragState();
         tooltip.hide();
         clearRelationHighlight();
         ev.dataTransfer.effectAllowed = 'move';
@@ -1745,6 +2135,9 @@ export function createBuildsController({
       if (modEl) {
         dragModPayload = { ci: Number(modEl.dataset.ci), mi: Number(modEl.dataset.mi) };
         dragModEl = modEl;
+        dragModOrigin = { parent: modEl.parentElement, nextSibling: modEl.nextSibling };
+        dragModPreview = { toCi: dragModPayload.ci, insertIdx: dragModPayload.mi };
+        dragModDropped = false;
         dragCatIndex = -1;
         tooltip.hide();
         clearRelationHighlight();
@@ -1755,12 +2148,13 @@ export function createBuildsController({
     });
 
     els.viewBuilds?.addEventListener('dragend', () => {
-      dragModPayload = null;
-      dragModEl = null;
+      const needRestore = !!(dragModPayload && !dragModDropped);
+      resetModDragState();
       dragCatIndex = -1;
       for (const el of els.viewBuilds.querySelectorAll('.drag-over, .dragging, .dragging-remove')) {
         el.classList.remove('drag-over', 'dragging', 'dragging-remove');
       }
+      if (needRestore) renderBuildsCanvas();
     });
 
     els.viewBuilds?.addEventListener('dragover', (ev) => {
@@ -1773,14 +2167,29 @@ export function createBuildsController({
         if (catTarget) catTarget.classList.add('drag-over');
         return;
       }
-      if (dragModPayload) {
+      if (dragModPayload && dragModEl) {
         const targetMod = ev.target.closest('.build-mod-entry');
         const targetCat = ev.target.closest('.build-cat');
-        if (!targetMod && !targetCat) return;
+        if (!targetCat) return;
         ev.preventDefault();
-        if (dragModEl) dragModEl.classList.remove('dragging-remove');
+        ev.stopPropagation();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+        dragModEl.classList.remove('dragging-remove');
         for (const el of els.viewBuilds.querySelectorAll('.drag-over')) el.classList.remove('drag-over');
-        (targetMod || targetCat).classList.add('drag-over');
+        targetCat.classList.add('drag-over');
+
+        const toCi = Number(targetCat.dataset.ci);
+        const targetModsWrap = targetCat.querySelector('.build-cat-mods');
+        const insertIdx = computeCatInsertIdx(targetCat, targetModsWrap, targetMod, ev.clientX, ev.clientY);
+        if (insertIdx == null) return;
+        if (dragModPreview && dragModPreview.toCi === toCi && dragModPreview.insertIdx === insertIdx) return;
+
+        const oldParent = dragModEl.parentElement;
+        const others = Array.from(targetModsWrap.querySelectorAll('.build-mod-entry')).filter((el) => el !== dragModEl);
+        targetModsWrap.insertBefore(dragModEl, others[insertIdx] || null);
+        syncCatWrapEmptyState(oldParent);
+        syncCatWrapEmptyState(targetModsWrap);
+        dragModPreview = { toCi, insertIdx };
       }
     });
 
@@ -1809,20 +2218,28 @@ export function createBuildsController({
         return;
       }
       if (dragModPayload) {
-        const payload = dragModPayload;
-        const targetMod = ev.target.closest('.build-mod-entry');
         const targetCat = ev.target.closest('.build-cat');
-        if (targetMod || targetCat) {
+        if (targetCat) {
           ev.preventDefault();
-          dragModPayload = null;
-          dragModEl = null;
+          ev.stopPropagation();
+          const payload = dragModPayload;
+          const preview = dragModPreview || { toCi: Number(targetCat.dataset.ci), insertIdx: null };
+          dragModDropped = true;
           clearDragClasses();
-          const moved = targetMod
-            ? store.moveMod(e, payload.ci, payload.mi, Number(targetMod.dataset.ci), Number(targetMod.dataset.mi), { beforeTarget: true })
-            : store.moveMod(e, payload.ci, payload.mi, Number(targetCat.dataset.ci), null);
+          const moved = store.moveMod(
+            e,
+            payload.ci,
+            payload.mi,
+            preview.toCi,
+            preview.insertIdx,
+            preview.insertIdx != null ? { exactIndex: true } : {},
+          );
+          resetModDragState();
           if (moved) {
             expandInspectorIfCollapsed();
             renderAll();
+          } else {
+            renderBuildsCanvas();
           }
         }
       }
@@ -1839,6 +2256,7 @@ export function createBuildsController({
       if (els.viewBuilds) {
         for (const el of els.viewBuilds.querySelectorAll('.drag-over')) el.classList.remove('drag-over');
       }
+      restoreDraggedModToOrigin();
       if (dragModEl) dragModEl.classList.add('dragging-remove');
     });
 
@@ -1847,8 +2265,8 @@ export function createBuildsController({
       if (ev.target && ev.target.closest && ev.target.closest('.build-cat')) return;
       ev.preventDefault();
       const payload = dragModPayload;
-      dragModPayload = null;
-      dragModEl = null;
+      dragModDropped = true;
+      resetModDragState();
       if (els.viewBuilds) {
         for (const el of els.viewBuilds.querySelectorAll('.drag-over, .dragging, .dragging-remove')) {
           el.classList.remove('drag-over', 'dragging', 'dragging-remove');
@@ -1862,10 +2280,15 @@ export function createBuildsController({
       const syncRes = advancedCtrl.removeAidFromBuildSync(e, mod.ability_id);
       if (!syncRes.ok) {
         showToast(syncRes.message, 'err', 3600);
+        renderBuildsCanvas();
         return;
       }
       const shopItem = itemById.get(String(mod.ability_id));
-      store.removeModFromCategory(e, payload.ci, payload.mi);
+      const liveCi = store.catsOf(e.build).indexOf(cat);
+      if (liveCi >= 0) {
+        store.removeModFromCategory(e, liveCi, payload.mi);
+      }
+      audio?.playQuickbuyRemove();
       renderAll();
       showToast(`已移出「${shopItem ? shopItem.name : ('#' + mod.ability_id)}」`);
     });
@@ -1887,7 +2310,9 @@ export function createBuildsController({
       const startX = ev.clientX;
       const startY = ev.clientY;
       const startW = catEl.offsetWidth || Number(cat.width) || 328;
-      const startH = catEl.offsetHeight || Number(cat.height) || 164;
+      const startH = (Number.isFinite(Number(cat.height)) && Number(cat.height) >= 40)
+        ? Math.max(60, Number(cat.height))
+        : (catEl.offsetHeight || 164.25);
       const scale = Math.max(0.25, (getStageScale && getStageScale()) || 1);
 
       const onMove = (mv) => {
@@ -1897,8 +2322,7 @@ export function createBuildsController({
         const nextH = Math.max(60, Math.min(1200, Math.round(startH + dy)));
         cat.width = nextW;
         cat.height = nextH;
-        catEl.style.width = `${nextW}px`;
-        catEl.style.minHeight = `${nextH}px`;
+        applyCategoryBoxMetrics(catEl, cat);
         const widthInput = els.inspectorBody?.querySelector(`[data-cat-bind="width"][data-ci="${ci}"]`);
         if (widthInput) widthInput.value = String(nextW);
         const heightInput = els.inspectorBody?.querySelector(`[data-cat-bind="height"][data-ci="${ci}"]`);
@@ -1929,7 +2353,8 @@ export function createBuildsController({
     });
 
     els.inspectorBody?.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.catBind === 'name') {
+      const bind = ev.target.dataset && ev.target.dataset.catBind;
+      if (ev.key === 'Enter' && (bind === 'name' || bind === 'description')) {
         ev.preventDefault();
         ev.target.blur();
       }
@@ -1940,7 +2365,7 @@ export function createBuildsController({
       const e = store.currentEntry();
       if (!e || !e.build) return;
       const t = ev.target;
-      if (t.dataset.catBind === 'name' && /[\r\n]/.test(t.value)) {
+      if ((t.dataset.catBind === 'name' || t.dataset.catBind === 'description') && /[\r\n]/.test(t.value)) {
         t.value = t.value.replace(/[\r\n]+/g, ' ');
       }
       if (t.classList && t.classList.contains('auto-grow')) {
@@ -1951,7 +2376,7 @@ export function createBuildsController({
       if (buildPath === 'build.name') {
         e.build.name = t.value;
         e.title = t.value;
-        store.markDirty();
+        store.markDirty(true, { debounceMs: 600 });
         const hdrName = els.viewBuilds?.querySelector('.build-header-name');
         if (hdrName) hdrName.textContent = t.value || '(未命名)';
         renderSidebar();
@@ -1960,7 +2385,7 @@ export function createBuildsController({
       }
       if (buildPath === 'build.description') {
         e.build.description = t.value;
-        store.markDirty();
+        store.markDirty(true, { debounceMs: 600 });
         renderStatus();
         return;
       }
@@ -1987,17 +2412,17 @@ export function createBuildsController({
           if (Number.isFinite(w) && w >= 80) {
             cat.width = Math.max(100, Math.min(1200, w));
             const catEl = els.viewBuilds?.querySelector(`.build-cat[data-ci="${ci}"]`);
-            if (catEl) catEl.style.width = `${cat.width}px`;
+            if (catEl) applyCategoryBoxMetrics(catEl, cat);
           }
         } else if (catBind === 'height') {
           const h = Number(t.value);
           if (Number.isFinite(h) && h >= 60) {
             cat.height = Math.max(60, Math.min(1200, h));
             const catEl = els.viewBuilds?.querySelector(`.build-cat[data-ci="${ci}"]`);
-            if (catEl) catEl.style.minHeight = `${cat.height}px`;
+            if (catEl) applyCategoryBoxMetrics(catEl, cat);
           }
         }
-        store.markDirty();
+        store.markDirty(true, { debounceMs: 600 });
         renderStatus();
         return;
       }
@@ -2010,14 +2435,22 @@ export function createBuildsController({
         const mod = cat && store.modsOf(cat)[mi];
         if (!mod) return;
         if (modBind === 'annotation') {
-          store.setAnnotation(mod, t.value);
+          store.setAnnotation(mod, t.value, { debounceMs: 600 });
           renderBuildsCanvas();
           renderStatus();
         } else if (modBind === 'sell') {
-          store.setSellPriority(mod, t.value);
+          store.setSellPriority(mod, t.value, { debounceMs: 600 });
           renderBuildsCanvas();
           renderStatus();
         }
+      }
+    });
+
+    els.inspectorBody?.addEventListener('focusout', (ev) => {
+      if (!S.editMode) return;
+      const t = ev.target;
+      if (t && (t.dataset?.bind || t.dataset?.catBind || t.dataset?.modBind)) {
+        store.flushHistory();
       }
     });
 
@@ -2087,6 +2520,7 @@ export function createBuildsController({
         }
         if (act === 'advanced') {
           advancedModeOn = !advancedModeOn;
+          schedulePersistAdvancedUi(advancedCtrl.getPersistedConfig(), { immediate: true });
           if (advancedModeOn) audio?.playAdvancedOn();
           else audio?.playAdvancedOff();
           renderSkillDock();
@@ -2102,6 +2536,7 @@ export function createBuildsController({
         return;
       }
 
+      if (justFinishedBasicSkillDrag) return;
       const skBtn = ev.target.closest('.skill-btn[data-skill]');
       if (!skBtn) return;
       const e = store.currentEntry();
@@ -2112,7 +2547,7 @@ export function createBuildsController({
       }
       const aid = Number(skBtn.dataset.skill);
       const subEl = ev.target.closest('.sk-sub[data-sub-skill]');
-      hoveredSkillState = { baseAid: aid, displayAid: subEl ? Number(subEl.dataset.subSkill) : aid };
+      hoveredSkillState = { kind: 'btn', baseAid: aid, displayAid: subEl ? Number(subEl.dataset.subSkill) : aid };
       const res = store.addSkillTier(e, aid);
       if (!res.ok) {
         showToast(res.reason, 'err');
@@ -2137,7 +2572,7 @@ export function createBuildsController({
       }
       const aid = Number(skBtn.dataset.skill);
       const subEl = ev.target.closest('.sk-sub[data-sub-skill]');
-      hoveredSkillState = { baseAid: aid, displayAid: subEl ? Number(subEl.dataset.subSkill) : aid };
+      hoveredSkillState = { kind: 'btn', baseAid: aid, displayAid: subEl ? Number(subEl.dataset.subSkill) : aid };
       const res = store.removeSkillTier(e, aid);
       if (!res.ok) {
         showToast(res.reason, 'info');
@@ -2147,15 +2582,681 @@ export function createBuildsController({
       renderStatus();
     });
 
+    // Basic skill table drag-and-drop reordering with live preview
+    const setBasicSkillGhostState = (ghostEl, invalid, noteText = '') => {
+      if (!ghostEl) return;
+      ghostEl.classList.toggle('is-invalid', !!invalid);
+      let noteEl = ghostEl.querySelector('.adv-drag-ghost-note');
+      if (noteText) {
+        if (!noteEl) {
+          noteEl = document.createElement('span');
+          noteEl.className = 'adv-drag-ghost-note';
+          ghostEl.appendChild(noteEl);
+        }
+        noteEl.textContent = noteText;
+      } else if (noteEl) {
+        noteEl.remove();
+      }
+    };
+
+    els.skillDockPanel?.addEventListener('mousedown', (ev) => {
+      if (advancedModeOn || !S.editMode || ev.button !== 0) return;
+      const cellEl = ev.target.closest('.pk-cell[data-skill-node-aid]');
+      if (!cellEl) {
+        const skBtnEl = ev.target.closest('.skill-btn[data-skill]');
+        if (!skBtnEl) return;
+        const e = store.currentEntry();
+        if (!e || !e.parsed || !e.build) return;
+        const sourceAid = Number(skBtnEl.dataset.skill);
+        const isUltFn = (id) => store.isUltSkill(e, id);
+        const detail = skillDetailsMap && skillDetailsMap[String(sourceAid)];
+        const icoPath = store.getSkillIcon(sourceAid) || (detail && detail.icon) || null;
+        const srcName = store.skillName(e, sourceAid) || (detail && detail.name) || (`技能 #${sourceAid}`);
+
+        basicSkillRowDrag = {
+          startX: ev.clientX,
+          startY: ev.clientY,
+          sourceAid,
+          srcName,
+          icoPath,
+          isUltFn,
+          active: false,
+          ghostEl: null,
+          origPlaces: null,
+          previewKey: 'orig',
+          dropState: { kind: 'noop' },
+        };
+
+        const setRowGhostLabel = (ghostEl, text) => {
+          const lbl = ghostEl && ghostEl.querySelector('.adv-drag-ghost-label');
+          if (lbl && lbl.textContent !== text) lbl.textContent = text;
+        };
+
+        const findBasicRowAidAtY = (clientY) => {
+          const trs = els.skillDockPanel.querySelectorAll('.ao2 tbody tr');
+          for (const tr of trs) {
+            const r = tr.getBoundingClientRect();
+            if (clientY >= r.top && clientY <= r.bottom) {
+              const btn = tr.querySelector('.skill-btn[data-skill]');
+              if (btn) return Number(btn.dataset.skill);
+            }
+          }
+          return null;
+        };
+
+        const updateBasicRowTarget = (clientY) => {
+          if (!basicSkillRowDrag) return;
+          const { origPlaces, sourceAid: sAid, srcName: sName, isUltFn: sIsUlt } = basicSkillRowDrag;
+          const targetAid = findBasicRowAidAtY(clientY);
+          const key = `row:${targetAid}`;
+          if (key === basicSkillRowDrag.previewKey) return;
+          basicSkillRowDrag.previewKey = key;
+
+          if (targetAid == null || targetAid === sAid) {
+            basicSkillRowDrag.dropState = { kind: 'noop' };
+            setRowGhostLabel(basicSkillRowDrag.ghostEl, `${sName} · 上下拖拽互换`);
+            renderSkillDock({
+              overridePlaces: origPlaces,
+              draggingSkill: { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: sAid, dropTargetAid: null },
+            });
+            return;
+          }
+
+          const res = swapSkillRows(origPlaces, sAid, targetAid, sIsUlt);
+          if (!res.ok) {
+            basicSkillRowDrag.dropState = { kind: 'noop' };
+            setRowGhostLabel(basicSkillRowDrag.ghostEl, `${sName} · 上下拖拽互换`);
+            renderSkillDock({
+              overridePlaces: origPlaces,
+              draggingSkill: { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: sAid, dropTargetAid: null },
+            });
+            return;
+          }
+
+          const dstDetail = skillDetailsMap && skillDetailsMap[String(targetAid)];
+          const dstName = store.skillName(e, targetAid) || (dstDetail && dstDetail.name) || (`技能 #${targetAid}`);
+          const tipText = res.swapKind === 'upgrade_row'
+            ? `${sName} ⇄ ${dstName}（互换全部升级，解锁不变）`
+            : `${sName} ⇄ ${dstName}（整行互换）`;
+          basicSkillRowDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+          setRowGhostLabel(basicSkillRowDrag.ghostEl, tipText);
+          renderSkillDock({
+            overridePlaces: res.places,
+            draggingSkill: { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: sAid, dropTargetAid: targetAid },
+          });
+        };
+
+        const finishBasicRowDrag = (cancelled) => {
+          window.removeEventListener('mousemove', onBrMove);
+          window.removeEventListener('mouseup', onBrUp);
+          window.removeEventListener('keydown', onBrKeyDown);
+          els.skillDockPanel.classList.remove('is-dragging-skill');
+          if (basicSkillRowDrag && basicSkillRowDrag.ghostEl) basicSkillRowDrag.ghostEl.remove();
+
+          const finished = basicSkillRowDrag;
+          basicSkillRowDrag = null;
+          if (!finished || !finished.active) return;
+
+          justFinishedBasicSkillDrag = true;
+          requestAnimationFrame(() => { justFinishedBasicSkillDrag = false; });
+
+          const curEntry = store.currentEntry();
+          if (cancelled || !finished.dropState || finished.dropState.kind === 'noop') {
+            renderSkillDock();
+            return;
+          }
+          if (!curEntry || !curEntry.parsed || !S.editMode) {
+            renderSkillDock();
+            return;
+          }
+          if (finished.dropState.kind === 'reorder') {
+            store.applySkillOrder(curEntry, finished.dropState.currencyChanges);
+            audio?.playAbilityUpgrade();
+            renderSkillDock();
+            renderStatus();
+          }
+        };
+
+        const onBrKeyDown = (ke) => {
+          if (ke.key === 'Escape' && basicSkillRowDrag) {
+            ke.preventDefault();
+            finishBasicRowDrag(true);
+          }
+        };
+
+        const onBrMove = (mv) => {
+          if (!basicSkillRowDrag) return;
+          if (!basicSkillRowDrag.active) {
+            const dx = mv.clientX - basicSkillRowDrag.startX;
+            const dy = mv.clientY - basicSkillRowDrag.startY;
+            if (Math.hypot(dx, dy) <= 8) return;
+            basicSkillRowDrag.active = true;
+            hoveredSkillState = null;
+            abilityTooltip?.hide();
+            basicSkillRowDrag.origPlaces = lastBasicSkillPlaces.map((p) => ({ ...p }));
+            els.skillDockPanel.classList.add('is-dragging-skill');
+
+            const ghost = document.createElement('div');
+            ghost.className = 'adv-drag-ghost';
+            const icoHtml = basicSkillRowDrag.icoPath
+              ? `<span class="adv-drag-ghost-skill-ico" style="-webkit-mask-image:url('${esc(basicSkillRowDrag.icoPath)}');mask-image:url('${esc(basicSkillRowDrag.icoPath)}')"></span>`
+              : '';
+            ghost.innerHTML = `${icoHtml}<span class="adv-drag-ghost-label">${esc(`${basicSkillRowDrag.srcName} · 上下拖拽互换`)}</span>`;
+            document.body.appendChild(ghost);
+            basicSkillRowDrag.ghostEl = ghost;
+
+            renderSkillDock({
+              overridePlaces: basicSkillRowDrag.origPlaces,
+              draggingSkill: { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: basicSkillRowDrag.sourceAid, dropTargetAid: null },
+            });
+          }
+
+          if (basicSkillRowDrag.ghostEl) {
+            basicSkillRowDrag.ghostEl.style.left = `${Math.round(mv.clientX + 14)}px`;
+            basicSkillRowDrag.ghostEl.style.top = `${Math.round(mv.clientY + 14)}px`;
+          }
+          updateBasicRowTarget(mv.clientY);
+        };
+
+        const onBrUp = () => finishBasicRowDrag(false);
+
+        window.addEventListener('mousemove', onBrMove);
+        window.addEventListener('mouseup', onBrUp);
+        window.addEventListener('keydown', onBrKeyDown);
+        return;
+      }
+      const e = store.currentEntry();
+      if (!e || !e.parsed || !e.build) return;
+      const aid = Number(cellEl.dataset.skillNodeAid);
+      const level = Number(cellEl.dataset.skillNodeLevel);
+      const grouped = groupSkillPlacements(lastBasicSkillPlaces);
+      const g = grouped.find((x) => Number(x.aid) === aid && Number(x.level) === level);
+      if (!g) return;
+      if (g.kind === 'unlock' && store.isUltSkill(e, aid)) return;
+
+      ev.preventDefault();
+      ev.stopPropagation();
+
+      const isPureUnlock = g.kind === 'unlock';
+      const isUnlockUp = g.kind === 'unlock-up';
+      const isUlt = store.isUltSkill(e, aid);
+      const allUpgradeTiers = g.upgradeTiers.slice();
+      const initMode = isPureUnlock ? 'unlock' : 'upgrade';
+      const initShift = !!ev.shiftKey;
+      const initTiers = initMode === 'unlock'
+        ? ['解锁']
+        : ((initShift && allUpgradeTiers.length > 1)
+          ? [allUpgradeTiers[allUpgradeTiers.length - 1]]
+          : allUpgradeTiers.slice());
+      const isUltFn = (id) => store.isUltSkill(e, id);
+      const detail = skillDetailsMap && skillDetailsMap[String(aid)];
+      const icoPath = store.getSkillIcon(aid) || (detail && detail.icon) || null;
+      const skName = store.skillName(e, aid) || (detail && detail.name) || (`技能 #${aid}`);
+
+      const formatBasicGhostLabel = (activeMode, activeTiers, shiftHeld) => {
+        if (activeMode === 'unlock') {
+          return isUnlockUp ? `${skName} · 调整解锁顺位` : `${skName} · 解锁`;
+        }
+        if (shiftHeld && allUpgradeTiers.length > 1) {
+          return `${skName} · 仅拆 ${activeTiers[0]}`;
+        }
+        if (isUnlockUp) {
+          return `${skName} · 仅重排 ${activeTiers.join(' + ')}`;
+        }
+        return `${skName} · ${activeTiers.join(' + ')}`;
+      };
+
+      const setBasicGhostLabel = (ghostEl, text) => {
+        const lbl = ghostEl && ghostEl.querySelector('.adv-drag-ghost-label');
+        if (lbl && lbl.textContent !== text) lbl.textContent = text;
+      };
+
+      basicSkillDrag = {
+        startX: ev.clientX,
+        startY: ev.clientY,
+        lastX: ev.clientX,
+        lastY: ev.clientY,
+        aid,
+        origKind: g.kind,
+        lockAxis: null,
+        isPureUnlock,
+        isUnlockUp,
+        isUlt,
+        allUpgradeTiers,
+        shiftKey: initShift,
+        activeMode: initMode,
+        activeTiers: initTiers,
+        isUltFn,
+        icoPath,
+        skName,
+        active: false,
+        ghostEl: null,
+        origPlaces: null,
+        curPlaces: null,
+        previewKey: 'orig',
+        dropState: { kind: 'noop' },
+        edgeScrollRaf: 0,
+      };
+
+      const stopEdgeScroll = () => {
+        if (basicSkillDrag && basicSkillDrag.edgeScrollRaf) {
+          cancelAnimationFrame(basicSkillDrag.edgeScrollRaf);
+          basicSkillDrag.edgeScrollRaf = 0;
+        }
+      };
+
+      const getColCenterX = (lv) => {
+        const ths = els.skillDockPanel.querySelectorAll('.ao2 thead tr.ref-boon th.ao-boon-num');
+        const th = ths[lv];
+        if (!th) return null;
+        const r = th.getBoundingClientRect();
+        return r.left + r.width * 0.5;
+      };
+
+      const findBasicRowAidAtY = (clientY) => {
+        const trs = els.skillDockPanel.querySelectorAll('.ao2 tbody tr');
+        for (const tr of trs) {
+          const r = tr.getBoundingClientRect();
+          if (clientY >= r.top && clientY <= r.bottom) {
+            const btn = tr.querySelector('.skill-btn[data-skill]');
+            if (btn) return Number(btn.dataset.skill);
+          }
+        }
+        return null;
+      };
+
+      const updateBasicSkillDropTarget = (clientX, clientY) => {
+        if (!basicSkillDrag) return;
+        const {
+          origPlaces, curPlaces,
+          aid: sAid, isPureUnlock: sPureUnlock, isUnlockUp: sUnlockUp, isUlt: sIsUltFlag,
+          allUpgradeTiers: sAllTiers, shiftKey: sShift, isUltFn: sIsUlt,
+          lockAxis, origKind,
+        } = basicSkillDrag;
+
+        // 纵向锁轴：跨技能同阶互换 / 半成品自动改点与退高阶找零 / 纯解锁换位
+        if (lockAxis === 'y') {
+          const targetAid = findBasicRowAidAtY(clientY);
+          const vTiers = sPureUnlock
+            ? ['解锁']
+            : (sAllTiers.length > 1 ? [sAllTiers[sAllTiers.length - 1]] : sAllTiers.slice());
+          const vMode = sPureUnlock ? 'unlock' : 'upgrade';
+          const key = `vert:${targetAid}:${origKind}:${vTiers.join(',')}`;
+          if (key === basicSkillDrag.previewKey) return;
+          basicSkillDrag.previewKey = key;
+
+          basicSkillDrag.activeMode = vMode;
+          basicSkillDrag.activeTiers = vTiers;
+
+          if (targetAid == null || targetAid === sAid) {
+            basicSkillDrag.curPlaces = origPlaces;
+            basicSkillDrag.dropState = { kind: 'noop' };
+            setBasicGhostLabel(basicSkillDrag.ghostEl, `${skName} · ${sPureUnlock ? '解锁' : vTiers[0]}`);
+            setBasicSkillGhostState(basicSkillDrag.ghostEl, false, '');
+            renderSkillDock({
+              overridePlaces: origPlaces,
+              draggingSkill: { aid: sAid, mode: vMode, tiers: vTiers, sourceRowAid: sAid, dropTargetAid: null },
+            });
+            return;
+          }
+
+          const res = transferSkillNodeToRow(origPlaces, sAid, targetAid, origKind, vTiers, sIsUlt);
+          if (!res.ok) {
+            basicSkillDrag.curPlaces = origPlaces;
+            basicSkillDrag.dropState = { kind: 'noop' };
+            setBasicGhostLabel(basicSkillDrag.ghostEl, `${skName} · ${sPureUnlock ? '解锁' : vTiers[0]}`);
+            setBasicSkillGhostState(basicSkillDrag.ghostEl, false, '');
+            renderSkillDock({
+              overridePlaces: origPlaces,
+              draggingSkill: { aid: sAid, mode: vMode, tiers: vTiers, sourceRowAid: sAid, dropTargetAid: null },
+            });
+            return;
+          }
+
+          const targetDetail = skillDetailsMap && skillDetailsMap[String(targetAid)];
+          const targetName = store.skillName(e, targetAid) || (targetDetail && targetDetail.name) || (`技能 #${targetAid}`);
+          let ghostText = `${skName} → ${targetName}`;
+          if (res.actionKind === 'unlock_swap') {
+            ghostText = `${skName} ⇄ ${targetName}（互换解锁）`;
+          } else if (res.actionKind === 'tier_swap') {
+            ghostText = `${skName} T${res.tierNum} ⇄ ${targetName} T${res.tierNum}`;
+          } else if (res.actionKind === 'tier_transfer') {
+            ghostText = `${skName} → ${targetName}（升至 T${res.tierNum}）`;
+          } else if (res.actionKind === 'tier_refund_transfer') {
+            ghostText = `${skName} 退 T${res.refundedTier} → ${targetName} T${res.tierNum}`;
+          }
+
+          basicSkillDrag.curPlaces = res.places;
+          basicSkillDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+          setBasicGhostLabel(basicSkillDrag.ghostEl, ghostText);
+          setBasicSkillGhostState(basicSkillDrag.ghostEl, false, '');
+          renderSkillDock({
+            overridePlaces: res.places,
+            draggingSkill: {
+              aid: targetAid,
+              mode: res.actionKind === 'unlock_swap' ? 'unlock' : 'upgrade',
+              tiers: res.actionKind === 'unlock_swap' ? ['解锁'] : [`T${res.tierNum}`],
+              sourceRowAid: sAid,
+              dropTargetAid: targetAid,
+            },
+          });
+          return;
+        }
+
+        const normalUnlocks = origPlaces.filter((x) => x.tier === '解锁' && !sIsUlt(x.aid));
+        const stack = document.elementsFromPoint(clientX, clientY);
+        const hitCell = stack.find((el) => (
+          el.classList
+          && el.classList.contains('pk-cell')
+          && el.dataset.skillNodeAid != null
+        ));
+
+        let activeMode = 'upgrade';
+        let targetSlotIdx = -1;
+
+        if (sPureUnlock) {
+          activeMode = 'unlock';
+          const slotXs = [];
+          for (let i = 0; i < normalUnlocks.length; i++) {
+            const lv = UNLOCK_SLOTS[i] !== undefined ? UNLOCK_SLOTS[i] : UNLOCK_SLOTS[UNLOCK_SLOTS.length - 1];
+            const cx = getColCenterX(lv);
+            if (cx != null) slotXs.push(cx);
+          }
+          targetSlotIdx = 0;
+          for (let i = 0; i < slotXs.length - 1; i++) {
+            if (clientX >= (slotXs[i] + slotXs[i + 1]) * 0.5) targetSlotIdx = i + 1;
+          }
+        } else if (sUnlockUp && !sIsUltFlag && !sShift) {
+          if (hitCell && hitCell.classList.contains('up')) {
+            activeMode = 'upgrade';
+          } else if (hitCell) {
+            const hLv = Number(hitCell.dataset.skillNodeLevel);
+            const sIdx = UNLOCK_SLOTS.indexOf(hLv);
+            if (sIdx >= 0 && sIdx < normalUnlocks.length) {
+              activeMode = 'unlock';
+              targetSlotIdx = sIdx;
+            }
+          }
+          if (activeMode !== 'unlock' && !(hitCell && hitCell.classList.contains('up'))) {
+            const ths = els.skillDockPanel.querySelectorAll('.ao2 thead tr.ref-boon th.ao-boon-num');
+            for (let i = 0; i < Math.min(normalUnlocks.length, UNLOCK_SLOTS.length); i++) {
+              const th = ths[UNLOCK_SLOTS[i]];
+              if (!th) continue;
+              const tr = th.getBoundingClientRect();
+              if (clientX >= tr.left && clientX <= tr.right) {
+                activeMode = 'unlock';
+                targetSlotIdx = i;
+                break;
+              }
+            }
+          }
+        }
+
+        let res;
+        let key;
+        let activeTiers;
+        if (activeMode === 'unlock') {
+          activeTiers = ['解锁'];
+          key = `unlock:${targetSlotIdx}`;
+          if (key === basicSkillDrag.previewKey) return;
+          basicSkillDrag.previewKey = key;
+          res = reorderSkillUnlock(origPlaces, sAid, targetSlotIdx, sIsUlt);
+        } else {
+          activeTiers = (sShift && sAllTiers.length > 1)
+            ? [sAllTiers[sAllTiers.length - 1]]
+            : sAllTiers.slice();
+          const dragSet = new Set(activeTiers);
+          const others = [];
+          for (const x of (curPlaces || origPlaces)) {
+            if (x.tier === '解锁') continue;
+            if (Number(x.aid) === sAid && dragSet.has(x.tier)) continue;
+            others.push(x);
+          }
+
+          let insertIdx = null;
+          if (hitCell) {
+            const hAid = Number(hitCell.dataset.skillNodeAid);
+            const hLv = Number(hitCell.dataset.skillNodeLevel);
+            const hitIsSelf = hAid === sAid && others.findIndex((o) => Number(o.aid) === hAid && Number(o.level) === hLv) < 0;
+            if (hitIsSelf) {
+              setBasicGhostLabel(basicSkillDrag.ghostEl, formatBasicGhostLabel(activeMode, activeTiers, sShift));
+              return;
+            }
+            let firstIdx = -1;
+            let lastIdx = -1;
+            for (let i = 0; i < others.length; i++) {
+              if (Number(others[i].aid) === hAid && Number(others[i].level) === hLv) {
+                if (firstIdx < 0) firstIdx = i;
+                lastIdx = i;
+              }
+            }
+            if (firstIdx >= 0) {
+              const r = hitCell.getBoundingClientRect();
+              insertIdx = clientX >= (r.left + r.width * 0.5) ? lastIdx + 1 : firstIdx;
+            }
+          }
+          if (insertIdx == null) {
+            insertIdx = others.length;
+            for (let i = 0; i < others.length; i++) {
+              const cx = getColCenterX(others[i].level);
+              if (cx != null && cx > clientX) {
+                insertIdx = i;
+                break;
+              }
+            }
+          }
+          key = `upgrade:${activeTiers.join(',')}:${insertIdx}`;
+          if (key === basicSkillDrag.previewKey) return;
+          basicSkillDrag.previewKey = key;
+          res = reorderSkillUpgrade(origPlaces, sAid, activeTiers, insertIdx, sIsUlt);
+        }
+
+        basicSkillDrag.activeMode = activeMode;
+        basicSkillDrag.activeTiers = activeTiers;
+        setBasicGhostLabel(basicSkillDrag.ghostEl, formatBasicGhostLabel(activeMode, activeTiers, sShift));
+
+        const dragInfo = { aid: sAid, mode: activeMode, tiers: activeTiers };
+        if (res.ok) {
+          basicSkillDrag.curPlaces = res.places;
+          basicSkillDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+          setBasicSkillGhostState(basicSkillDrag.ghostEl, false, '');
+          renderSkillDock({ overridePlaces: res.places, draggingSkill: dragInfo });
+        } else if (res.reason === 'noop' || res.reason === 'useless_delay') {
+          basicSkillDrag.curPlaces = origPlaces;
+          basicSkillDrag.dropState = { kind: 'noop' };
+          setBasicSkillGhostState(basicSkillDrag.ghostEl, false, '');
+          renderSkillDock({ overridePlaces: origPlaces, draggingSkill: dragInfo });
+        } else {
+          const msg = res.message || '无法移动到该位置';
+          basicSkillDrag.curPlaces = origPlaces;
+          basicSkillDrag.dropState = { kind: 'invalid', message: msg };
+          setBasicSkillGhostState(basicSkillDrag.ghostEl, true, msg);
+          renderSkillDock({ overridePlaces: origPlaces, draggingSkill: dragInfo });
+        }
+      };
+
+      const runEdgeScroll = () => {
+        if (!basicSkillDrag || !basicSkillDrag.active || basicSkillDrag.lockAxis !== 'x') {
+          stopEdgeScroll();
+          return;
+        }
+        const wrap = els.skillDockPanel.querySelector('.ao-wrap');
+        if (!wrap) { stopEdgeScroll(); return; }
+        const r = wrap.getBoundingClientRect();
+        const inVert = basicSkillDrag.lastY >= r.top && basicSkillDrag.lastY <= r.bottom;
+        let step = 0;
+        if (inVert) {
+          if (basicSkillDrag.lastX < r.left + 180) step = -10;
+          else if (basicSkillDrag.lastX > r.right - 44) step = 10;
+        }
+        if (step !== 0 && wrap.scrollWidth > wrap.clientWidth) {
+          const prev = wrap.scrollLeft;
+          wrap.scrollLeft += step;
+          if (wrap.scrollLeft !== prev) {
+            updateBasicSkillDropTarget(basicSkillDrag.lastX, basicSkillDrag.lastY);
+            basicSkillDrag.edgeScrollRaf = requestAnimationFrame(runEdgeScroll);
+            return;
+          }
+        }
+        basicSkillDrag.edgeScrollRaf = 0;
+      };
+
+      const finishBasicSkillDrag = (cancelled) => {
+        window.removeEventListener('mousemove', onBsMove);
+        window.removeEventListener('mouseup', onBsUp);
+        window.removeEventListener('keydown', onBsKeyDown);
+        window.removeEventListener('keyup', onBsKeyUp);
+        stopEdgeScroll();
+        els.skillDockPanel.classList.remove('is-dragging-skill');
+        if (basicSkillDrag && basicSkillDrag.ghostEl) basicSkillDrag.ghostEl.remove();
+
+        const finished = basicSkillDrag;
+        basicSkillDrag = null;
+        if (!finished || !finished.active) return;
+
+        justFinishedBasicSkillDrag = true;
+        requestAnimationFrame(() => { justFinishedBasicSkillDrag = false; });
+
+        const curEntry = store.currentEntry();
+        if (cancelled || !finished.dropState || finished.dropState.kind === 'noop') {
+          renderSkillDock();
+          return;
+        }
+        if (!curEntry || !curEntry.parsed || !S.editMode) {
+          renderSkillDock();
+          return;
+        }
+
+        const ds = finished.dropState;
+        if (ds.kind === 'reorder') {
+          store.applySkillOrder(curEntry, ds.currencyChanges);
+          if (finished.activeMode === 'unlock') audio?.playAbilityTrain();
+          else audio?.playAbilityUpgrade();
+          renderSkillDock();
+          renderStatus();
+          return;
+        }
+        if (ds.kind === 'invalid') {
+          showToast(ds.message || '无法移动到该位置', 'err', 3200);
+          renderSkillDock();
+        }
+      };
+
+      const onBsKeyDown = (ke) => {
+        if (!basicSkillDrag) return;
+        if (ke.key === 'Escape') {
+          ke.preventDefault();
+          finishBasicSkillDrag(true);
+          return;
+        }
+        if (ke.key === 'Shift' && basicSkillDrag.active && basicSkillDrag.lockAxis === 'x' && !basicSkillDrag.shiftKey) {
+          basicSkillDrag.shiftKey = true;
+          updateBasicSkillDropTarget(basicSkillDrag.lastX, basicSkillDrag.lastY);
+        }
+      };
+
+      const onBsKeyUp = (ke) => {
+        if (!basicSkillDrag) return;
+        if (ke.key === 'Shift' && basicSkillDrag.active && basicSkillDrag.lockAxis === 'x' && basicSkillDrag.shiftKey) {
+          basicSkillDrag.shiftKey = false;
+          updateBasicSkillDropTarget(basicSkillDrag.lastX, basicSkillDrag.lastY);
+        }
+      };
+
+      const onBsMove = (mv) => {
+        if (!basicSkillDrag) return;
+        basicSkillDrag.lastX = mv.clientX;
+        basicSkillDrag.lastY = mv.clientY;
+        basicSkillDrag.shiftKey = !!mv.shiftKey;
+        if (!basicSkillDrag.active) {
+          const dx = mv.clientX - basicSkillDrag.startX;
+          const dy = mv.clientY - basicSkillDrag.startY;
+          if (Math.hypot(dx, dy) <= 8) return;
+          basicSkillDrag.active = true;
+          basicSkillDrag.lockAxis = Math.abs(dy) > Math.abs(dx) * 1.15 ? 'y' : 'x';
+          hoveredSkillState = null;
+          abilityTooltip?.hide();
+          basicSkillDrag.origPlaces = lastBasicSkillPlaces.map((p) => ({ ...p }));
+          basicSkillDrag.curPlaces = basicSkillDrag.origPlaces;
+          basicSkillDrag.activeMode = basicSkillDrag.isPureUnlock ? 'unlock' : 'upgrade';
+          basicSkillDrag.activeTiers = basicSkillDrag.activeMode === 'unlock'
+            ? ['解锁']
+            : (((basicSkillDrag.lockAxis === 'y' || basicSkillDrag.shiftKey) && basicSkillDrag.allUpgradeTiers.length > 1)
+              ? [basicSkillDrag.allUpgradeTiers[basicSkillDrag.allUpgradeTiers.length - 1]]
+              : basicSkillDrag.allUpgradeTiers.slice());
+          els.skillDockPanel.classList.add('is-dragging-skill');
+
+          const ghost = document.createElement('div');
+          ghost.className = 'adv-drag-ghost';
+          const icoHtml = basicSkillDrag.icoPath
+            ? `<span class="adv-drag-ghost-skill-ico" style="-webkit-mask-image:url('${esc(basicSkillDrag.icoPath)}');mask-image:url('${esc(basicSkillDrag.icoPath)}')"></span>`
+            : '';
+          const labelText = basicSkillDrag.lockAxis === 'y'
+            ? `${basicSkillDrag.skName} · ${basicSkillDrag.isPureUnlock ? '解锁' : basicSkillDrag.activeTiers[0]}`
+            : formatBasicGhostLabel(basicSkillDrag.activeMode, basicSkillDrag.activeTiers, basicSkillDrag.shiftKey);
+          ghost.innerHTML = `${icoHtml}<span class="adv-drag-ghost-label">${esc(labelText)}</span>`;
+          document.body.appendChild(ghost);
+          basicSkillDrag.ghostEl = ghost;
+
+          renderSkillDock({
+            overridePlaces: basicSkillDrag.origPlaces,
+            draggingSkill: {
+              aid: basicSkillDrag.aid,
+              mode: basicSkillDrag.activeMode,
+              tiers: basicSkillDrag.activeTiers,
+              sourceRowAid: basicSkillDrag.lockAxis === 'y' ? basicSkillDrag.aid : null,
+              dropTargetAid: null,
+            },
+          });
+        }
+
+        if (basicSkillDrag.ghostEl) {
+          basicSkillDrag.ghostEl.style.left = `${Math.round(mv.clientX + 14)}px`;
+          basicSkillDrag.ghostEl.style.top = `${Math.round(mv.clientY + 14)}px`;
+        }
+        updateBasicSkillDropTarget(mv.clientX, mv.clientY);
+
+        if (basicSkillDrag.lockAxis === 'x') {
+          const wrap = els.skillDockPanel.querySelector('.ao-wrap');
+          if (wrap && !basicSkillDrag.edgeScrollRaf) {
+            const r = wrap.getBoundingClientRect();
+            if (mv.clientY >= r.top && mv.clientY <= r.bottom && (mv.clientX < r.left + 180 || mv.clientX > r.right - 44)) {
+              basicSkillDrag.edgeScrollRaf = requestAnimationFrame(runEdgeScroll);
+            }
+          }
+        }
+      };
+
+      const onBsUp = () => finishBasicSkillDrag(false);
+
+      window.addEventListener('mousemove', onBsMove);
+      window.addEventListener('mouseup', onBsUp);
+      window.addEventListener('keydown', onBsKeyDown);
+      window.addEventListener('keyup', onBsKeyUp);
+    });
+
     els.skillDockPanel?.addEventListener('mouseover', (ev) => {
-      if (advancedModeOn) return;
+      if (advancedModeOn || (basicSkillDrag && basicSkillDrag.active) || (basicSkillRowDrag && basicSkillRowDrag.active)) return;
+      const cellEl = ev.target.closest('.pk-cell[data-skill-node-aid]');
+      if (cellEl) {
+        const baseAid = Number(cellEl.dataset.skillNodeAid);
+        const level = Number(cellEl.dataset.skillNodeLevel);
+        if (hoveredSkillState && hoveredSkillState.kind === 'cell' && hoveredSkillState.baseAid === baseAid && hoveredSkillState.level === level) return;
+        hoveredSkillState = { kind: 'cell', baseAid, displayAid: baseAid, level };
+        const e = store.currentEntry();
+        const detail = skillDetailsMap && skillDetailsMap[String(baseAid)];
+        if (!e || !detail || !abilityTooltip) return;
+        const snapState = getSkillStateAtLevel(lastBasicSkillPlaces, baseAid, level);
+        abilityTooltip.show(detail, cellEl, els.skillDockPanel.getBoundingClientRect(), snapState, { centerAnchor: true });
+        return;
+      }
       const skBtn = ev.target.closest('.skill-btn[data-skill]');
       if (!skBtn) return;
       const baseAid = Number(skBtn.dataset.skill);
       const subEl = ev.target.closest('.sk-sub[data-sub-skill]');
       const displayAid = subEl ? Number(subEl.dataset.subSkill) : baseAid;
-      if (hoveredSkillState && hoveredSkillState.baseAid === baseAid && hoveredSkillState.displayAid === displayAid) return;
-      hoveredSkillState = { baseAid, displayAid };
+      if (hoveredSkillState && hoveredSkillState.kind === 'btn' && hoveredSkillState.baseAid === baseAid && hoveredSkillState.displayAid === displayAid) return;
+      hoveredSkillState = { kind: 'btn', baseAid, displayAid };
       const e = store.currentEntry();
       const detail = skillDetailsMap && skillDetailsMap[String(displayAid)];
       if (!e || !detail || !abilityTooltip) return;
@@ -2165,10 +3266,10 @@ export function createBuildsController({
 
     els.skillDockPanel?.addEventListener('mouseout', (ev) => {
       if (advancedModeOn) return;
-      const skBtn = ev.target.closest('.skill-btn[data-skill]');
-      if (!skBtn) return;
-      const nextBtn = ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.skill-btn[data-skill]');
-      if (nextBtn) return;
+      const fromEl = ev.target.closest('.skill-btn[data-skill], .pk-cell[data-skill-node-aid]');
+      if (!fromEl) return;
+      const toEl = ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.skill-btn[data-skill], .pk-cell[data-skill-node-aid]');
+      if (toEl) return;
       hoveredSkillState = null;
       if (abilityTooltip) abilityTooltip.hide();
     });
@@ -2198,6 +3299,10 @@ export function createBuildsController({
     handleShopCardClick,
     handleSourceItemContextMenu,
     isPickingMode: () => !!getActivePickState(),
+    getCurrentHeroId: () => {
+      const e = store.currentEntry();
+      return e && Number.isFinite(Number(e.heroId)) ? Number(e.heroId) : null;
+    },
     getState: () => S,
   };
 }

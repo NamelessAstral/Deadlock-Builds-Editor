@@ -28,7 +28,15 @@ const viewCatEl = $('viewCategory');
 const allTiersEl = $('allTiersContainer');
 const navTooltipEl = $('navTooltip');
 
-const tooltip = createTooltipController($('itemTooltipRoot'));
+const tooltip = createTooltipController($('itemTooltipRoot'), {
+  getHeroBuildupRate: () => {
+    if (!buildsApi || !shopData || !shopData.heroBuildupRates) return null;
+    const heroId = buildsApi.getCurrentHeroId();
+    if (heroId == null) return null;
+    const rate = shopData.heroBuildupRates[String(heroId)];
+    return Number.isFinite(rate) && rate > 0 ? { heroId, rate } : null;
+  },
+});
 const abilityTooltip = createAbilityTooltipController($('abilityTooltipRoot'));
 const audio = createShopAudio();
 
@@ -381,6 +389,7 @@ async function boot() {
         reloadBtn: $('reloadBuildsBtn'),
         saveBtn: $('saveBuildsBtn'),
         backupDirBtn: $('backupDirBtn'),
+        helpBtn: $('helpBtn'),
         buildStatus: $('buildStatus'),
         sideWrap: $('buildSidebarWrap'),
         sideToggle: $('sideToggle'),

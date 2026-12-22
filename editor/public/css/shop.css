@@ -880,6 +880,7 @@ html, body {
   cursor: pointer;
   transform: translateZ(0) scale(1);
   backface-visibility: hidden;
+  will-change: transform;
   transition: transform 0.12s ease, opacity 0.14s ease, filter 0.14s ease;
   flex: 0 0 auto;
 }
@@ -920,6 +921,9 @@ html, body {
   height: 100%;
   border-radius: inherit;
   overflow: hidden;
+  contain: layout paint;
+  transform: translateZ(0);
+  backface-visibility: hidden;
   -webkit-mask-image: url("../assets/shop/cards/card_backer.png");
   mask-image: url("../assets/shop/cards/card_backer.png");
   -webkit-mask-size: 100% 100%;
@@ -1005,6 +1009,8 @@ html, body {
   overflow: hidden;
   contain: layout paint;
   isolation: isolate;
+  transform: translateZ(0);
+  backface-visibility: hidden;
   pointer-events: none;
   z-index: 6;
 }
@@ -1022,6 +1028,9 @@ html, body {
   justify-content: flex-end;
   pointer-events: none;
   opacity: 0;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  will-change: opacity;
   filter: drop-shadow(-4px 1px 5px rgba(0, 0, 0, 0.93));
 }
 .mod-card-outer.show-tier .mod-tier-cap,

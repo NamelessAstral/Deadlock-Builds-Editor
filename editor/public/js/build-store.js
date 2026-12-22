@@ -14,6 +14,561 @@ export const UNLOCK_SLOTS = [0, 2, 4];
 export const ULT_SLOT = 7;
 export const MAX_LEVEL = 35;
 
+export const SKILL_TIER_COST = Object.freeze({ '解锁': 0, T1: 1, T2: 2, T3: 5 });
+export const SKILL_TIER_ORDER = Object.freeze({ '解锁': 0, T1: 1, T2: 2, T3: 3 });
+
+export function tierOfChange(c) {
+  if (!c) return '?';
+  if (c.currency_type === 2) return c.delta === -1 ? '解锁' : '?';
+  if (c.delta === -1) return 'T1';
+  if (c.delta === -2) return 'T2';
+  if (c.delta === -5) return 'T3';
+  return '?';
+}
+
+export function computeSkillPlacements(ch, isUltFn) {
+  let spent = 0;
+  let normalUnlockUsed = 0;
+  let ultUnlocked = false;
+  let lastUpgradeLevel = 0;
+  const seen = new Set();
+  const unlockLevelByAid = new Map();
+  const out = [];
+
+  for (const c of ch || []) {
+    const aid = Number(c && c.ability_id);
+    const t = tierOfChange(c);
+    if (!Number.isFinite(aid) || aid <= 0 || t === '?') continue;
+
+    // 同一 (ability_id, tier) 仅保留首次出现，忽略历史存档中的冗余重复尾巴
+    const dedupKey = `${aid}:${t}`;
+    if (seen.has(dedupKey)) continue;
+
+    let L;
+    if (t === '解锁') {
+      const ult = !!(isUltFn && isUltFn(aid));
+      if (ult) {
+        if (ultUnlocked) continue;
+        ultUnlocked = true;
+        L = ULT_SLOT;
+      } else {
+        // 注意：UNLOCK_SLOTS[0] === 0 是合法值，不可用 || 兜底
+        if (normalUnlockUsed >= UNLOCK_SLOTS.length) continue;
+        L = UNLOCK_SLOTS[normalUnlockUsed++];
+      }
+      seen.add(dedupKey);
+      unlockLevelByAid.set(aid, L);
+    } else {
+      const cost = SKILL_TIER_COST[t] || 0;
+      const unlockLv = unlockLevelByAid.has(aid) ? unlockLevelByAid.get(aid) : 0;
+      L = Math.max(unlockLv, lastUpgradeLevel);
+      while (L < MAX_LEVEL && PROG_POINTS[L] - spent < cost) L++;
+      seen.add(dedupKey);
+      spent += cost;
+      lastUpgradeLevel = L;
+    }
+    out.push({ aid, tier: t, level: L });
+  }
+  return out;
+}
+
+export function groupSkillPlacements(places) {
+  const byKey = new Map();
+  const groups = [];
+  for (const p of places || []) {
+    const aid = Number(p && p.aid);
+    const level = Number(p && p.level);
+    const tier = p && p.tier;
+    if (!Number.isFinite(aid) || !Number.isFinite(level) || !tier) continue;
+    const key = `${aid}:${level}`;
+    let g = byKey.get(key);
+    if (!g) {
+      g = { aid, level, tiers: [] };
+      byKey.set(key, g);
+      groups.push(g);
+    }
+    g.tiers.push(tier);
+  }
+  return groups.map((g) => {
+    const tiers = g.tiers.slice().sort((a, b) => (SKILL_TIER_ORDER[a] ?? 9) - (SKILL_TIER_ORDER[b] ?? 9));
+    const hasUnlock = tiers.includes('解锁');
+    const upgradeTiers = tiers.filter((t) => t !== '解锁');
+    const totalCost = upgradeTiers.reduce((sum, t) => sum + (SKILL_TIER_COST[t] || 0), 0);
+    const highestTierNum = upgradeTiers.reduce((m, t) => Math.max(m, SKILL_TIER_ORDER[t] || 0), 0);
+    const kind = hasUnlock ? (upgradeTiers.length ? 'unlock-up' : 'unlock') : 'up';
+    const detail = tiers.join(' + ');
+    const tooltipText = totalCost > 0
+      ? `${g.level} 级：${detail}（${totalCost} 点）`
+      : `${g.level} 级：${detail}`;
+    return {
+      aid: g.aid,
+      level: g.level,
+      tiers,
+      hasUnlock,
+      upgradeTiers,
+      totalCost,
+      highestTierNum,
+      kind,
+      tooltipText,
+    };
+  });
+}
+
+export function placementsToSkillOrder(places) {
+  const sorted = (places || [])
+    .map((x, idx) => ({ x, idx }))
+    .sort((a, b) => (
+      (a.x.level - b.x.level)
+      || ((SKILL_TIER_ORDER[a.x.tier] ?? 9) - (SKILL_TIER_ORDER[b.x.tier] ?? 9))
+      || (a.idx - b.idx)
+    ))
+    .map((item) => item.x);
+  return sorted.map((x) => {
+    const delta = x.tier === '解锁' ? -1 : x.tier === 'T1' ? -1 : x.tier === 'T2' ? -2 : -5;
+    const type = x.tier === '解锁' ? 2 : 1;
+    return { ability_id: x.aid, currency_type: type, delta };
+  });
+}
+
+export function extractSkillSequences(places, isUltFn) {
+  const normalUnlockItems = [];
+  let ultUnlockAid = null;
+  const upgrades = [];
+
+  for (const x of places || []) {
+    const aid = Number(x && x.aid);
+    const tier = x && x.tier;
+    const level = Number(x && x.level);
+    if (!Number.isFinite(aid) || aid <= 0 || !tier) continue;
+    if (tier === '解锁') {
+      if (isUltFn && isUltFn(aid)) {
+        if (ultUnlockAid == null) ultUnlockAid = aid;
+      } else {
+        normalUnlockItems.push({ aid, level });
+      }
+    } else {
+      upgrades.push({ aid, tier, level });
+    }
+  }
+
+  normalUnlockItems.sort((a, b) => a.level - b.level);
+  return {
+    normalUnlocks: normalUnlockItems.map((u) => u.aid),
+    ultUnlockAid,
+    upgrades,
+  };
+}
+
+export function simulateSkillSequences(normalUnlocks, ultUnlockAid, upgrades) {
+  const places = [];
+  const unlockLevelByAid = new Map();
+
+  for (let i = 0; i < (normalUnlocks || []).length; i++) {
+    const aid = Number(normalUnlocks[i]);
+    const lv = UNLOCK_SLOTS[i] !== undefined ? UNLOCK_SLOTS[i] : UNLOCK_SLOTS[UNLOCK_SLOTS.length - 1];
+    unlockLevelByAid.set(aid, lv);
+    places.push({ aid, tier: '解锁', level: lv });
+  }
+  if (ultUnlockAid != null) {
+    const aid = Number(ultUnlockAid);
+    unlockLevelByAid.set(aid, ULT_SLOT);
+    places.push({ aid, tier: '解锁', level: ULT_SLOT });
+  }
+
+  let spent = 0;
+  let lastUpgradeLevel = 0;
+  const maxTierByAid = new Map();
+
+  for (const u of upgrades || []) {
+    const aid = Number(u.aid);
+    const tier = u.tier;
+    const tNum = SKILL_TIER_ORDER[tier];
+    if (!unlockLevelByAid.has(aid)) {
+      return { ok: false, reason: 'not_unlocked', message: '技能尚未解锁' };
+    }
+    const prevTier = maxTierByAid.get(aid) || 0;
+    if (tNum > prevTier + 1) {
+      return { ok: false, reason: 'tier_order', message: `同一技能的 ${tier} 必须位于 T${tNum - 1} 之后` };
+    }
+    if (tNum <= prevTier) {
+      return { ok: false, reason: 'tier_order', message: `同一技能的 ${tier} 必须位于 T${prevTier} 之前` };
+    }
+    const cost = SKILL_TIER_COST[tier] || 0;
+    let L = Math.max(unlockLevelByAid.get(aid), lastUpgradeLevel);
+    while (L < MAX_LEVEL && PROG_POINTS[L] - spent < cost) L++;
+    if (PROG_POINTS[L] - spent < cost) {
+      return { ok: false, reason: 'no_points', message: '技能点不足' };
+    }
+    spent += cost;
+    lastUpgradeLevel = L;
+    maxTierByAid.set(aid, tNum);
+    places.push({ aid, tier, level: L });
+  }
+
+  const sortedPlaces = places
+    .map((x, idx) => ({ x, idx }))
+    .sort((a, b) => (
+      (a.x.level - b.x.level)
+      || ((SKILL_TIER_ORDER[a.x.tier] ?? 9) - (SKILL_TIER_ORDER[b.x.tier] ?? 9))
+      || (a.idx - b.idx)
+    ))
+    .map((item) => item.x);
+
+  return {
+    ok: true,
+    places: sortedPlaces,
+    currencyChanges: placementsToSkillOrder(sortedPlaces),
+  };
+}
+
+export function reorderSkillUnlock(places, dragAid, targetSlotIdx, isUltFn) {
+  const aid = Number(dragAid);
+  const { normalUnlocks, ultUnlockAid, upgrades } = extractSkillSequences(places, isUltFn);
+  const fromIdx = normalUnlocks.indexOf(aid);
+  if (fromIdx < 0) {
+    return { ok: false, reason: 'not_movable', message: '大招固定在 7 级解锁' };
+  }
+  const ins = Math.max(0, Math.min(normalUnlocks.length - 1, Number(targetSlotIdx)));
+  if (ins === fromIdx) {
+    return { ok: false, reason: 'noop' };
+  }
+  const nextUnlocks = normalUnlocks.slice();
+  const [moved] = nextUnlocks.splice(fromIdx, 1);
+  nextUnlocks.splice(ins, 0, moved);
+  return simulateSkillSequences(nextUnlocks, ultUnlockAid, upgrades);
+}
+
+function collectDominatedUpgradeKeys(places) {
+  const unlockLevelByAid = new Map();
+  for (const x of places || []) {
+    if (x && x.tier === '解锁') {
+      unlockLevelByAid.set(Number(x.aid), Number(x.level));
+    }
+  }
+  const dominated = new Set();
+  let prevUpgradeLevel = -1;
+  for (const u of places || []) {
+    if (!u || u.tier === '解锁') continue;
+    const aid = Number(u.aid);
+    const lv = Number(u.level);
+    const unlockLv = unlockLevelByAid.has(aid) ? unlockLevelByAid.get(aid) : 0;
+    if (prevUpgradeLevel >= 0 && lv === prevUpgradeLevel && unlockLv < lv) {
+      dominated.add(`${aid}:${u.tier}`);
+    }
+    prevUpgradeLevel = lv;
+  }
+  return dominated;
+}
+
+export function reorderSkillUpgrade(places, dragAid, dragTiers, targetInsertIdx, isUltFn) {
+  const aid = Number(dragAid);
+  const dragSet = new Set(Array.isArray(dragTiers) ? dragTiers : [dragTiers]);
+  const { normalUnlocks, ultUnlockAid, upgrades } = extractSkillSequences(places, isUltFn);
+  const moving = upgrades
+    .filter((u) => u.aid === aid && dragSet.has(u.tier))
+    .sort((a, b) => (SKILL_TIER_ORDER[a.tier] ?? 9) - (SKILL_TIER_ORDER[b.tier] ?? 9));
+  if (!moving.length) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const others = upgrades.filter((u) => !(u.aid === aid && dragSet.has(u.tier)));
+  const ins = Math.max(0, Math.min(others.length, Number(targetInsertIdx)));
+  const nextUpgrades = [...others.slice(0, ins), ...moving, ...others.slice(ins)];
+
+  let sameSeq = nextUpgrades.length === upgrades.length;
+  if (sameSeq) {
+    for (let i = 0; i < upgrades.length; i++) {
+      if (nextUpgrades[i].aid !== upgrades[i].aid || nextUpgrades[i].tier !== upgrades[i].tier) {
+        sameSeq = false;
+        break;
+      }
+    }
+  }
+  if (sameSeq) {
+    return { ok: false, reason: 'noop' };
+  }
+
+  const sim = simulateSkillSequences(normalUnlocks, ultUnlockAid, nextUpgrades);
+  if (!sim.ok) return sim;
+  if (JSON.stringify(sim.currencyChanges) === JSON.stringify(placementsToSkillOrder(places))) {
+    return { ok: false, reason: 'noop' };
+  }
+  const origDom = collectDominatedUpgradeKeys(places);
+  const nextDom = collectDominatedUpgradeKeys(sim.places);
+  for (const k of nextDom) {
+    if (!origDom.has(k)) {
+      return {
+        ok: false,
+        reason: 'useless_delay',
+      };
+    }
+  }
+  return sim;
+}
+
+function ensureSkillUnlocked(normalUnlocks, ultUnlockAid, targetAid, isUltFn) {
+  const aid = Number(targetAid);
+  let nextNormal = normalUnlocks.slice();
+  let nextUlt = ultUnlockAid;
+  if (isUltFn && isUltFn(aid)) {
+    if (nextUlt == null) nextUlt = aid;
+  } else if (!nextNormal.includes(aid)) {
+    nextNormal.push(aid);
+  }
+  return { normalUnlocks: nextNormal, ultUnlockAid: nextUlt };
+}
+
+function sortSkillUpgradesInSlots(upgrades, aid) {
+  const target = Number(aid);
+  const idxs = [];
+  const items = [];
+  for (let i = 0; i < upgrades.length; i++) {
+    if (Number(upgrades[i].aid) === target) {
+      idxs.push(i);
+      items.push(upgrades[i]);
+    }
+  }
+  if (items.length <= 1) return upgrades;
+  items.sort((a, b) => (SKILL_TIER_ORDER[a.tier] ?? 9) - (SKILL_TIER_ORDER[b.tier] ?? 9));
+  const next = upgrades.slice();
+  for (let i = 0; i < idxs.length; i++) {
+    next[idxs[i]] = items[i];
+  }
+  return next;
+}
+
+export function swapSkillRows(places, aidA, aidB, isUltFn) {
+  const a = Number(aidA);
+  const b = Number(aidB);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) {
+    return { ok: false, reason: 'noop' };
+  }
+  const { normalUnlocks, ultUnlockAid, upgrades } = extractSkillSequences(places, isUltFn);
+  const aHasUnlock = normalUnlocks.includes(a) || ultUnlockAid === a;
+  const bHasUnlock = normalUnlocks.includes(b) || ultUnlockAid === b;
+  const aHasUp = upgrades.some((u) => Number(u.aid) === a);
+  const bHasUp = upgrades.some((u) => Number(u.aid) === b);
+  if (!aHasUnlock && !bHasUnlock && !aHasUp && !bHasUp) {
+    return { ok: false, reason: 'noop' };
+  }
+
+  const origOrderJson = JSON.stringify(placementsToSkillOrder(places));
+  const involvesUlt = !!(isUltFn && (isUltFn(a) || isUltFn(b)));
+
+  if (!involvesUlt) {
+    const nextUnlocks = normalUnlocks.map((id) => (id === a ? b : (id === b ? a : id)));
+    const nextUpgrades = upgrades.map((u) => (
+      Number(u.aid) === a
+        ? { aid: b, tier: u.tier }
+        : (Number(u.aid) === b ? { aid: a, tier: u.tier } : u)
+    ));
+    const sim = simulateSkillSequences(nextUnlocks, ultUnlockAid, nextUpgrades);
+    if (!sim.ok) return sim;
+    if (JSON.stringify(sim.currencyChanges) === origOrderJson) {
+      return { ok: false, reason: 'noop' };
+    }
+    return { ...sim, swapKind: 'full_row' };
+  }
+
+  if (!aHasUp && !bHasUp) {
+    return { ok: false, reason: 'noop' };
+  }
+  let nextNormal = normalUnlocks.slice();
+  let nextUlt = ultUnlockAid;
+  if (aHasUp) {
+    const res = ensureSkillUnlocked(nextNormal, nextUlt, b, isUltFn);
+    nextNormal = res.normalUnlocks;
+    nextUlt = res.ultUnlockAid;
+  }
+  if (bHasUp) {
+    const res = ensureSkillUnlocked(nextNormal, nextUlt, a, isUltFn);
+    nextNormal = res.normalUnlocks;
+    nextUlt = res.ultUnlockAid;
+  }
+  const nextUpgrades = upgrades.map((u) => (
+    Number(u.aid) === a
+      ? { aid: b, tier: u.tier }
+      : (Number(u.aid) === b ? { aid: a, tier: u.tier } : u)
+  ));
+  // 涉及大招时允许 7 级自然留点，不做 useless_delay 拦截
+  const sim = simulateSkillSequences(nextNormal, nextUlt, nextUpgrades);
+  if (!sim.ok) return sim;
+  if (JSON.stringify(sim.currencyChanges) === origOrderJson) {
+    return { ok: false, reason: 'noop' };
+  }
+  return { ...sim, swapKind: 'upgrade_row' };
+}
+
+export function transferSkillNodeToRow(places, sourceAid, targetAid, kind, tierOrTiers, isUltFn) {
+  const a = Number(sourceAid);
+  const b = Number(targetAid);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) {
+    return { ok: false, reason: 'noop' };
+  }
+  const { normalUnlocks, ultUnlockAid, upgrades } = extractSkillSequences(places, isUltFn);
+  const origOrderJson = JSON.stringify(placementsToSkillOrder(places));
+
+  // A. 纯解锁格纵拖
+  if (kind === 'unlock') {
+    if (isUltFn && (isUltFn(a) || isUltFn(b))) {
+      return { ok: false, reason: 'not_movable' };
+    }
+    const idxA = normalUnlocks.indexOf(a);
+    if (idxA < 0) {
+      return { ok: false, reason: 'not_found' };
+    }
+    const nextUnlocks = normalUnlocks.slice();
+    const idxB = nextUnlocks.indexOf(b);
+    if (idxB >= 0) {
+      const tmp = nextUnlocks[idxA];
+      nextUnlocks[idxA] = nextUnlocks[idxB];
+      nextUnlocks[idxB] = tmp;
+    } else {
+      const aHasUp = upgrades.some((u) => Number(u.aid) === a);
+      if (!aHasUp) {
+        nextUnlocks[idxA] = b;
+      } else {
+        nextUnlocks.splice(idxA, 0, b);
+      }
+    }
+    const sim = simulateSkillSequences(nextUnlocks, ultUnlockAid, upgrades);
+    if (!sim.ok) return sim;
+    if (JSON.stringify(sim.currencyChanges) === origOrderJson) {
+      return { ok: false, reason: 'noop' };
+    }
+    return { ...sim, actionKind: 'unlock_swap' };
+  }
+
+  // B. 升级格 / 合并格纵拖
+  if (kind !== 'up' && kind !== 'unlock-up') {
+    return { ok: false, reason: 'noop' };
+  }
+  const tierList = Array.isArray(tierOrTiers) ? tierOrTiers : [tierOrTiers];
+  let k = 0;
+  for (const t of tierList) {
+    const num = SKILL_TIER_ORDER[t] || 0;
+    if (num > k) k = num;
+  }
+  if (k < 1 || k > 3) {
+    return { ok: false, reason: 'not_found' };
+  }
+
+  let maxA = 0;
+  let maxB = 0;
+  for (const u of upgrades) {
+    const tNum = SKILL_TIER_ORDER[u.tier] || 0;
+    if (Number(u.aid) === a && tNum > maxA) maxA = tNum;
+    if (Number(u.aid) === b && tNum > maxB) maxB = tNum;
+  }
+  if (maxA < k) {
+    return { ok: false, reason: 'not_found' };
+  }
+
+  // B1. 目标已有 >= k 阶：同阶互换 + 自动拉前置（双向对称）
+  if (maxB >= k) {
+    const kTier = `T${k}`;
+    const posA = upgrades.findIndex((u) => Number(u.aid) === a && u.tier === kTier);
+    const posB = upgrades.findIndex((u) => Number(u.aid) === b && u.tier === kTier);
+    if (posA < 0 || posB < 0) return { ok: false, reason: 'not_found' };
+
+    const earlyAid = posA < posB ? a : b;
+    const lateAid = posA < posB ? b : a;
+    const earlyPos = Math.min(posA, posB);
+    const latePos = Math.max(posA, posB);
+
+    const movedSet = new Set();
+    const pullLate = [];
+    for (let i = earlyPos; i < upgrades.length; i++) {
+      const u = upgrades[i];
+      const tNum = SKILL_TIER_ORDER[u.tier] || 0;
+      if (Number(u.aid) === lateAid && tNum >= 1 && tNum <= k) {
+        pullLate.push(u);
+        movedSet.add(i);
+      }
+    }
+    pullLate.sort((x, y) => (SKILL_TIER_ORDER[x.tier] ?? 9) - (SKILL_TIER_ORDER[y.tier] ?? 9));
+
+    const pushEarly = [];
+    for (let i = earlyPos; i <= latePos; i++) {
+      const u = upgrades[i];
+      const tNum = SKILL_TIER_ORDER[u.tier] || 0;
+      if (Number(u.aid) === earlyAid && tNum >= k) {
+        pushEarly.push(u);
+        movedSet.add(i);
+      }
+    }
+    pushEarly.sort((x, y) => (SKILL_TIER_ORDER[x.tier] ?? 9) - (SKILL_TIER_ORDER[y.tier] ?? 9));
+
+    const nextUpgrades = [];
+    for (let i = 0; i < earlyPos; i++) {
+      nextUpgrades.push(upgrades[i]);
+    }
+    nextUpgrades.push(...pullLate);
+    for (let i = earlyPos; i <= latePos; i++) {
+      if (!movedSet.has(i)) nextUpgrades.push(upgrades[i]);
+    }
+    nextUpgrades.push(...pushEarly);
+    for (let i = latePos + 1; i < upgrades.length; i++) {
+      if (!movedSet.has(i)) nextUpgrades.push(upgrades[i]);
+    }
+
+    const sim = simulateSkillSequences(normalUnlocks, ultUnlockAid, nextUpgrades);
+    if (!sim.ok) return sim;
+    if (JSON.stringify(sim.currencyChanges) === origOrderJson) {
+      return { ok: false, reason: 'noop' };
+    }
+    if (!(isUltFn && (isUltFn(a) || isUltFn(b)))) {
+      const origDom = collectDominatedUpgradeKeys(places);
+      const nextDom = collectDominatedUpgradeKeys(sim.places);
+      for (const dk of nextDom) {
+        if (!origDom.has(dk)) {
+          return { ok: false, reason: 'useless_delay' };
+        }
+      }
+    }
+    return { ...sim, actionKind: 'tier_swap', tierNum: k };
+  }
+
+  // B2. 半成品最高阶转移（精确点数守恒）：maxB < k && k === maxA
+  const { normalUnlocks: nextNormal, ultUnlockAid: nextUlt } = ensureSkillUnlocked(normalUnlocks, ultUnlockAid, b, isUltFn);
+  if (k === maxA) {
+    let nextUpgrades = upgrades.map((u) => {
+      const tNum = SKILL_TIER_ORDER[u.tier] || 0;
+      if (Number(u.aid) === a && tNum > maxB && tNum <= k) {
+        return { aid: b, tier: u.tier };
+      }
+      return u;
+    });
+    nextUpgrades = sortSkillUpgradesInSlots(nextUpgrades, b);
+    const sim = simulateSkillSequences(nextNormal, nextUlt, nextUpgrades);
+    if (!sim.ok) return sim;
+    if (JSON.stringify(sim.currencyChanges) === origOrderJson) {
+      return { ok: false, reason: 'noop' };
+    }
+    return { ...sim, actionKind: 'tier_transfer', tierNum: k };
+  }
+
+  // B3. 半成品中间阶「退最高阶找零」方案 α：maxB < k && k < maxA
+  const refundTierStr = `T${maxA}`;
+  const refundIdx = upgrades.findIndex((u) => Number(u.aid) === a && u.tier === refundTierStr);
+  if (refundIdx < 0) return { ok: false, reason: 'not_found' };
+  const grantList = [];
+  for (let t = maxB + 1; t <= k; t++) {
+    grantList.push({ aid: b, tier: `T${t}` });
+  }
+  let nextUpgrades = [
+    ...upgrades.slice(0, refundIdx),
+    ...grantList,
+    ...upgrades.slice(refundIdx + 1),
+  ];
+  nextUpgrades = sortSkillUpgradesInSlots(nextUpgrades, b);
+  const sim = simulateSkillSequences(nextNormal, nextUlt, nextUpgrades);
+  if (!sim.ok) return sim;
+  if (JSON.stringify(sim.currencyChanges) === origOrderJson) {
+    return { ok: false, reason: 'noop' };
+  }
+  return { ...sim, actionKind: 'tier_refund_transfer', tierNum: k, refundedTier: maxA };
+}
+
 export const HERO_SORT_LABELS = ['英雄：编号 ↑', '英雄：编号 ↓', '英雄：英文 ↑', '英雄：英文 ↓'];
 export const BUILD_SORT_LABELS = ['配装：编号 ↑', '配装：编号 ↓', '配装：时间 ↑', '配装：时间 ↓'];
 
@@ -56,6 +611,7 @@ export function createBuildStore() {
     editMode: false,
     editSnapshot: null,
     skillDockOpen: false,
+    advancedUi: null,
     selection: { type: 'build', ci: -1, mi: -1 },
     pickMode: null, // null | { mode: 'add'|'replace', ci: number, mi: number }
     statusText: '',
@@ -176,33 +732,100 @@ export function createBuildStore() {
     if (state.editSnapshot && entry.key !== state.editSnapshot.entryKey) {
       state.editSnapshot.otherMutated = true;
     }
-    markDirty();
+    markDirty(true, { recordHistory: false });
   }
 
   const PAGE_TITLE = 'Deadlock 高级出装编辑器 - Bili UID 675652';
+  const MAX_HISTORY = 100;
+  const historyByKey = new Map(); // entry.key -> { undo: string[], redo: string[], current: string }
+  const savedPayloadByKey = new Map(); // entry.key -> string
+  let historyMicrotaskQueued = false;
+  let historyDebounceTimer = 0;
+  let pendingHistoryKey = null;
 
-  function markDirty(flag = true) {
+  function serializeEntryPayload(e) {
+    return JSON.stringify({ title: e.title, build: e.build });
+  }
+
+  function applyEntryPayload(e, payloadJson) {
+    const data = JSON.parse(payloadJson);
+    e.title = data.title;
+    e.build = data.build;
+  }
+
+  function ensureHistory(e) {
+    let hist = historyByKey.get(e.key);
+    if (!hist) {
+      hist = { undo: [], redo: [], current: serializeEntryPayload(e) };
+      historyByKey.set(e.key, hist);
+    }
+    return hist;
+  }
+
+  function discardPendingHistoryCommit() {
+    historyMicrotaskQueued = false;
+    if (historyDebounceTimer) {
+      clearTimeout(historyDebounceTimer);
+      historyDebounceTimer = 0;
+    }
+    pendingHistoryKey = null;
+  }
+
+  function flushHistory() {
+    discardPendingHistoryCommit();
+    if (!state.editMode || !state.editSnapshot) return false;
+    const e = entryByKey(state.editSnapshot.entryKey);
+    if (!e || !e.parsed || !e.build) return false;
+    const hist = ensureHistory(e);
+    const next = serializeEntryPayload(e);
+    if (next === hist.current) return false;
+    hist.undo.push(hist.current);
+    if (hist.undo.length > MAX_HISTORY) hist.undo.shift();
+    hist.current = next;
+    hist.redo = [];
+    return true;
+  }
+
+  function scheduleHistoryCommit({ debounceMs = 0 } = {}) {
+    if (!state.editMode || !state.editSnapshot) return;
+    const key = state.editSnapshot.entryKey;
+    if (debounceMs > 0) {
+      if (historyDebounceTimer) clearTimeout(historyDebounceTimer);
+      pendingHistoryKey = key;
+      historyDebounceTimer = setTimeout(() => {
+        historyDebounceTimer = 0;
+        if (pendingHistoryKey === key) flushHistory();
+      }, debounceMs);
+      return;
+    }
+    if (historyDebounceTimer) {
+      clearTimeout(historyDebounceTimer);
+      historyDebounceTimer = 0;
+    }
+    if (!historyMicrotaskQueued) {
+      historyMicrotaskQueued = true;
+      pendingHistoryKey = key;
+      queueMicrotask(() => {
+        if (!historyMicrotaskQueued) return;
+        historyMicrotaskQueued = false;
+        if (pendingHistoryKey === key) flushHistory();
+      });
+    }
+  }
+
+  function markDirty(flag = true, { recordHistory = true, debounceMs = 0 } = {}) {
     state.dirty = !!flag;
-    document.title = state.dirty ? `* ${PAGE_TITLE}` : PAGE_TITLE;
+    if (typeof document !== 'undefined') {
+      document.title = state.dirty ? `* ${PAGE_TITLE}` : PAGE_TITLE;
+    }
+    if (flag && recordHistory && state.editMode && state.editSnapshot) {
+      scheduleHistoryCommit({ debounceMs });
+    }
   }
 
   function setStatus(text, kind = '') {
     state.statusText = text;
     state.statusKind = kind;
-  }
-
-  function pickDefaultSelection() {
-    const vis = visibleEntries();
-    if (!vis.length) {
-      state.selKey = null;
-      return;
-    }
-    if (state.selKey && vis.some((e) => e.key === state.selKey)) return;
-    const pref = vis.find((e) => e.parsed && isFav(e)) || vis.find((e) => e.parsed) || vis[0];
-    state.selKey = pref.key;
-    if (pref.heroId != null) {
-      state.openGroups['id' + pref.heroId] = true;
-    }
   }
 
   function validateSelection() {
@@ -225,6 +848,7 @@ export function createBuildStore() {
   }
 
   function selectEntry(key) {
+    flushHistory();
     state.selKey = key;
     const e = currentEntry();
     state.editMode = false;
@@ -237,10 +861,17 @@ export function createBuildStore() {
   function enterEditMode() {
     const e = currentEntry();
     if (!e || !e.parsed || !e.build) return false;
+    const hist = ensureHistory(e);
+    hist.current = serializeEntryPayload(e);
     state.editMode = true;
     state.editSnapshot = {
       entryKey: e.key,
       entryClone: JSON.parse(JSON.stringify(e)),
+      historySnapshot: {
+        undo: hist.undo.slice(),
+        redo: hist.redo.slice(),
+        current: hist.current,
+      },
       wasDirty: state.dirty,
       otherMutated: false,
     };
@@ -248,6 +879,7 @@ export function createBuildStore() {
   }
 
   function exitEditMode() {
+    flushHistory();
     state.editMode = false;
     state.editSnapshot = null;
     focusBuild();
@@ -256,18 +888,78 @@ export function createBuildStore() {
 
   function cancelEditMode() {
     if (!state.editMode) return false;
+    discardPendingHistoryCommit();
     const snap = state.editSnapshot;
     if (snap && state.model && Array.isArray(state.model.entries)) {
       const idx = state.model.entries.findIndex((x) => x.key === snap.entryKey);
       if (idx >= 0) {
         state.model.entries[idx] = JSON.parse(JSON.stringify(snap.entryClone));
       }
-      markDirty(Boolean(snap.wasDirty || snap.otherMutated));
+      if (snap.historySnapshot) {
+        historyByKey.set(snap.entryKey, {
+          undo: snap.historySnapshot.undo.slice(),
+          redo: snap.historySnapshot.redo.slice(),
+          current: snap.historySnapshot.current,
+        });
+      }
+      markDirty(Boolean(snap.wasDirty || snap.otherMutated), { recordHistory: false });
     }
     state.editMode = false;
     state.editSnapshot = null;
     focusBuild();
     state.pickMode = null;
+    return true;
+  }
+
+  function canUndo(entry = currentEntry()) {
+    if (!entry || !entry.parsed || !entry.build) return false;
+    const hist = historyByKey.get(entry.key);
+    if (!hist) return false;
+    if (hist.undo.length > 0) return true;
+    return !!(state.editMode && state.editSnapshot && state.editSnapshot.entryKey === entry.key && serializeEntryPayload(entry) !== hist.current);
+  }
+
+  function canRedo(entry = currentEntry()) {
+    if (!entry || !entry.parsed || !entry.build) return false;
+    const hist = historyByKey.get(entry.key);
+    return !!(hist && hist.redo.length > 0);
+  }
+
+  function undo() {
+    if (!state.editMode || !state.editSnapshot) return false;
+    flushHistory();
+    const e = currentEntry();
+    if (!e || !e.parsed || !e.build) return false;
+    const hist = historyByKey.get(e.key);
+    if (!hist || hist.undo.length === 0) return false;
+    const prev = hist.undo.pop();
+    hist.redo.push(hist.current);
+    hist.current = prev;
+    applyEntryPayload(e, prev);
+    state.pickMode = null;
+    validateSelection();
+    const snap = state.editSnapshot;
+    const isCleanSaved = !snap.wasDirty && !snap.otherMutated && savedPayloadByKey.has(e.key) && savedPayloadByKey.get(e.key) === prev;
+    markDirty(!isCleanSaved, { recordHistory: false });
+    return true;
+  }
+
+  function redo() {
+    if (!state.editMode || !state.editSnapshot) return false;
+    flushHistory();
+    const e = currentEntry();
+    if (!e || !e.parsed || !e.build) return false;
+    const hist = historyByKey.get(e.key);
+    if (!hist || hist.redo.length === 0) return false;
+    const next = hist.redo.pop();
+    hist.undo.push(hist.current);
+    hist.current = next;
+    applyEntryPayload(e, next);
+    state.pickMode = null;
+    validateSelection();
+    const snap = state.editSnapshot;
+    const isCleanSaved = !snap.wasDirty && !snap.otherMutated && savedPayloadByKey.has(e.key) && savedPayloadByKey.get(e.key) === next;
+    markDirty(!isCleanSaved, { recordHistory: false });
     return true;
   }
 
@@ -337,7 +1029,7 @@ export function createBuildStore() {
     state.model.entries.push(entry);
     state.openGroups['id' + entry.heroId] = true;
     selectEntry(entry.key);
-    markDirty();
+    markDirty(true, { recordHistory: false });
     return entry;
   }
 
@@ -351,7 +1043,7 @@ export function createBuildStore() {
     clone.build.last_updated_timestamp = Math.floor(Date.now() / 1000);
     state.model.entries.push(clone);
     selectEntry(clone.key);
-    markDirty();
+    markDirty(true, { recordHistory: false });
     return clone;
   }
 
@@ -370,7 +1062,7 @@ export function createBuildStore() {
       for (const m of modsOf(c)) delete m.imbue_target_ability_id;
     }
     state.openGroups['id' + entry.heroId] = true;
-    markDirty();
+    markDirty(true, { recordHistory: false });
   }
 
   function cloneBuildToHero(entry, targetHeroField) {
@@ -395,24 +1087,26 @@ export function createBuildStore() {
     }
     state.model.entries.push(clone);
     selectEntry(clone.key);
-    markDirty();
+    markDirty(true, { recordHistory: false });
     return clone;
   }
 
   function deleteBuild(key) {
     if (!state.model) return;
     state.model.entries = state.model.entries.filter((x) => x.key !== key);
+    historyByKey.delete(key);
+    savedPayloadByKey.delete(key);
     if (state.selKey === key) {
+      discardPendingHistoryCommit();
       state.selKey = null;
       state.editMode = false;
       state.editSnapshot = null;
       state.pickMode = null;
-      pickDefaultSelection();
       validateSelection();
     } else if (state.editSnapshot && key !== state.editSnapshot.entryKey) {
       state.editSnapshot.otherMutated = true;
     }
-    markDirty();
+    markDirty(true, { recordHistory: false });
   }
 
   function usedItemMap(entry) {
@@ -543,7 +1237,7 @@ export function createBuildStore() {
     markDirty();
   }
 
-  function moveMod(entry, fromCi, fromMi, toCi, toMi, { beforeTarget = false } = {}) {
+  function moveMod(entry, fromCi, fromMi, toCi, toMi, { beforeTarget = false, exactIndex = false } = {}) {
     const list = catsOf(entry && entry.build);
     const src = list[fromCi];
     const dst = list[toCi];
@@ -552,6 +1246,8 @@ export function createBuildStore() {
     let ins;
     if (toMi == null) {
       ins = fromCi === toCi ? src.mods.length - 1 : dst.mods.length;
+    } else if (exactIndex) {
+      ins = Math.max(0, Math.min(fromCi === toCi ? src.mods.length - 1 : dst.mods.length, Number(toMi)));
     } else if (beforeTarget && fromCi === toCi) {
       ins = toMi > fromMi ? toMi - 1 : toMi;
     } else {
@@ -586,7 +1282,7 @@ export function createBuildStore() {
     markDirty();
   }
 
-  function setSellPriority(mod, val) {
+  function setSellPriority(mod, val, opts) {
     if (!mod) return;
     const raw = String(val == null ? '' : val).trim();
     const n = Number(raw);
@@ -595,15 +1291,15 @@ export function createBuildStore() {
     } else {
       mod.sell_priority = Math.min(99, Math.max(1, Math.floor(n)));
     }
-    markDirty();
+    markDirty(true, opts);
   }
 
-  function setAnnotation(mod, text) {
+  function setAnnotation(mod, text, opts) {
     if (!mod) return;
     const s = String(text == null ? '' : text);
     if (!s) delete mod.annotation;
     else mod.annotation = s;
-    markDirty();
+    markDirty(true, opts);
   }
 
   function setBuildTag(entry, slotIndex, tagId) {
@@ -620,17 +1316,9 @@ export function createBuildStore() {
     markDirty();
   }
 
-  // ---- 技能点分配顺序（与 index.html 100% 一致） ----
-  function tierOfChange(c) {
-    if (c.currency_type === 2) return c.delta === -1 ? '解锁' : '?';
-    if (c.delta === -1) return 'T1';
-    if (c.delta === -2) return 'T2';
-    if (c.delta === -5) return 'T3';
-    return '?';
-  }
-
+  // ---- 技能点分配顺序（首次出现去重 + 留点时序下界） ----
   function tierCost(t) {
-    return t === '解锁' ? 0 : t === 'T1' ? 1 : t === 'T2' ? 2 : 5;
+    return SKILL_TIER_COST[t] ?? 5;
   }
 
   function isUltSkill(entry, abilityId) {
@@ -641,39 +1329,11 @@ export function createBuildStore() {
   }
 
   function computePlacements(entry, ch) {
-    let spent = 0;
-    let unlockUsed = 0;
-    const out = [];
-    for (const c of ch || []) {
-      const t = tierOfChange(c);
-      const cost = tierCost(t);
-      let L;
-      if (t === '解锁') {
-        if (isUltSkill(entry, c.ability_id)) {
-          L = ULT_SLOT;
-        } else {
-          // 注意：UNLOCK_SLOTS[0] === 0 是合法值，不可用 || 兜底
-          const slot = UNLOCK_SLOTS[unlockUsed];
-          L = slot === undefined ? UNLOCK_SLOTS[UNLOCK_SLOTS.length - 1] : slot;
-          unlockUsed++;
-        }
-      } else {
-        L = 0;
-        while (L < MAX_LEVEL && PROG_POINTS[L] - spent < cost) L++;
-      }
-      out.push({ aid: c.ability_id, tier: t, level: L });
-      spent += cost;
-    }
-    return out;
+    return computeSkillPlacements(ch, (aid) => isUltSkill(entry, aid));
   }
 
   function placementsToOrder(places) {
-    const sorted = places.slice().sort((a, b) => a.level - b.level);
-    return sorted.map((x) => {
-      const delta = x.tier === '解锁' ? -1 : x.tier === 'T1' ? -1 : x.tier === 'T2' ? -2 : -5;
-      const type = x.tier === '解锁' ? 2 : 1;
-      return { ability_id: x.aid, currency_type: type, delta };
-    });
+    return placementsToSkillOrder(places);
   }
 
   function addSkillTier(entry, abilityId) {
@@ -708,7 +1368,10 @@ export function createBuildStore() {
       }
     } else {
       const cost = tierCost(nextTier);
-      level = 0;
+      const unlockItem = mine.find((x) => x.tier === '解锁');
+      const unlockLv = unlockItem ? unlockItem.level : 0;
+      const lastUpLv = places.reduce((m, x) => (x.tier === '解锁' ? m : Math.max(m, x.level)), 0);
+      level = Math.max(unlockLv, lastUpLv);
       while (level < MAX_LEVEL && PROG_POINTS[level] - spent < cost) level++;
       if (PROG_POINTS[level] - spent < cost) {
         return { ok: false, reason: '技能点不够了：要先攒够 ' + cost + ' 点' };
@@ -729,6 +1392,19 @@ export function createBuildStore() {
     return true;
   }
 
+  function applySkillOrder(entry, currencyChanges) {
+    if (!entry || !entry.build) return false;
+    entry.build.details = entry.build.details || {};
+    if (!Array.isArray(currencyChanges) || currencyChanges.length === 0) {
+      entry.build.details.ability_order = {};
+    } else {
+      entry.build.details.ability_order = entry.build.details.ability_order || {};
+      entry.build.details.ability_order.currency_changes = currencyChanges;
+    }
+    markDirty();
+    return true;
+  }
+
   function clearSkillOrder(entry) {
     if (!entry || !entry.build) return;
     entry.build.details = entry.build.details || {};
@@ -740,13 +1416,14 @@ export function createBuildStore() {
     if (!entry || !entry.build) return { ok: false, reason: '无有效配装' };
     const ch = changesOf(entry.build);
     if (!ch.length) return { ok: false, reason: '该技能尚未加点' };
+    const places = computePlacements(entry, ch);
     const targetAid = Number(abilityId);
     const priority = ['T3', 'T2', 'T1', '解锁'];
     let targetIdx = -1;
     let targetTier = null;
     for (const tier of priority) {
-      for (let i = ch.length - 1; i >= 0; i--) {
-        if (Number(ch[i].ability_id) === targetAid && tierOfChange(ch[i]) === tier) {
+      for (let i = places.length - 1; i >= 0; i--) {
+        if (Number(places[i].aid) === targetAid && places[i].tier === tier) {
           targetIdx = i;
           targetTier = tier;
           break;
@@ -755,8 +1432,14 @@ export function createBuildStore() {
       if (targetIdx >= 0) break;
     }
     if (targetIdx < 0) return { ok: false, reason: '该技能尚未加点' };
-    ch.splice(targetIdx, 1);
-    if (ch.length === 0) entry.build.details.ability_order = {};
+    places.splice(targetIdx, 1);
+    entry.build.details = entry.build.details || {};
+    if (places.length === 0) {
+      entry.build.details.ability_order = {};
+    } else {
+      entry.build.details.ability_order = entry.build.details.ability_order || {};
+      entry.build.details.ability_order.currency_changes = placementsToOrder(places);
+    }
     markDirty();
     return { ok: true, tier: targetTier };
   }
@@ -765,14 +1448,13 @@ export function createBuildStore() {
     const out = { unlocked: false, upgradedTiers: new Set(), count: 0 };
     if (!entry || !entry.build) return out;
     const targetAid = Number(abilityId);
-    for (const c of changesOf(entry.build)) {
-      if (Number(c.ability_id) !== targetAid) continue;
+    for (const x of computePlacements(entry, changesOf(entry.build))) {
+      if (Number(x.aid) !== targetAid) continue;
       out.count++;
-      const t = tierOfChange(c);
-      if (t === '解锁') out.unlocked = true;
-      else if (t === 'T1') out.upgradedTiers.add(1);
-      else if (t === 'T2') out.upgradedTiers.add(2);
-      else if (t === 'T3') out.upgradedTiers.add(3);
+      if (x.tier === '解锁') out.unlocked = true;
+      else if (x.tier === 'T1') out.upgradedTiers.add(1);
+      else if (x.tier === 'T2') out.upgradedTiers.add(2);
+      else if (x.tier === 'T3') out.upgradedTiers.add(3);
     }
     return out;
   }
@@ -794,13 +1476,25 @@ export function createBuildStore() {
     if (typeof ui.buildSort === 'number') state.buildSort = Math.max(0, Math.min(3, ui.buildSort));
     state.openGroups = Object.assign({}, ui.openGroups || {});
     state.sideCollapsed = ui.sideCollapsed === true;
+    state.skillDockOpen = false;
+    state.advancedUi = (ui.advanced && typeof ui.advanced === 'object' && !Array.isArray(ui.advanced))
+      ? { ...ui.advanced }
+      : null;
     state.pickMode = null;
 
-    pickDefaultSelection();
+    discardPendingHistoryCommit();
+    historyByKey.clear();
+    savedPayloadByKey.clear();
+    for (const ent of json.entries || []) {
+      if (ent && ent.parsed && ent.build) {
+        savedPayloadByKey.set(ent.key, serializeEntryPayload(ent));
+      }
+    }
+    state.selKey = null;
     state.editMode = false;
     state.editSnapshot = null;
     state.selection = { type: 'build', ci: -1, mi: -1 };
-    markDirty(false);
+    markDirty(false, { recordHistory: false });
 
     const ok = json.entries.filter((e) => e.parsed).length;
     const hidden = json.entries.length - visibleEntries().length;
@@ -810,6 +1504,7 @@ export function createBuildStore() {
 
   async function saveAll() {
     if (!state.model) throw new Error('尚未加载存档');
+    flushHistory();
     setStatus('保存中…', '');
     const res = await fetch('/api/save', {
       method: 'POST',
@@ -821,26 +1516,41 @@ export function createBuildStore() {
       setStatus(String(json.error).includes('\n') ? '保存被拒绝：存在重复装备' : json.error, 'err');
       throw new Error(json.error);
     }
-    markDirty(false);
+    for (const ent of state.model.entries || []) {
+      if (ent && ent.parsed && ent.build) {
+        savedPayloadByKey.set(ent.key, serializeEntryPayload(ent));
+      }
+    }
+    markDirty(false, { recordHistory: false });
     exitEditMode();
     const bname = json.backup ? json.backup.split(/[\\/]/).pop() : '无';
     setStatus(`已保存 · ${json.counts} 条 · 备份 ${bname} · 启动游戏后生效`, 'ok');
     return json;
   }
 
-  function persistUi() {
+  function persistUi({ beacon = false } = {}) {
     try {
+      const payload = {
+        onlyOfficial: state.onlyOfficial,
+        onlyWithBuilds: state.onlyWithBuilds,
+        heroSort: state.heroSort,
+        buildSort: state.buildSort,
+        openGroups: state.openGroups,
+        sideCollapsed: state.sideCollapsed,
+      };
+      if (state.advancedUi && typeof state.advancedUi === 'object') {
+        payload.advanced = state.advancedUi;
+      }
+      const bodyStr = JSON.stringify(payload);
+      if (beacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon('/api/ui', new Blob([bodyStr], { type: 'application/json' }));
+        return;
+      }
       fetch('/api/ui', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          onlyOfficial: state.onlyOfficial,
-          onlyWithBuilds: state.onlyWithBuilds,
-          heroSort: state.heroSort,
-          buildSort: state.buildSort,
-          openGroups: state.openGroups,
-          sideCollapsed: state.sideCollapsed,
-        }),
+        body: bodyStr,
+        keepalive: !!beacon,
       });
     } catch { /* ignore */ }
   }
@@ -897,6 +1607,12 @@ export function createBuildStore() {
     enterEditMode,
     exitEditMode,
     cancelEditMode,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
+    flushHistory,
+    validateSelection,
     focusBuild,
     focusCategory,
     focusMod,
@@ -921,6 +1637,9 @@ export function createBuildStore() {
     setAnnotation,
     setBuildTag,
     computePlacements,
+    groupSkillPlacements,
+    isUltSkill,
+    applySkillOrder,
     addSkillTier,
     removeSkillTier,
     getSkillAllocatedState,

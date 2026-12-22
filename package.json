@@ -1,0 +1,17 @@
+{
+  "name": "deadlock-builds-editor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline Deadlock hero builds editor (cached_hero_builds.kv3) with replicated shop UI and advanced timeline route editor.",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node editor/server.mjs --open",
+    "test": "node editor/test/smoke.mjs && node editor/test/advanced-model.test.mjs",
+    "update:patch": "node scripts/update-data.mjs --mode patch",
+    "update:major": "node scripts/update-data.mjs --mode major",
+    "build:release": "node scripts/build-release.mjs"
+  }
+}

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Deadlock 高级出装编辑器 - Bili UID 675652</title>
+  <link rel="icon" type="image/png" href="/assets/shop/ui/catalog_shop_tab_icon_builds.png">
   <link rel="stylesheet" href="css/shop.css">
   <link rel="stylesheet" href="css/tooltip.css">
   <link rel="stylesheet" href="css/builds.css">
@@ -52,12 +53,13 @@
                 </svg>
                 <span>GitHub</span>
               </a>
+              <button type="button" class="util-btn help-btn" id="helpBtn" title="使用说明" aria-label="使用说明">?</button>
             </div>
             <div class="bs-action-row">
+              <button type="button" class="util-btn" id="backupDirBtn" title="设置备份目录（旧备份会自动迁移）">备份目录</button>
               <button type="button" class="util-btn" id="pickFileBtn" title="从已检测到的 Steam 账号里选，或浏览本机文件">选择文件…</button>
               <button type="button" class="util-btn" id="reloadBuildsBtn">重新加载</button>
               <button type="button" class="util-btn primary" id="saveBuildsBtn" title="暂无未保存的更改" disabled>保存</button>
-              <button type="button" class="util-btn" id="backupDirBtn" title="设置备份目录（旧备份会自动迁移）">备份目录</button>
             </div>
             <div class="util-status" id="buildStatus"></div>
           </div>

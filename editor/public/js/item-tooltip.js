@@ -6,8 +6,6 @@ const SECTION_LABEL_ZH = {
   active: '主动',
 };
 
-const TIER_ROMAN = ['', 'I 阶', 'II 阶', 'III 阶', 'IV 阶'];
-
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
@@ -61,13 +59,29 @@ function renderPropIcon(stat) {
 function importantLabelCls(stat) {
   const cc = stat.cssClass || '';
   if (cc === 'bullet_damage' || cc === 'melee_damage' || cc === 'fire_rate' || cc === 'clipsize') return 'courage';
-  if (cc === 'tech_damage' || cc === 'tech_power' || cc === 'spirit' || cc === 'slow') return 'spirit';
+  if (cc === 'tech_damage' || cc === 'tech_power' || cc === 'spirit' || cc === 'slow' || stat.icon === 'assets/properties/spirit.svg') return 'spirit';
   if (cc === 'health' || cc === 'healing' || cc === 'move_speed' || cc === 'movement_speed' || cc === 'combat_barrier') return 'armor';
   return '';
 }
 
-function formatStatValue(stat) {
-  const valStr = stat.value == null ? '' : String(stat.value);
+function formatBuildupPercent(raw) {
+  if (!Number.isFinite(raw)) return '';
+  if (raw >= 20) return String(Math.round(raw));
+  return String(Math.round(raw * 10) / 10);
+}
+
+function hasValidHeroRate(heroCtx) {
+  return !!(heroCtx && Number.isFinite(heroCtx.rate) && heroCtx.rate > 0);
+}
+
+function formatStatValue(stat, heroCtx = null) {
+  let valStr = stat.value == null ? '' : String(stat.value);
+  if (stat && stat.buildupScale && hasValidHeroRate(heroCtx)) {
+    const base = Number.parseFloat(stat.value);
+    if (Number.isFinite(base)) {
+      valStr = formatBuildupPercent(base * heroCtx.rate);
+    }
+  }
   let prefixStr = stat.prefix || '';
   if (prefixStr === '{s:sign}') {
     prefixStr = valStr && !/^[+-]/.test(valStr) ? '+' : '';
@@ -78,7 +92,7 @@ function formatStatValue(stat) {
   return `${pre}${val}${post}`;
 }
 
-function renderImportantCard(stat) {
+function renderImportantCard(stat, heroCtx = null) {
   const scaling = stat.scaling
     ? `<div class="tt-scaling-badge"><img src="${esc(stat.scaling.arrow)}" alt=""><span style="color:${esc(stat.scaling.color)}">x${esc(stat.scaling.multiplier)}</span></div>`
     : '';
@@ -87,27 +101,28 @@ function renderImportantCard(stat) {
   return `
     <div class="tt-important-card">
       ${scaling}
-      <div class="tt-imp-val-row">${ico}<span class="tt-imp-val">${formatStatValue(stat)}</span></div>
+      <div class="tt-imp-val-row">${ico}<span class="tt-imp-val">${formatStatValue(stat, heroCtx)}</span></div>
       <div class="tt-imp-label ${lblCls}">${esc(stat.label)}</div>
     </div>`;
 }
 
-function renderStatRow(stat) {
+function renderStatRow(stat, heroCtx = null) {
   const rowCls = 'tt-stat-row' + (stat.elevated ? ' elevated' : '') + (stat.negative ? ' negative' : '');
   const ico = renderPropIcon(stat);
   const scaleInline = stat.scaling
     ? `<span class="tt-stat-scale-inline" style="color:${esc(stat.scaling.color)}"><img src="${esc(stat.scaling.arrow)}" alt="">x${esc(stat.scaling.multiplier)}</span>`
     : '';
+  const heroNote = (stat.buildupScale && !hasValidHeroRate(heroCtx)) ? '（随英雄变化）' : '';
   return `
     <div class="${rowCls}">
       ${ico}
-      <span class="tt-stat-val">${formatStatValue(stat)}</span>
-      <span class="tt-stat-name">${esc(stat.label)}</span>
+      <span class="tt-stat-val">${formatStatValue(stat, heroCtx)}</span>
+      <span class="tt-stat-name">${esc(stat.label)}${heroNote}</span>
       ${scaleInline}
     </div>`;
 }
 
-function renderSections(item) {
+function renderSections(item, heroCtx = null) {
   const secs = item.sections && item.sections.length ? item.sections : [];
   if (!secs.length && item.fallbackDesc) {
     return `<div class="tt-sections"><div class="tt-section innate"><div class="tt-block"><div class="tt-desc">${sanitizeInlineHtml(item.fallbackDesc)}</div></div></div></div>`;
@@ -115,7 +130,7 @@ function renderSections(item) {
   const html = secs.map((sec) => {
     const type = sec.type || 'innate';
     let bar = '';
-    if (type !== 'innate') {
+    if (type !== 'innate' || sec.cooldown || sec.chargeUp) {
       const pills = [];
       if (sec.cooldown) {
         pills.push(`<span class="tt-cd-pill"><span class="tt-cd-ico"></span>${esc(sec.cooldown.value)}${esc(sec.cooldown.postfix || 's')}</span>`);
@@ -123,9 +138,10 @@ function renderSections(item) {
       if (sec.chargeUp) {
         pills.push(`<span class="tt-cd-pill"><span class="tt-charge-ico"></span>${esc(sec.chargeUp.value)}${esc(sec.chargeUp.postfix || 's')}</span>`);
       }
+      const barLabel = type !== 'innate' ? (SECTION_LABEL_ZH[type] || type) : '被动';
       bar = `
         <div class="tt-sec-bar">
-          <span class="tt-sec-label">${esc(SECTION_LABEL_ZH[type] || type)}</span>
+          <span class="tt-sec-label">${esc(barLabel)}</span>
           <div class="tt-sec-pills">${pills.join('')}</div>
         </div>`;
     }
@@ -139,10 +155,10 @@ function renderSections(item) {
       }
       const stackCol = imp.length >= 2 ? ' stack-col' : '';
       const impHtml = imp.length
-        ? `<div class="tt-important-wrap">${imp.map(renderImportantCard).join('')}</div>`
+        ? `<div class="tt-important-wrap">${imp.map((s) => renderImportantCard(s, heroCtx)).join('')}</div>`
         : '';
       const rowsHtml = rows.length
-        ? `<div class="tt-rows-wrap">${rows.map(renderStatRow).join('')}</div>`
+        ? `<div class="tt-rows-wrap">${rows.map((s) => renderStatRow(s, heroCtx)).join('')}</div>`
         : '';
       return `
         <div class="tt-block">
@@ -208,7 +224,7 @@ function renderBuildInfo(buildMeta) {
   return `<div class="tt-build-info">${rows.join('')}</div>`;
 }
 
-export function buildItemTooltipHtml(item, buildMeta = null) {
+export function buildItemTooltipHtml(item, buildMeta = null, heroCtx = null) {
   const imbueBadge = item.imbueZh
     ? `<span class="tt-imbue-chip" title="${esc(item.imbueZh)}">强化技能</span>`
     : '';
@@ -229,19 +245,18 @@ export function buildItemTooltipHtml(item, buildMeta = null) {
           <div class="tt-cost-row">
             <span class="tt-soul-icon"></span>
             <span class="tt-cost">${esc(item.cost)}</span>
-            <span class="tt-tier-badge">${esc(item.categoryZh)} ${esc(TIER_ROMAN[item.tier] || '')}</span>
             ${imbueBadge}
           </div>
         </div>
         <img class="tt-header-icon${item.isActive ? ' active' : ''}" src="${esc(item.icon)}" alt="">
       </div>
-      ${renderSections(item)}
+      ${renderSections(item, heroCtx)}
       ${compHtml}
     </div>
     ${buildInfoHtml}`;
 }
 
-export function createTooltipController(rootEl) {
+export function createTooltipController(rootEl, { getHeroBuildupRate } = {}) {
   let currentKey = null;
 
   function positionNear(anchorRect, opts = null) {
@@ -283,9 +298,11 @@ export function createTooltipController(rootEl) {
 
   function show(item, anchorEl, buildMeta = null, opts = null) {
     if (!item || !anchorEl) return;
-    const cacheKey = `${item.id}|${JSON.stringify(buildMeta || null)}`;
+    const heroCtx = typeof getHeroBuildupRate === 'function' ? (getHeroBuildupRate() || null) : null;
+    const heroKey = heroCtx && heroCtx.heroId != null ? String(heroCtx.heroId) : '';
+    const cacheKey = `${item.id}|${heroKey}|${JSON.stringify(buildMeta || null)}`;
     if (currentKey !== cacheKey) {
-      rootEl.innerHTML = buildItemTooltipHtml(item, buildMeta);
+      rootEl.innerHTML = buildItemTooltipHtml(item, buildMeta, heroCtx);
       currentKey = cacheKey;
     }
     rootEl.hidden = false;

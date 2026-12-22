@@ -2,17 +2,25 @@
 editor/config.json
 editor/backups/
 
-# Windows shortcuts (contain machine-specific paths; use editor/start-editor.cmd)
+# Windows shortcuts (contain machine-specific paths)
 *.lnk
 
-# Large/ephemeral caches & auto-backups
+# Local caches, tools (e.g. Source2Viewer-CLI), backups, dumps & release outputs
+.local/
+dist/
+
+# Desktop launcher build artifacts
+launcher/bin/
+launcher/obj/
+launcher/publish/
+
+# Legacy ignored paths (kept for safety)
 会话工作区/api-cache/
 会话工作区/legacy-editor-lib/
 会话工作区/tools/
 会话工作区/panorama-dump/
 会话工作区/_归档-旧版编辑页/
 图标素材/
-游戏信息抓取/图标素材/
 音效素材/
 
 # OS / Editor noise

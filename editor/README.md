@@ -4,13 +4,13 @@
 
 本地网页版：Node.js 起一个只监听 `127.0.0.1` 的 HTTP 服务 + 原生前端界面。**无第三方依赖、无前端构建、不需要联网。**
 
-> **状态：可用。** 读写全链路已在真实游戏验证（写入 → 游戏读取 → 游戏回写后与原文件逐字节一致）。视觉色值/坐标详见 [`../会话工作区/UI复刻蓝图.md`](../会话工作区/UI复刻蓝图.md)，业务不变量与当前待办详见 [`../会话工作区/状态与交接.md`](../会话工作区/状态与交接.md)。
+> **状态：可用。** 读写全链路已在真实游戏验证（写入 → 游戏读取 → 游戏回写后与原文件逐字节一致）。视觉色值/坐标详见 [`../docs/UI-BLUEPRINT.md`](../docs/UI-BLUEPRINT.md)，业务不变量与当前待办详见 [`../docs/HANDOFF.md`](../docs/HANDOFF.md)。
 
 ---
 
 ## 1. 快速开始与文件路径探测
 
-1. **关闭游戏**（必须。游戏运行时内存数据会覆盖磁盘，退出时还会整个重写文件）
+1. **关闭游戏**（必须。游戏只在启动时读取一次 `cached_hero_builds.kv3`，运行期间不会重新加载外部改动；游戏内修改配装或触发回写/云同步时，还会用内存旧数据覆盖磁盘文件）
 2. 双击 `start-editor.cmd`（或执行 `node server.mjs --open`）
 3. 浏览器打开 `http://127.0.0.1:4147`
 4. 左侧选配装，点击出装顶栏或技能加点抽屉左上「编辑出装」开始编辑，改完点左侧栏「保存」
@@ -42,7 +42,29 @@
     "heroSort": 2,
     "buildSort": 0,
     "openGroups": { "id64": true },
-    "sideCollapsed": false
+    "sideCollapsed": false,
+    "advanced": {
+      "enabled": false,
+      "dockHeightPx": 536,
+      "axisZoom": 1,
+      "uiScale": 1,
+      "soulsScale": 1,
+      "boonScale": 1,
+      "skillIconScale": 1,
+      "itemScale": 1,
+      "sellChipScale": 1,
+      "nodeToolScale": 1,
+      "catSpendScale": 1,
+      "starScale": 1,
+      "priceDeltaScale": 1,
+      "hoverSoulScale": 1,
+      "tickScaleIdx": 3,
+      "boonMode": "remaining",
+      "showPriceTicks": false,
+      "showBoonTicks": true,
+      "showAxisSkills": false,
+      "showPriceDelta": true
+    }
   }
 }
 ```
@@ -60,23 +82,20 @@
 | `ui.buildSort` | `0` 编号↑ / `1` 编号↓ / `2` 时间↑ / `3` 时间↓ |
 | `ui.openGroups` | 已展开的英雄目录，键为 `id<英雄ID>`，只记录展开的 |
 | `ui.sideCollapsed` | 左侧英雄列表是否折叠（默认 `false`；右侧 `inspectorCollapsed` 仅内存态，不写回 `/api/ui`） |
+| `ui.advanced` | 高级编辑器 20 项持久化状态（由 `sanitizeAdvancedUi` 校验夹取；启动默认不选中出装、底边抽屉默认收起且不持久化展开态，仅靠 `dockHeightPx` 记忆高度）：`enabled`（开关，默认 `false`）、`dockHeightPx`（`320..2400`，默认 `536`）、`axisZoom`（`0.12..3.2`，默认 `1`）、`uiScale`（`0.5..1.6`，默认 `1`）、10 项分项缩放 `soulsScale/boonScale/skillIconScale/itemScale/sellChipScale/nodeToolScale/catSpendScale/starScale/priceDeltaScale/hoverSoulScale`（`0.5..2.0`，默认 `1`）、`tickScaleIdx`（`0..3`，默认 `3` 即 `4x · 6.4k`）、`boonMode`（`'remaining' \| 'points' \| 'level'`，默认 `'remaining'`）、`showPriceTicks`（默认 `false`）、`showBoonTicks`（默认 `true`）、`showAxisSkills`（默认 `false`）、`showPriceDelta`（默认 `true`） |
 
-命令行：`node server.mjs [--port 4148] [--file <路径>] [--open]`
+命令行：`node server.mjs [--port 4148] [--file <路径>] [--config <配置路径>] [--open]`（临时探活建议传 `--config <临时路径>`，避免改写本机 `config.json`）
 
 ---
 
 ## 3. 界面与业务规则
 
 ### 3.1 主界面：复刻商店与「出装」整合页（`/` 与 `/shop.html`）
-- **无顶栏全视口画布**：默认 `/` 与 `/shop.html` 进入无顶栏 `100vh` 整合页，居中 `1200×960` 复刻商店仅按浏览器窗口等比缩放，左右可折叠浮层边栏覆盖其上不挤压画布。
-- **默认预览态**：加载或切换配装均默认只读预览态（`editMode: false`），点击出装顶栏或底边技能抽屉左上「编辑出装」进入编辑态；非编辑态拦截画布、检查器与技能加点改动，悬停查详情保持可用。
-- **三栏模块分工**：左栏集成存档文件/保存控件（含左上角音量/静音控件）、GitHub 占位按钮与英雄配装树；中栏承载「出装（Builds）」1–12 列出装画布，以及「全部物品」6 大类过滤、武器/元灵/活力四象限与 450px 中文详情卡；右栏为全页签常驻可折叠属性检查器（出装页选类/选装自动展开，商店加装保持折叠）。
-- **原版商店音效（Web Audio API）**：内置 **66** 个离线 `.mp3`（`public/assets/sounds/`）与 `js/shop-audio.js` 混音引擎，按游戏内 Source 2 dB 音量差、音高及双轨规则复刻三色悬停、页签+翻书双轨切换、搜索框点击、购买/大件叠层、技能加点、文件读写（`UI.Shop.Enter` / `Exit`）、高级模式开关（`shop_activate` / `shop_deactivate`）及高级轴增删/拖放（`shop_open` / `shop_close`）音效；左上角 GitHub 按钮左侧提供悬停展开音量条与点击静音按钮（记忆于 `localStorage`）。
-- **底边 `#skillDock` 抽屉**：贴顶无顶栏结构，基础视图左侧纵列排布「编辑出装 / 高级模式 / 清空」、右侧为 0–35 级技能加点时间轴；点击「高级模式」切换至「高级编辑器」可拉高自由画布（连续 `0→76.8k` 魂魄横轴、思维导图分支、自动补前置与防重、12 格 `sellManual` 区分汰换、`4.8k` 双星、轴上拖放排序及时间快照 560px 详情卡；具体机制见 [`../会话工作区/状态与交接.md`](../会话工作区/状态与交接.md) 与 [`../会话工作区/UI复刻蓝图.md`](../会话工作区/UI复刻蓝图.md)）。
-- **游戏原版字体**：`server.mjs` 自动探测本机 Deadlock `panorama/fonts/` 并通过 `/game-fonts/*` 按需提供 `Noto Sans SC` / `VALVEOracle` / `VALVEPulp` / `Radiance`（缺省自动回退系统无衬线字体）。
-- **细则分工**：视觉色值、像素尺寸与卡片叠层见 [`../会话工作区/UI复刻蓝图.md`](../会话工作区/UI复刻蓝图.md)，预览态/选装/拖拽与加点交互不变量见 [`../会话工作区/状态与交接.md`](../会话工作区/状态与交接.md)。
+- 默认 `/` 与 `/shop.html` 进入无顶栏 `100vh` 整合页（居中 `1200×960` 等比缩放商店 + 左右可折叠浮层边栏 + 默认收起 `#skillDock` 抽屉 + 66 个离线 `.mp3` 音效）。
+- 启动/加载文件默认不选中任何出装（出装页留空），手动选装后默认只读预览态（`editMode: false`）；操作栏最左为「备份目录」，GitHub 右侧为 `?` 帮助按钮（仅说明本编辑器特有鼠标操作）；类别描述禁止输入/粘贴回车换行，按框体尺寸与装备占高动态计算行数并末位省略；`server.mjs` 按需通过 `/game-fonts/*` 提供本机原版字体（缺失自动回退系统无衬线）。
+- 高级模式、界面交互不变量与视觉/音效参数分别见 [`../docs/HANDOFF.md`](../docs/HANDOFF.md) 与 [`../docs/UI-BLUEPRINT.md`](../docs/UI-BLUEPRINT.md)。
 
-> 注：旧版纯文字编辑页原 `public/index.html` 已脱钩归档至 `会话工作区/_归档-旧版编辑页/index.html`（已忽略，不再服务或上传）。
+> 注：旧版纯文字编辑页原 `public/index.html` 已脱钩归档至 `.local/archive-legacy-index/index.html`（已忽略，不再服务或上传）。
 
 ### 3.2 核心业务规则
 - **英雄过滤例外**：勾选「仅显示可用英雄」时，未发布但已有配装的英雄仍会出现在列表里（避免配装凭空消失）。
@@ -85,8 +104,10 @@
 - **复制并发送到其他英雄**：保留原配装不动，直接复制生成新副本并改英雄归属，同时将副本的 `ability_order` 置为空消息并**删除**所有装备上的 `imbue_target_ability_id`，通过无需确认的系统 toast 提示已清空技能加点顺序与强化技能指向。**原因**：`ability_order` 与 `imbue_target_ability_id` 存的是原英雄技能 ID，原样带给新英雄会产生非法数据。子菜单英雄排序跟随左侧英雄排序。
 - **收藏实现**：外层外壳 field 2（`CMsgHeroBuildPreference.favorited`：`12 00` 未收藏 / `12 02 08 01` 已收藏），切换时同时把整条配装在 `Unpublished` 与 `Favorites` 两个数组之间移动。
 - **0–35 级技能加点落位算法**：
+  - 首次出现去重：解析 `currency_changes` 时按 `(ability_id, tier)` 仅保留首次出现（最多 3 普通解锁 + 1 大招解锁），兼容游戏客户端历史冗余尾巴；只读不改原字节，编辑加/退点时写回干净序列；
   - 解锁槽：普通技能依次占 `0 / 2 / 4` 级，大招占 `7` 级；
-  - 升级加点：从 0 级向右找第一个满足 `该级技能点总数 - 已花费 ≥ 本次消耗` 的等级；点数不足或已满级拦截；
+  - 升级加点：从 `max(该技能解锁等级, 上次升级等级)` 向右找第一个满足 `该级技能点总数 - 已花费 ≥ 本次消耗` 的等级（支持「留点等解锁后再升」）；点数不足或已满级拦截；写回时同级内固定按 `解锁 → T1 → T2 → T3` 排序；
+  - 同技能同级「解锁 + 升级」在格内合并为解锁紫菱形 + 合计花费点数（如 `1` / `3`），不撑宽列；
   - 加点格子图标使用 `public/assets/ability-ui/upgrade/hero_ability_pip_psd.png`（CSS `mask` 着色）。
 
 ---
@@ -125,7 +146,7 @@ editor/
   backups/                 默认备份目录（保留最近 20 份，已忽略）
   test/
     smoke.mjs              编解码自检
-    advanced-model.test.mjs 高级模式引擎单元测试（16 项）
+    advanced-model.test.mjs 高级模式引擎单元测试（32 项）
     binary.kv3             自检样本（游戏写出的二进制 KV3）
     expected-text.kv3      自检基准（游戏验证过的文本 KV3）
 ```
@@ -141,11 +162,11 @@ editor/
 | GET | `/css/<文件>` / `/js/<文件>` | 模块化静态样式与脚本（带路径穿越防护） |
 | GET | `/assets/<文件>` | 静态素材（含 `.svg/.png/.jpg/.webp` 图片与 `.mp3/.ogg/.wav` 音频，仅限 `public/assets` 并带路径穿越防护） |
 | GET | `/game-fonts/<文件名>` | 按需从本机 Deadlock 目录提供原版 `.ttf/.otf` 字体（白名单单段文件名，未装游戏返回 404） |
-| GET | `/api/shop-data` | 返回中文商店全量装备、46 项过滤树与染色表（读取 `lib/shop-items.json`） |
+| GET | `/api/shop-data` | 返回中文商店全量装备、46 项过滤树、染色表与 `heroBuildupRates`（64 英雄累积量系数，读取 `lib/shop-items.json`） |
 | GET | `/api/skill-details` | 返回 179 条技能（176 基础 + 3 狼人变体）离线中文详情与升级文案（读取 `lib/skill-details.json`） |
 | GET | `/api/state?file=...` | 解析文件并返回完整模型（entries / heroes / items / skills / tagIcons / ui / backupDir） |
 | POST | `/api/save` | 接收整个模型，校验后写回 |
-| POST | `/api/ui` | 保存界面状态（`onlyOfficial` / `onlyWithBuilds` / `heroSort` / `buildSort` / `openGroups` / `sideCollapsed`） |
+| POST | `/api/ui` | 保存界面状态（`onlyOfficial` / `onlyWithBuilds` / `heroSort` / `buildSort` / `openGroups` / `sideCollapsed` / `advanced` 20 项经 `sanitizeAdvancedUi` 校验夹取） |
 | GET | `/api/profiles` | 检测到的 Steam 账号列表（`persona` / `steamId3` / `file` / `exists`） |
 | GET | `/api/browse` | 弹系统文件选择框，返回所选文件路径 |
 | GET | `/api/pick-folder` | 弹系统文件夹选择框，返回所选目录 |
@@ -165,7 +186,7 @@ editor/
 3. **覆盖数组**：覆盖三个数组；若前端带回 `lastUsed` 则一并覆盖。
 4. **KV3 编码**：`encodeBinaryKV5(root, { compress: true })` 整体序列化。
 5. **安全检查**：输出不足原文件 50%，或所有 blob 总字节为 0 → 中止，原文件不动。
-6. **带时间戳备份**到 `backupDirPath()`（默认 `editor/backups`，保留最近 20 份）。
+6. **带时间戳备份**到 `backupDirPath()`（默认 `editor/backups`，保留最近 20 份；文件名日期时间后缀为保存时刻本机本地时间）。
 7. **原子写入**：写 `<文件>.tmp` → 回读解析校验 → `rename` 替换；校验失败删临时文件、原文件不动。
 8. 返回分区计数与备份路径。
 
@@ -203,7 +224,7 @@ editor/
 - 外壳 field 2/3/8 未建模，按原始 hex 字节保留（`extras`）。
 - 字段 11（`tags`）= 界面上的 3 槽图标位；无该字段时显示空/无，`[0,0,0]` 原样保留。
 - 类别尺寸：`BuildModCategory.width / height`（浮点，像素，支持拖拽缩放/整理/编辑）。
-- 高级模式内嵌配置：`Advance Build Editor Cache`（`optional: true`）类别的 `description`（UTF-8 protobuf 字符串）末尾承载 `[高级编辑器数据]\n<<ABE1:<Base64URL>>>` 路线与分支编码，可随配装完整保存并在上传分享后继续还原，无需外置侧车文件。
+- 高级模式内嵌配置：`Advance Build Editor Cache`（`optional: true`）类别的 `description`（UTF-8 protobuf 字符串）承载单行无换行 `<<ABE2:<Base64URL>>>` 紧凑二进制编码（局部去重 `ability_id` 字典 + LEB128 Varint，避开游戏 1024 UTF-8 字节描述截断；仅支持 `ABE2`）。单类上限预算 `980` 字节；超出时自动分片写入 `Advance Build Editor Cache 2`、`3`…（`<<ABE2#i/N:<Base64URL片段>>>`），读取与类别顺序无关，缩小或清空时自动剥离标记并回收空分片（含用户装备或备注的类别予以保留）。
 - 技能加点：`details.ability_order.currency_changes[]`
   - `currency_type` `1` = 升级，`2` = 解锁
   - `delta` `-1` / `-2` / `-5` = T1 / T2 / T3
@@ -211,14 +232,14 @@ editor/
   - 「未加点」= 保留一个空的 `ability_order` 消息
 
 ### 游戏行为
-- 编辑前必须关游戏；游戏启动时读该文件并用自身压缩器重写；
+- 编辑前必须关游戏：游戏只在启动时读取该文件一次，运行期间不会热重载外部修改，且在游戏内改动配装或触发回写/云同步时会用内存旧数据覆盖磁盘；
 - 实测：写入内容等价、仅压缩流不同的文件，游戏能完整读取，退出后写回**与原文件逐字节一致**。
 
 ---
 
 ## 8. 数据表契约（`editor/lib/*.json`）
 
-`editor/lib/` 下 6 张数据文件均由 [`../游戏信息抓取/`](../游戏信息抓取/README.md) 生成，**不要手改**（跑 `node .\同步到编辑器.mjs` 会先备份到 `会话工作区/legacy-editor-lib/` 再覆盖）。
+`editor/lib/` 下 6 张数据文件均由 [`../scripts/`](../scripts/README.md) 生成，**不要手改**（跑 `node .\sync-to-editor.mjs` 会先备份到 `.local/legacy-editor-lib/` 再覆盖）。
 
 | 文件 | 内容 | 来源 |
 |---|---|---|
@@ -226,7 +247,7 @@ editor/
 | `items.json` | 156 标准装备：`id` / `devName` / `englishName` / `zhName` / `name` / `cat` / `category` / `tier` 1–4 / `isActive` / `activation` / `imbue` / `imbueZh` / `imbueTargetRule` | `deadlock-api` `/v1/assets/items` + 本地化 |
 | `skills.json` | 44 可用英雄 × 4 技能：`abilityId` / `devName` / `englishName` / `name`(中文) / `isUltimate` | `deadlock-api` heroes `signature1..4` + 本地化 |
 | `tag-icons.json` | 346 条配装图标位映射（14 标准标签 + 176 技能 + 156 装备） | `/v1/assets/build-tags` + 本地化 + 图标清单 |
-| `shop-items.json` | 156 装备中文详情、属性映射、缩放大招、`disabledOnHeroes` / `requiresChargedAbility` 与 46 项官方过滤（纯中文码点序） | 简体中文 API 缓存 + `items.json` + `shop-assets.json` + 可选 VPK `abilities.vdata` |
+| `shop-items.json` | 156 装备中文详情、属性映射、`buildupScale`、`heroBuildupRates`（64 英雄）、`disabledOnHeroes` / `requiresChargedAbility` 与 46 项官方过滤（纯中文码点序） | 简体中文 API 缓存 + `api-heroes.json` + `items.json` + `shop-assets.json` + 可选 VPK `abilities.vdata` |
 | `skill-details.json` | 179 技能离线中文详情（176 基础 + 3 希尔芙狼人变体）、`headerStats`、分段文本、`hasCharges`、`subAbility` 与 `propertyUpgrades` | 简体中文 API 缓存 + `abilities.json` + 技能与商店素材清单 |
 
 ---
@@ -240,7 +261,7 @@ node test\advanced-model.test.mjs
 ```
 
 - `smoke.mjs`（6/6 全通过，**改 `kv3.mjs` / `proto.mjs` 后必跑**）：二进制 KV3 解码 → 文本比对、文本再解析一致性、blob protobuf 往返字节一致。
-- `advanced-model.test.mjs`（16/16 全通过，**改 `advanced-model.js` 后必跑**）：基于真实 156 装备与 `KV3 + Protobuf` 往返验证复合前置补全、防同路径重复前置、子分支占用拦截、跨系 `4.8k` 双星、12 格 `sellManual` 区分汰换与拖放排序不变量。
+- `advanced-model.test.mjs`（32/32 全通过，**改 `advanced-model.js` 或 `build-store.js` 加点/历史函数后必跑**）：基于真实 156 装备与 `KV3 + Protobuf` 往返验证复合前置补全、防同路径重复前置、子分支占用拦截、跨系 `4.8k` 双星、12 格 `sellManual` 区分汰换、拖放排序不变量、`ABE2` 单行紧凑压缩率/非 `ABE2` 安全回退、多类别自动分片/乱序读取/自动回收与超长备注溢出、`computeRemainingSkillPoints` 技能点余量计算、技能加点去重/留点落位/同级合并、技能点拖拽换序（双模/`Shift` 拆阶/`useless_delay` 静默拦截）、纵拖同阶互换/半成品自动改点与退高阶找零/左侧按钮整行互换、装备插空排序及撤回/重做历史语义。
 
 ---
 
@@ -249,13 +270,13 @@ node test\advanced-model.test.mjs
 - **结构性约束**：
   - 「上次使用」（`SavedLastUsed`）分区前端隐藏、保存时原样写回；
   - 被剔除的旧版/街头乱斗装备（`tier 5` / 不可购买）在加载历史存档时保留 `.mod-card-unknown` 只读展示以防丢失引用；
-  - 当前待办事项统一维护在 [`../会话工作区/状态与交接.md`](../会话工作区/状态与交接.md)。
+  - 当前待办事项统一维护在 [`../docs/HANDOFF.md`](../docs/HANDOFF.md)。
 - **历史坑（编辑器核心）**：
   1. **blob 必须链式解压**（第 7 节），这是之前所有「数据损坏」误判的根源
   2. **保存时注意外壳**：早期版本把内层 `CMsgHeroBuild` 当外层编码，会把每条 blob 编成空
   3. **写入前必须备份 + 原子替换**：目标是 Steam `userdata` 下的真实存档
-  4. **测试服务器要及时关**：`--port` 起的实例不会自动退出，容易占端口
-  （跨模块全局坑见 [`../README.md`](../README.md)：「不要按 UTF-16/UTF-32 强转打印二进制」「PowerShell 5.1 无 BOM `.ps1` 中文乱码用 `-EncodedCommand`」「`UNLOCK_SLOTS[0] = 0` 必须用 `=== undefined` 判断」）
+  4. **测试服务器要及时关**：`--port` 起的实例不会自动退出，容易占端口；临时探活传 `--config <临时路径>` 防止污染 `config.json`
+  （跨模块全局坑见 [`../README.md`](../README.md)）
 
 ---
 

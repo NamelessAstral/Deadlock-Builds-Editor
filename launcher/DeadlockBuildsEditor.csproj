@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>DeadlockBuildsEditor</AssemblyName>
+    <RootNamespace>DeadlockBuildsEditor</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Deterministic>true</Deterministic>
+    <Version>1.0.0</Version>
+    <Authors>NamelessAstral</Authors>
+    <Product>Deadlock 离线配装编辑器</Product>
+    <Description>Offline Deadlock hero builds editor desktop shell (WebView2)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" />
+  </ItemGroup>
+
+  <Target Name="FlattenWebView2Loader" AfterTargets="Build">
+    <PropertyGroup>
+      <NativeLoader>$(OutputPath)runtimes\win-x64\native\WebView2Loader.dll</NativeLoader>
+    </PropertyGroup>
+    <Copy SourceFiles="$(NativeLoader)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" Condition="Exists('$(NativeLoader)')" />
+  </Target>
+</Project>

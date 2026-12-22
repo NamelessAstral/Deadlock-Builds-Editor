@@ -8,9 +8,12 @@ import {
   TIER_ROMAN_SHORT,
   formatSouls,
   createEmptyPlan,
+  clonePlan,
   isPlanEmpty,
   readPlanFromBuild,
   writePlanToBuild,
+  findAllCacheCategoryIndices,
+  getCacheDescMaxBytes,
   ensureCacheCategory,
   pruneUnusedCacheMods,
   simulatePlan,
@@ -23,13 +26,40 @@ import {
   planSetNodeSell,
   planClearItems,
   planMoveNode,
+  findOccupyingUpgradeForNode,
   findItemOnBranchPath,
   getSkillStateAtLevel,
+  computeRemainingSkillPoints,
   collectBranchAncestorIds,
   collectActiveBranchItemIds,
   getItem,
 } from './advanced-model.js';
-import { PROG_SOULS, PROG_POINTS, ULT_SLOT } from './build-store.js';
+import {
+  groupSkillPlacements,
+  PROG_POINTS,
+  ULT_SLOT,
+  UNLOCK_SLOTS,
+  SKILL_TIER_ORDER,
+  reorderSkillUnlock,
+  reorderSkillUpgrade,
+  swapSkillRows,
+  transferSkillNodeToRow,
+} from './build-store.js';
+
+function getAllocFromPlaces(places, aid) {
+  const target = Number(aid);
+  let unlocked = false;
+  const upgradedTiers = new Set();
+  for (const p of places || []) {
+    if (Number(p.aid) !== target) continue;
+    if (p.tier === '解锁') unlocked = true;
+    else {
+      const tNum = SKILL_TIER_ORDER[p.tier];
+      if (tNum >= 1 && tNum <= 3) upgradedTiers.add(tNum);
+    }
+  }
+  return { unlocked, upgradedTiers };
+}
 
 const BASE_PX_PER_SOUL = 0.13; // 1.0x 时 0.8k = 104px, 76.8k = 9984px
 const MIN_AXIS_ZOOM = 0.12;
@@ -37,8 +67,42 @@ const MAX_AXIS_ZOOM = 3.2;
 const MIN_UI_SCALE = 0.5;
 const MAX_UI_SCALE = 1.6;
 const DEFAULT_UI_SCALE = 1.0;
+const MIN_PART_SCALE = 0.5;
+const MAX_PART_SCALE = 2.0;
+const DEFAULT_PART_SCALE = 1.0;
+const PART_SCALE_KEYS = [
+  'soulsScale',
+  'boonScale',
+  'skillIconScale',
+  'itemScale',
+  'sellChipScale',
+  'nodeToolScale',
+  'catSpendScale',
+  'starScale',
+  'priceDeltaScale',
+  'hoverSoulScale',
+];
+const SCALE_CHANNELS = [
+  { key: 'uiScale', label: '整体', min: 50, max: 160, isMaster: true },
+  { key: 'soulsScale', label: '魂魄', min: 50, max: 200 },
+  { key: 'boonScale', label: '技能/等级', min: 50, max: 200 },
+  { key: 'skillIconScale', label: '技能图标', min: 50, max: 200 },
+  { key: 'itemScale', label: '物品', min: 50, max: 200 },
+  { key: 'sellChipScale', label: '汰换角标', min: 50, max: 200 },
+  { key: 'nodeToolScale', label: '汰换分叉按钮', min: 50, max: 200 },
+  { key: 'catSpendScale', label: '三系投资', min: 50, max: 200 },
+  { key: 'starScale', label: '4.8k 标记', min: 50, max: 200 },
+  { key: 'priceDeltaScale', label: '价格增量', min: 50, max: 200 },
+  { key: 'hoverSoulScale', label: '物品卡与技能点对应魂魄', min: 50, max: 200 },
+];
+const BOON_MODES = ['remaining', 'points', 'level'];
+const BOON_MODE_LABELS = {
+  remaining: '技能点余量',
+  points: '技能点总数',
+  level: '恩赐等级',
+};
 const ORIGIN_X = 252;
-const BASE_LANE_H = 192;
+const BASE_LANE_H = 158;
 const BASE_TOP_PAD = 64;
 const BASE_STAGGER_STEP_Y = 30;
 const BASE_CARD_COLLISION_W = 86;
@@ -88,7 +152,7 @@ function computeSkillOriginMetrics(rows, uiScale) {
     if (btnW > maxBtnBaseW) maxBtnBaseW = btnW;
   }
   const stickyW = Math.ceil(maxBtnBaseW * uiScale) + 24;
-  const originX = stickyW + Math.round(22 * uiScale);
+  const originX = stickyW + Math.round(30 * uiScale);
   return { stickyW, originX };
 }
 
@@ -100,14 +164,195 @@ function makeStarSvg(cat, kind) {
     return `
       <svg class="adv-star-ico is-loss" viewBox="0 0 20 20" aria-label="${esc(label)}">
         <path d="${starPath}" fill="${fill}" fill-opacity="0.34" stroke="${fill}" stroke-width="1.2"/>
-        <line x1="3" y1="17" x2="17" y2="3" stroke="#10130D" stroke-width="4.2" stroke-linecap="round"/>
-        <line x1="3" y1="17" x2="17" y2="3" stroke="#FF6B5B" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="3" y1="3" x2="17" y2="17" stroke="#10130D" stroke-width="4.2" stroke-linecap="round"/>
+        <line x1="3" y1="3" x2="17" y2="17" stroke="#FF6B5B" stroke-width="2.2" stroke-linecap="round"/>
       </svg>`;
   }
   return `
     <svg class="adv-star-ico is-gain" viewBox="0 0 20 20" aria-label="${esc(label)}">
       <path d="${starPath}" fill="${fill}" stroke="#10130D" stroke-width="1.3" stroke-linejoin="round"/>
     </svg>`;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function buildRibbonMetrics(br, lm, laneMeta, originX, uiScale) {
+  const ribbonW = 40 * uiScale;
+  const borderW = 2.6 * uiScale;
+  const headLen = 36 * uiScale;
+  const headHalfH = 37 * uiScale;
+
+  let r = 0;
+  let curveEndX = originX;
+  let parentRailY = lm.railY;
+  let neckX;
+  let shaftD;
+  let borderShaftD;
+  let hitShaftD;
+
+  if (br.parentId == null) {
+    neckX = Math.max(originX + 48 * uiScale, lm.maxX - headLen);
+    shaftD = `M ${originX} ${lm.railY} L ${neckX + 2} ${lm.railY}`;
+    borderShaftD = `M ${originX - borderW} ${lm.railY} L ${neckX + 1} ${lm.railY}`;
+    hitShaftD = `M ${originX} ${lm.railY} L ${neckX} ${lm.railY}`;
+  } else {
+    const pm = laneMeta.get(br.parentId) || laneMeta.get(1);
+    parentRailY = pm ? pm.railY : (lm.railY + BASE_LANE_H * uiScale);
+    const dy = Math.abs(parentRailY - lm.railY);
+    const dirY = lm.railY < parentRailY ? -1 : 1;
+    r = Math.min(30 * uiScale, Math.max(10 * uiScale, dy * 0.42));
+    const riserX = lm.forkX + r;
+    curveEndX = lm.forkX + 2 * r;
+    neckX = Math.max(curveEndX + 16 * uiScale, lm.maxX - headLen);
+    const curveSegs = `Q ${riserX} ${parentRailY} ${riserX} ${parentRailY + dirY * r} L ${riserX} ${lm.railY - dirY * r} Q ${riserX} ${lm.railY} ${curveEndX} ${lm.railY}`;
+    const curvePrefix = `M ${lm.forkX} ${parentRailY} ${curveSegs}`;
+    const atRootOrigin = br.forkAfterNodeId == null && Math.abs(lm.forkX - originX) < 0.5;
+    const borderPrefix = atRootOrigin
+      ? `M ${lm.forkX - borderW} ${parentRailY} L ${lm.forkX} ${parentRailY} ${curveSegs}`
+      : curvePrefix;
+    shaftD = `${curvePrefix} L ${neckX + 2} ${lm.railY}`;
+    borderShaftD = `${borderPrefix} L ${neckX + 1} ${lm.railY}`;
+    hitShaftD = `${curvePrefix} L ${neckX} ${lm.railY}`;
+  }
+
+  const tipX = neckX + headLen;
+  const headPoints = `${neckX},${lm.railY - headHalfH} ${tipX},${lm.railY} ${neckX},${lm.railY + headHalfH}`;
+  return {
+    ribbonW,
+    borderW,
+    headLen,
+    headHalfH,
+    r,
+    curveEndX,
+    neckX,
+    tipX,
+    railY: lm.railY,
+    parentRailY,
+    shaftD,
+    borderShaftD,
+    hitShaftD,
+    headPoints,
+  };
+}
+
+function getBranchChain(plan, targetBranchId) {
+  const chain = [];
+  let cur = plan.branches.find((b) => b.id === Number(targetBranchId));
+  const seen = new Set();
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    chain.push(cur);
+    cur = cur.parentId != null ? plan.branches.find((b) => b.id === cur.parentId) : null;
+  }
+  chain.reverse();
+  return chain;
+}
+
+function buildHoverPathGeometry(plan, laneMeta, targetBranchId, originX, uiScale) {
+  const chain = getBranchChain(plan, targetBranchId);
+  if (!chain.length) return null;
+  const targetLm = laneMeta.get(chain[chain.length - 1].id);
+  if (!targetLm || !targetLm.ribbon) return null;
+
+  if (chain.length === 1) {
+    const rm = targetLm.ribbon;
+    return {
+      borderShaftD: rm.borderShaftD,
+      shaftD: rm.shaftD,
+      headPoints: rm.headPoints,
+      ribbonW: rm.ribbonW,
+      borderW: rm.borderW,
+    };
+  }
+
+  const firstLm = laneMeta.get(chain[0].id);
+  if (!firstLm || !firstLm.ribbon) return null;
+  const { ribbonW, borderW } = targetLm.ribbon;
+  const borderParts = [];
+  const fillParts = [];
+
+  borderParts.push(`M ${originX - borderW} ${firstLm.railY}`);
+  fillParts.push(`M ${originX} ${firstLm.railY}`);
+
+  let curX = originX;
+  for (let i = 1; i < chain.length; i++) {
+    const prevLm = laneMeta.get(chain[i - 1].id);
+    const curLm = laneMeta.get(chain[i].id);
+    if (!prevLm || !curLm || !curLm.ribbon) continue;
+    const rm = curLm.ribbon;
+    const fx = curLm.forkX;
+    const r = rm.r;
+    const riserX = fx + r;
+    const dirY = curLm.railY < prevLm.railY ? -1 : 1;
+    const curveEndX = fx + 2 * r;
+
+    const segPre = fx >= curX
+      ? `L ${fx} ${prevLm.railY}`
+      : `M ${fx} ${prevLm.railY}`;
+    const curve = `Q ${riserX} ${prevLm.railY} ${riserX} ${prevLm.railY + dirY * r} L ${riserX} ${curLm.railY - dirY * r} Q ${riserX} ${curLm.railY} ${curveEndX} ${curLm.railY}`;
+    borderParts.push(segPre, curve);
+    fillParts.push(segPre, curve);
+    curX = curveEndX;
+  }
+
+  borderParts.push(`L ${targetLm.ribbon.neckX + 1} ${targetLm.railY}`);
+  fillParts.push(`L ${targetLm.ribbon.neckX + 2} ${targetLm.railY}`);
+
+  return {
+    borderShaftD: borderParts.join(' '),
+    shaftD: fillParts.join(' '),
+    headPoints: targetLm.ribbon.headPoints,
+    ribbonW,
+    borderW,
+  };
+}
+
+function renderSvgHoverRibbon(layerEl, geom, uiScale) {
+  if (!layerEl) return;
+  while (layerEl.firstChild) layerEl.removeChild(layerEl.firstChild);
+  if (!geom) return;
+
+  const mk = (tag, attrs) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, String(v));
+    }
+    return el;
+  };
+
+  const shadowG = mk('g', {
+    class: 'adv-ribbon-shadow',
+    transform: `translate(${-4 * uiScale}, ${4 * uiScale})`,
+  });
+  shadowG.appendChild(mk('path', {
+    d: geom.borderShaftD,
+    'stroke-width': geom.ribbonW + geom.borderW * 2,
+  }));
+  shadowG.appendChild(mk('polygon', {
+    points: geom.headPoints,
+    'stroke-width': geom.borderW * 2,
+  }));
+  layerEl.appendChild(shadowG);
+
+  layerEl.appendChild(mk('path', {
+    class: 'adv-ribbon-border',
+    d: geom.borderShaftD,
+    'stroke-width': geom.ribbonW + geom.borderW * 2,
+  }));
+  layerEl.appendChild(mk('polygon', {
+    class: 'adv-ribbon-head-border',
+    points: geom.headPoints,
+    'stroke-width': geom.borderW * 2,
+  }));
+  layerEl.appendChild(mk('path', {
+    class: 'adv-ribbon-fill',
+    d: geom.shaftD,
+    'stroke-width': geom.ribbonW,
+  }));
+  layerEl.appendChild(mk('polygon', {
+    class: 'adv-ribbon-head-fill',
+    points: geom.headPoints,
+  }));
 }
 
 export function createAdvancedController({
@@ -121,10 +366,12 @@ export function createAdvancedController({
   askConfirm,
   syncDockSpacer,
   onToggleEditMode,
+  onCancelEditMode,
   onExitAdvanced,
   onClearSkillOrder,
   onPlanCommitted,
   onSourceHighlightPulse,
+  onConfigChange,
   isItemDisabledForHero,
   createItemCard,
   getEls,
@@ -133,23 +380,138 @@ export function createAdvancedController({
     dockHeightPx: DEFAULT_DOCK_H,
     axisZoom: 1.0,
     uiScale: DEFAULT_UI_SCALE,
-    panX: 12,
+    soulsScale: DEFAULT_PART_SCALE,
+    boonScale: DEFAULT_PART_SCALE,
+    skillIconScale: DEFAULT_PART_SCALE,
+    itemScale: DEFAULT_PART_SCALE,
+    sellChipScale: DEFAULT_PART_SCALE,
+    nodeToolScale: DEFAULT_PART_SCALE,
+    catSpendScale: DEFAULT_PART_SCALE,
+    starScale: DEFAULT_PART_SCALE,
+    priceDeltaScale: DEFAULT_PART_SCALE,
+    hoverSoulScale: DEFAULT_PART_SCALE,
+    panX: 0,
     panY: 0,
+    curSkillTop: 0,
     cameraEntryKey: null,
     prevAxisY: null,
     prevOriginX: null,
     curOriginX: ORIGIN_X,
-    tickScaleIdx: 0,     // 0=1x(0.8k), 1=2x(1.6k), 2=3x(3.2k), 3=4x(6.4k)
-    boonMode: 'level',   // 'level' | 'points'（严格互斥，二选一）
-    showPriceTicks: true,
+    tickScaleIdx: 3,        // 0=1x(0.8k), 1=2x(1.6k), 2=3x(3.2k), 3=4x(6.4k)
+    boonMode: 'remaining',  // 'remaining' | 'points' | 'level'
+    showPriceTicks: false,
     showBoonTicks: true,
-    showAxisSkills: true,
+    showAxisSkills: false,
+    showPriceDelta: true,
     activeBranchId: 1,
     editingBranchId: null,
     pickingSellForNodeId: null,
     hoveredNodeId: null,
     hoveredBranchId: null,
+    draggingSkill: null,
   };
+
+  function getPersistedConfig() {
+    return {
+      dockHeightPx: viewState.dockHeightPx,
+      axisZoom: Math.round(viewState.axisZoom * 10000) / 10000,
+      uiScale: Math.round(viewState.uiScale * 1000) / 1000,
+      soulsScale: Math.round(viewState.soulsScale * 1000) / 1000,
+      boonScale: Math.round(viewState.boonScale * 1000) / 1000,
+      skillIconScale: Math.round(viewState.skillIconScale * 1000) / 1000,
+      itemScale: Math.round(viewState.itemScale * 1000) / 1000,
+      sellChipScale: Math.round(viewState.sellChipScale * 1000) / 1000,
+      nodeToolScale: Math.round(viewState.nodeToolScale * 1000) / 1000,
+      catSpendScale: Math.round(viewState.catSpendScale * 1000) / 1000,
+      starScale: Math.round(viewState.starScale * 1000) / 1000,
+      priceDeltaScale: Math.round(viewState.priceDeltaScale * 1000) / 1000,
+      hoverSoulScale: Math.round(viewState.hoverSoulScale * 1000) / 1000,
+      tickScaleIdx: viewState.tickScaleIdx,
+      boonMode: viewState.boonMode,
+      showPriceTicks: !!viewState.showPriceTicks,
+      showBoonTicks: !!viewState.showBoonTicks,
+      showAxisSkills: !!viewState.showAxisSkills,
+      showPriceDelta: !!viewState.showPriceDelta,
+    };
+  }
+
+  function applyScaleCssVars(worldEl) {
+    if (!worldEl) return;
+    const ui = viewState.uiScale;
+    const round3 = (v) => Math.round(v * 1000) / 1000;
+    const itemRatioBase = viewState.itemScale || 1;
+    worldEl.style.setProperty('--adv-ui-scale', String(ui));
+    worldEl.style.setProperty('--adv-souls-scale', String(round3(ui * viewState.soulsScale)));
+    worldEl.style.setProperty('--adv-boon-scale', String(round3(ui * viewState.boonScale)));
+    worldEl.style.setProperty('--adv-skill-icon-scale', String(round3(ui * viewState.skillIconScale)));
+    worldEl.style.setProperty('--adv-item-scale', String(round3(ui * viewState.itemScale)));
+    // 卡片子元素会继承 .adv-node 的 scale(--adv-item-scale)，此处除以 itemScale 使各滑条真正独立控制自身屏幕尺寸
+    worldEl.style.setProperty('--adv-sell-chip-scale', String(round3(viewState.sellChipScale / itemRatioBase)));
+    worldEl.style.setProperty('--adv-node-tool-scale', String(round3(viewState.nodeToolScale / itemRatioBase)));
+    worldEl.style.setProperty('--adv-star-scale', String(round3(viewState.starScale / itemRatioBase)));
+    worldEl.style.setProperty('--adv-price-delta-scale', String(round3(viewState.priceDeltaScale / itemRatioBase)));
+    worldEl.style.setProperty('--adv-cat-spend-scale', String(round3(ui * viewState.catSpendScale)));
+    if (fixedSoulPill) {
+      fixedSoulPill.style.setProperty('--adv-hover-soul-scale', String(round3(ui * viewState.hoverSoulScale)));
+    }
+    if (shellEls && shellEls.skillsSticky) {
+      shellEls.skillsSticky.style.setProperty('--adv-ui-scale', String(ui));
+    }
+  }
+
+  function updateScalePopDirection() {
+    if (!shellEls || !shellEls.toolbar) return;
+    const ctrl = shellEls.toolbar.querySelector('.adv-scale-ctrl');
+    if (!ctrl) return;
+    const r = ctrl.getBoundingClientRect();
+    const midX = r.left + r.width * 0.5;
+    ctrl.classList.remove('pop-left', 'pop-right');
+    if (midX + 176 > window.innerWidth - 8) {
+      ctrl.classList.add('pop-right');
+    } else if (midX - 176 < 8) {
+      ctrl.classList.add('pop-left');
+    }
+    const pop = ctrl.querySelector('.adv-scale-pop');
+    if (pop && shellEls.panel) {
+      const panelRect = shellEls.panel.getBoundingClientRect();
+      const maxH = Math.max(120, Math.floor(panelRect.bottom - r.bottom - 20));
+      pop.style.setProperty('--scale-pop-max-h', `${maxH}px`);
+    }
+  }
+
+  function applyPersistedConfig(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    const clampPart = (v, min, max) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : null;
+    };
+    if (Number.isFinite(Number(cfg.dockHeightPx))) {
+      viewState.dockHeightPx = clampDockHeight(Number(cfg.dockHeightPx));
+    }
+    const az = clampPart(cfg.axisZoom, MIN_AXIS_ZOOM, MAX_AXIS_ZOOM);
+    if (az != null) viewState.axisZoom = az;
+    const us = clampPart(cfg.uiScale, MIN_UI_SCALE, MAX_UI_SCALE);
+    if (us != null) viewState.uiScale = us;
+    for (const k of PART_SCALE_KEYS) {
+      const pv = clampPart(cfg[k], MIN_PART_SCALE, MAX_PART_SCALE);
+      if (pv != null) viewState[k] = pv;
+    }
+    if (Number.isInteger(cfg.tickScaleIdx) && cfg.tickScaleIdx >= 0 && cfg.tickScaleIdx < TICK_SCALES.length) {
+      viewState.tickScaleIdx = cfg.tickScaleIdx;
+    }
+    if (typeof cfg.boonMode === 'string' && BOON_MODES.includes(cfg.boonMode)) {
+      viewState.boonMode = cfg.boonMode;
+    }
+    if (typeof cfg.showPriceTicks === 'boolean') viewState.showPriceTicks = cfg.showPriceTicks;
+    if (typeof cfg.showBoonTicks === 'boolean') viewState.showBoonTicks = cfg.showBoonTicks;
+    if (typeof cfg.showAxisSkills === 'boolean') viewState.showAxisSkills = cfg.showAxisSkills;
+    if (typeof cfg.showPriceDelta === 'boolean') viewState.showPriceDelta = cfg.showPriceDelta;
+    if (shellEls && shellEls.world) applyScaleCssVars(shellEls.world);
+  }
+
+  function notifyConfigChange(immediate = false) {
+    if (onConfigChange) onConfigChange(getPersistedConfig(), { immediate });
+  }
 
   let curEntryKey = null;
   let curPlan = createEmptyPlan();
@@ -229,15 +591,67 @@ export function createAdvancedController({
     return curPlan;
   }
 
-  function applyWorldTransform() {
+  let fixedSoulPill = null;
+  let lastSoulAnchor = null;
+
+  function ensureFixedSoulPill() {
+    if (!fixedSoulPill || !fixedSoulPill.isConnected) {
+      fixedSoulPill = document.createElement('div');
+      fixedSoulPill.className = 'adv-crosshair-pill is-soul';
+      fixedSoulPill.hidden = true;
+      document.body.appendChild(fixedSoulPill);
+    }
+    return fixedSoulPill;
+  }
+
+  function syncFixedSoulPillPosition() {
+    if (!fixedSoulPill || fixedSoulPill.hidden || !lastSoulAnchor || !shellEls || !shellEls.viewport) return;
+    const vpRect = shellEls.viewport.getBoundingClientRect();
+    if (vpRect.width <= 0 || vpRect.height <= 0) {
+      fixedSoulPill.hidden = true;
+      return;
+    }
+    const screenX = vpRect.left + viewState.panX + lastSoulAnchor.x;
+    const screenY = vpRect.top + viewState.panY + lastSoulAnchor.axisY;
+    if (screenX < vpRect.left || screenX > vpRect.right || screenY < vpRect.top || screenY > vpRect.bottom) {
+      fixedSoulPill.hidden = true;
+      return;
+    }
+    fixedSoulPill.style.setProperty('--adv-ui-scale', String(viewState.uiScale));
+    fixedSoulPill.style.setProperty('--adv-hover-soul-scale', String(Math.round(viewState.uiScale * viewState.hoverSoulScale * 1000) / 1000));
+    fixedSoulPill.style.left = `${screenX.toFixed(1)}px`;
+    fixedSoulPill.style.top = `${Math.round(screenY)}px`;
+  }
+
+  function clampCameraPan(layout = lastRenderCtx && lastRenderCtx.layout) {
+    if (!shellEls || !shellEls.viewport || !layout) return;
+    const vpW = shellEls.viewport.clientWidth;
+    const vpH = shellEls.viewport.clientHeight;
+    if (vpW <= 0 || vpH <= 0) return;
+    const minPanX = Math.min(0, Math.ceil(vpW - layout.worldW));
+    if (viewState.panX > 0) viewState.panX = 0;
+    else if (viewState.panX < minPanX) viewState.panX = minPanX;
+    const zebraBottom = Number.isFinite(layout.zebraBottom) ? layout.zebraBottom : layout.worldH;
+    const minPanY = Math.ceil(vpH - zebraBottom);
+    if (viewState.panY < minPanY) viewState.panY = minPanY;
+  }
+
+  function applyWorldTransform(layout = lastRenderCtx && lastRenderCtx.layout) {
     if (!shellEls) return;
+    clampCameraPan(layout);
     const { world, skillsSticky } = shellEls;
+    const rx = Math.round(viewState.panX);
+    const ry = Math.round(viewState.panY);
     if (world) {
-      world.style.transform = `translate(${viewState.panX.toFixed(1)}px, ${viewState.panY.toFixed(1)}px)`;
+      world.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
     }
     if (skillsSticky) {
-      const stickyOffset = Math.max(0, -viewState.panX);
-      skillsSticky.style.transform = `translateX(${stickyOffset.toFixed(1)}px)`;
+      const stickyScreenX = Math.round(Math.max(0, viewState.panX));
+      const stickyScreenY = Math.round(viewState.panY + viewState.curSkillTop);
+      skillsSticky.style.transform = `translate3d(${stickyScreenX}px, ${stickyScreenY}px, 0)`;
+    }
+    if (fixedSoulPill && !fixedSoulPill.hidden) {
+      syncFixedSoulPillPosition();
     }
   }
 
@@ -267,20 +681,20 @@ export function createAdvancedController({
       }
       viewState.prevAxisY = layout.axisY;
       viewState.prevOriginX = layout.originX;
-      applyWorldTransform();
       lastRenderCtx = { sim, places, rows, layout };
+      applyWorldTransform(layout);
     });
   }
 
-  function resetCamera(axisY, originX = viewState.curOriginX) {
-    const vpH = (shellEls && shellEls.viewport && shellEls.viewport.clientHeight) || 400;
-    viewState.axisZoom = 1.0;
-    viewState.panX = 12;
+  function centerCamera(axisY, originX = viewState.curOriginX, layout = lastRenderCtx && lastRenderCtx.layout) {
+    const vpH = (shellEls && shellEls.viewport && shellEls.viewport.clientHeight)
+      || Math.max(200, viewState.dockHeightPx - 52);
+    viewState.panX = 0;
     const refAxis = Number.isFinite(axisY) ? axisY : (BASE_TOP_PAD + BASE_LANE_H);
     viewState.panY = Math.round(vpH * 0.45 - refAxis);
     viewState.prevAxisY = refAxis;
     viewState.prevOriginX = originX;
-    applyWorldTransform();
+    applyWorldTransform(layout);
   }
 
   function showCrosshair(x, souls, catSpend = null, pillY = null) {
@@ -291,38 +705,50 @@ export function createAdvancedController({
     ch.hidden = false;
     ch.style.left = `${x.toFixed(1)}px`;
     ch.style.height = `${worldH}px`;
+    const soulPill = ensureFixedSoulPill();
+    lastSoulAnchor = { x, axisY };
+    soulPill.innerHTML = `<span>${esc(formatSouls(souls))}</span>`;
+    soulPill.hidden = false;
+    syncFixedSoulPillPosition();
     const pill = shellEls.crosshairPill;
     if (pill) {
-      pill.hidden = false;
-      pill.style.left = `${x.toFixed(1)}px`;
-      pill.style.top = `${Math.round(pillY != null ? pillY : (axisY - 32 * uiScale))}px`;
-      let catHtml = '';
       if (catSpend) {
-        catHtml = `<span class="adv-ch-cats">`
-          + `<span class="adv-ch-cat Weapon">武 ${esc(formatSouls(catSpend.Weapon))}</span>`
-          + `<span class="adv-ch-cat Spirit">灵 ${esc(formatSouls(catSpend.Spirit))}</span>`
-          + `<span class="adv-ch-cat Vitality">活 ${esc(formatSouls(catSpend.Vitality))}</span>`
+        pill.hidden = false;
+        pill.style.left = `${x.toFixed(1)}px`;
+        pill.style.top = `${Math.round(pillY != null ? pillY : (axisY - 32 * uiScale))}px`;
+        pill.innerHTML = `<span class="adv-ch-cats">`
+          + `<span class="adv-ch-cat Weapon" title="武器投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Weapon))}</span>`
+          + `<span class="adv-ch-cat Spirit" title="元灵投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Spirit))}</span>`
+          + `<span class="adv-ch-cat Vitality" title="活力投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Vitality))}</span>`
           + `</span>`;
+      } else {
+        pill.hidden = true;
       }
-      pill.innerHTML = `<span>${esc(formatSouls(souls))}</span>${catHtml}`;
     }
   }
 
   function hideCrosshair() {
     if (shellEls && shellEls.crosshair) shellEls.crosshair.hidden = true;
     if (shellEls && shellEls.crosshairPill) shellEls.crosshairPill.hidden = true;
+    lastSoulAnchor = null;
+    if (fixedSoulPill) fixedSoulPill.hidden = true;
   }
 
   function computeLayout(sim, rows) {
     const uiScale = viewState.uiScale;
+    const effSoulsScale = uiScale * viewState.soulsScale;
+    const effBoonScale = uiScale * viewState.boonScale;
+    const effItemScale = uiScale * viewState.itemScale;
+    const effStarScale = uiScale * viewState.starScale;
+    const effPriceDeltaScale = uiScale * viewState.priceDeltaScale;
     const { stickyW, originX } = computeSkillOriginMetrics(rows, uiScale);
-    const cardCollisionW = BASE_CARD_COLLISION_W * uiScale;
-    const laneBaseH = BASE_LANE_H * uiScale;
-    const staggerStepY = BASE_STAGGER_STEP_Y * uiScale;
-    const axisToLane0Gap = BASE_AXIS_TO_LANE0_GAP * uiScale;
-    const topPad = BASE_TOP_PAD * uiScale;
-    const skillAreaOffset = BASE_SKILL_AREA_OFFSET * uiScale;
-    const skillRowH = BASE_SKILL_ROW_H * uiScale;
+    const cardCollisionW = BASE_CARD_COLLISION_W * effItemScale;
+    const laneBaseH = Math.max(96 * uiScale, BASE_LANE_H * effItemScale);
+    const staggerStepY = BASE_STAGGER_STEP_Y * effItemScale;
+    const axisToLane0Gap = Math.max(BASE_AXIS_TO_LANE0_GAP * uiScale, 28 * effItemScale + 22 * effPriceDeltaScale + 24 * effSoulsScale);
+    const topPad = Math.max(BASE_TOP_PAD * uiScale, 64 * effItemScale + Math.max(0, 25 * effStarScale - 20 * uiScale));
+    const skillAreaOffset = Math.max(BASE_SKILL_AREA_OFFSET * uiScale, 18 * uiScale + 30 * effBoonScale);
+    const skillRowH = Math.round(BASE_SKILL_ROW_H * uiScale);
 
     const branches = sim.branches;
     const laneCount = Math.max(1, branches.length);
@@ -332,7 +758,7 @@ export function createAdvancedController({
       const tierRightEdge = [-Infinity, -Infinity, -Infinity, -Infinity];
       let maxStagger = 0;
       const placements = [];
-      let maxX = sx(br.forkSouls, originX) + (laneIdx === 0 ? 240 : 190) * uiScale;
+      let maxX = sx(br.forkSouls, originX) + (laneIdx === 0 ? 240 : 190) * Math.max(uiScale, effItemScale);
 
       for (const sn of br.nodes) {
         const cx = sx(sn.xSouls, originX);
@@ -344,10 +770,10 @@ export function createAdvancedController({
           }
           if (s === tierRightEdge.length - 1) stagger = s;
         }
-        tierRightEdge[stagger] = cx + cardCollisionW * 0.5 + 4 * uiScale;
+        tierRightEdge[stagger] = cx + cardCollisionW * 0.5 + 4 * effItemScale;
         if (stagger > maxStagger) maxStagger = stagger;
         placements.push({ cx, stagger, sn });
-        maxX = Math.max(maxX, cx + 118 * uiScale);
+        maxX = Math.max(maxX, cx + 118 * effItemScale);
       }
 
       const stepH = laneBaseH + maxStagger * staggerStepY;
@@ -357,11 +783,12 @@ export function createAdvancedController({
     let totalLanesH = 0;
     for (const p of prelim) totalLanesH += p.stepH;
 
-    const axisY = topPad + totalLanesH + axisToLane0Gap;
-    const skillTop = axisY + skillAreaOffset;
-    const skillRowsCount = Math.max(4, rows.length);
-    const worldH = skillTop + skillRowsCount * skillRowH + Math.round(32 * uiScale);
-    const worldW = sx(MAX_SOULS_AXIS, originX) + Math.round(220 * uiScale);
+    const axisY = Math.round(topPad + totalLanesH + axisToLane0Gap);
+    const skillTop = Math.round(axisY + skillAreaOffset);
+    const zebraBottom = skillTop + Math.max(4, rows.length) * skillRowH;
+    const worldH = zebraBottom;
+    const vpW = (shellEls && shellEls.viewport && shellEls.viewport.clientWidth) || 0;
+    const worldW = Math.ceil(Math.max(vpW, sx(MAX_SOULS_AXIS, originX) + Math.round(220 * Math.max(uiScale, effItemScale))));
 
     const laneMeta = new Map();
     const nodePosMap = new Map();
@@ -369,7 +796,7 @@ export function createAdvancedController({
     let curLaneY = axisY - axisToLane0Gap;
     for (const p of prelim) {
       const laneY = curLaneY;
-      const railY = laneY - 60 * uiScale;
+      const railY = laneY - 60 * effItemScale;
       for (const item of p.placements) {
         const bottomY = laneY - item.stagger * staggerStepY;
         nodePosMap.set(item.sn.nodeId, {
@@ -387,6 +814,7 @@ export function createAdvancedController({
         laneIdx: p.laneIdx,
         laneY,
         railY,
+        maxStagger: p.maxStagger,
         forkX: sx(p.br.forkSouls, originX),
         maxX: p.maxX,
       });
@@ -398,6 +826,7 @@ export function createAdvancedController({
       axisY,
       skillTop,
       skillRowH,
+      zebraBottom,
       stickyW,
       originX,
       worldW,
@@ -407,13 +836,39 @@ export function createAdvancedController({
     };
   }
 
+  function getSkillTooltipCeilingY(anchorEl) {
+    const vpRect = shellEls && shellEls.viewport ? shellEls.viewport.getBoundingClientRect() : null;
+    const axisLineEl = shellEls && shellEls.world ? shellEls.world.querySelector('.adv-axis-line') : null;
+    let axisScreenY = null;
+    if (axisLineEl) {
+      axisScreenY = axisLineEl.getBoundingClientRect().top;
+    } else if (vpRect && lastRenderCtx && lastRenderCtx.layout) {
+      axisScreenY = vpRect.top + viewState.panY + lastRenderCtx.layout.axisY;
+    }
+    const effHoverSoulScale = viewState.uiScale * viewState.hoverSoulScale;
+    let ceilingY = axisScreenY != null
+      ? axisScreenY - Math.max(16, Math.round(18 * effHoverSoulScale))
+      : (vpRect ? vpRect.top - 8 : anchorEl.getBoundingClientRect().top - 10);
+    if (vpRect && axisScreenY != null && axisScreenY < vpRect.top) {
+      ceilingY = vpRect.top - 8;
+    }
+    if (anchorEl && anchorEl.classList && anchorEl.classList.contains('adv-axis-skill')) {
+      ceilingY = Math.min(ceilingY, anchorEl.getBoundingClientRect().top - 8);
+    }
+    return ceilingY;
+  }
+
   function refreshSkillBtnTooltip(entry, baseAid, displayAid) {
     if (!abilityTooltip || !entry || !shellEls || !shellEls.skillsSticky) return;
     const nextBtn = shellEls.skillsSticky.querySelector(`.skill-btn[data-skill="${baseAid}"]`);
     const detail = skillDetailsMap && skillDetailsMap[String(displayAid)];
     if (detail && nextBtn) {
       const st = store.getSkillAllocatedState(entry, baseAid);
-      abilityTooltip.show(detail, nextBtn, null, st, { placement: 'side' });
+      abilityTooltip.show(detail, nextBtn, null, st, {
+        placement: 'above',
+        ceilingY: getSkillTooltipCeilingY(nextBtn),
+        centerAnchor: false,
+      });
     }
   }
 
@@ -462,7 +917,13 @@ export function createAdvancedController({
 
     const pos = lastRenderCtx.layout.nodePosMap.get(simNode.nodeId);
     if (pos) {
-      const pillY = pos.bottomY - 148 * viewState.uiScale;
+      const effItemScale = viewState.uiScale * viewState.itemScale;
+      const effStarScale = viewState.uiScale * viewState.starScale;
+      const effCatSpendScale = viewState.uiScale * viewState.catSpendScale;
+      const starClearance = (simNode.starEvents && simNode.starEvents.length)
+        ? (8 * effItemScale + 26 * effStarScale)
+        : (8 * effItemScale);
+      const pillY = pos.bottomY - 112 * effItemScale - starClearance - 18 * effCatSpendScale;
       showCrosshair(pos.cx, simNode.xSouls, simNode.catSpend, pillY);
     }
 
@@ -510,15 +971,22 @@ export function createAdvancedController({
   function applyBranchHover(branchId) {
     viewState.hoveredBranchId = branchId;
     if (!shellEls || !shellEls.viewport || !lastRenderCtx) return;
+    const hoverLayer = shellEls.world.querySelector('.adv-hover-ribbon-layer');
     if (branchId == null) {
       shellEls.viewport.classList.remove('is-hovering-branch');
       for (const el of shellEls.world.querySelectorAll('.in-hover-path, .hover-path')) {
         el.classList.remove('in-hover-path', 'hover-path');
       }
+      renderSvgHoverRibbon(hoverLayer, null, viewState.uiScale);
       return;
     }
     const ancestors = collectBranchAncestorIds(lastRenderCtx.sim.plan, branchId);
-    const activeSet = collectActiveBranchItemIds(lastRenderCtx.sim.plan, branchId);
+    const chain = getBranchChain(lastRenderCtx.sim.plan, branchId);
+    const chipHighlightSet = new Set(ancestors);
+    if (chain.length >= 2 && chain[1].forkAfterNodeId == null) {
+      chipHighlightSet.delete(chain[0].id);
+    }
+
     // 需要的是这条路径上精确的 nodeId 集合
     const pathNodeIds = new Set();
     let cur = lastRenderCtx.sim.plan.branches.find((b) => b.id === Number(branchId));
@@ -535,14 +1003,18 @@ export function createAdvancedController({
       stopAfterId = cur.forkAfterNodeId;
       cur = cur.parentId != null ? lastRenderCtx.sim.plan.branches.find((b) => b.id === cur.parentId) : null;
     }
-    void activeSet;
 
     shellEls.viewport.classList.add('is-hovering-branch');
-    for (const line of shellEls.world.querySelectorAll('.adv-lane-line')) {
-      line.classList.toggle('hover-path', ancestors.has(Number(line.dataset.branchId)));
-    }
+    const hoverGeom = buildHoverPathGeometry(
+      lastRenderCtx.sim.plan,
+      lastRenderCtx.layout.laneMeta,
+      branchId,
+      lastRenderCtx.layout.originX,
+      viewState.uiScale,
+    );
+    renderSvgHoverRibbon(hoverLayer, hoverGeom, viewState.uiScale);
     for (const chip of shellEls.world.querySelectorAll('.adv-branch-chip')) {
-      chip.classList.toggle('in-hover-path', ancestors.has(Number(chip.dataset.branchId)));
+      chip.classList.toggle('in-hover-path', chipHighlightSet.has(Number(chip.dataset.branchId)));
     }
     for (const node of shellEls.world.querySelectorAll('.adv-node')) {
       node.classList.toggle('in-hover-path', pathNodeIds.has(Number(node.dataset.nodeId)));
@@ -571,6 +1043,9 @@ export function createAdvancedController({
     const world = panelEl.querySelector('#advWorld');
     const sellPickBanner = panelEl.querySelector('#advSellPickBanner');
 
+    if (shellEls && shellEls.vpResizeObs) {
+      shellEls.vpResizeObs.disconnect();
+    }
     shellEls = {
       panel: panelEl,
       resizer,
@@ -581,6 +1056,7 @@ export function createAdvancedController({
       crosshair: null,
       crosshairPill: null,
       skillsSticky: null,
+      vpResizeObs: null,
     };
 
     wireShellEvents();
@@ -588,9 +1064,29 @@ export function createAdvancedController({
 
   function commitPlanChange(entry, { rerenderCanvas = true } = {}) {
     if (!entry || !entry.build) return;
+    const prevStats = getCacheDescMaxBytes(entry.build);
     writePlanToBuild(entry.build, curPlan);
+    const nextStats = getCacheDescMaxBytes(entry.build);
+    let needRerender = rerenderCanvas;
+    if (nextStats.abeCount !== prevStats.abeCount) {
+      needRerender = true;
+    }
+    if (nextStats.abeCount > prevStats.abeCount && nextStats.abeCount >= 2) {
+      showToast(`高级路线已自动扩展至 ${nextStats.abeCount} 个 Cache 类别存储`, 'info', 3600);
+    } else if (prevStats.abeCount >= 2 && nextStats.abeCount < prevStats.abeCount && nextStats.abeCount >= 1) {
+      showToast(
+        nextStats.abeCount === 1
+          ? '高级路线体积缩小，已自动回收多余的 Cache 分片类别'
+          : `高级路线已自动精简至 ${nextStats.abeCount} 个 Cache 类别`,
+        'info',
+        3200,
+      );
+    }
+    if (nextStats.maxBytes > 1000) {
+      showToast(`高级路线类别描述已达 ${nextStats.maxBytes}/1024 字节，接近游戏截断上限`, 'err', 4200);
+    }
     store.markDirty();
-    if (onPlanCommitted) onPlanCommitted(entry, { rerenderCanvas });
+    if (onPlanCommitted) onPlanCommitted(entry, { rerenderCanvas: needRerender });
     render(entry);
   }
 
@@ -645,50 +1141,47 @@ export function createAdvancedController({
         const dy = startY - mv.clientY;
         viewState.dockHeightPx = clampDockHeight(startH + dy);
         applyPanelHeight(panel);
+        applyWorldTransform();
       };
       const onUp = () => {
         resizer.classList.remove('dragging');
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+        notifyConfigChange(true);
       };
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', onUp);
     });
 
     const syncScaleToolbarUi = () => {
-      const pct = Math.round(viewState.uiScale * 100);
+      const masterPct = Math.round(viewState.uiScale * 100);
       const scaleBtn = toolbar.querySelector('.adv-scale-btn');
       const btnPct = toolbar.querySelector('.adv-scale-btn-pct');
-      const popPct = toolbar.querySelector('.adv-scale-pct');
-      const slider = toolbar.querySelector('.adv-scale-slider');
-      if (btnPct) btnPct.textContent = `${pct}%`;
-      if (popPct) popPct.textContent = `${pct}%`;
-      if (slider && slider.value !== String(pct)) slider.value = String(pct);
-      if (scaleBtn) scaleBtn.title = `元素缩放 ${pct}%`;
+      if (btnPct) btnPct.textContent = `${masterPct}%`;
+      if (scaleBtn) scaleBtn.title = `元素缩放 · 整体 ${masterPct}%（滚轮缩放整体，Alt+滚轮缩放比例尺）`;
+      for (const ch of SCALE_CHANNELS) {
+        const pct = Math.round(viewState[ch.key] * 100);
+        const row = toolbar.querySelector(`.adv-scale-row[data-scale-key="${ch.key}"]`);
+        if (row) {
+          row.classList.toggle('is-modified', pct !== 100);
+          const slider = row.querySelector('.adv-scale-slider');
+          const pctSpan = row.querySelector('.adv-scale-pct');
+          const fillPct = ((pct - ch.min) / (ch.max - ch.min)) * 100;
+          if (slider) {
+            if (slider.value !== String(pct)) slider.value = String(pct);
+            slider.style.setProperty('--slider-fill', `${fillPct.toFixed(2)}%`);
+          }
+          if (pctSpan) pctSpan.textContent = `${pct}%`;
+        }
+      }
       if (shellEls && shellEls.world) {
-        shellEls.world.style.setProperty('--adv-ui-scale', String(viewState.uiScale));
+        applyScaleCssVars(shellEls.world);
       }
     };
 
-    const updateScalePopDirection = () => {
-      const ctrl = toolbar.querySelector('.adv-scale-ctrl');
+    const openScalePctEditor = (ctrl, key = 'uiScale') => {
       if (!ctrl) return;
-      const r = ctrl.getBoundingClientRect();
-      ctrl.classList.toggle('pop-left', r.right + 196 > window.innerWidth);
-    };
-
-    const applyUiScaleReset = () => {
-      viewState.uiScale = DEFAULT_UI_SCALE;
-      clearNodeHover();
-      abilityTooltip?.hide();
-      syncScaleToolbarUi();
-      scheduleWorldRelayout();
-    };
-
-    let scaleBtnResetTimer = 0;
-
-    const openScalePctEditor = (ctrl) => {
-      if (!ctrl) return;
+      const ch = SCALE_CHANNELS.find((c) => c.key === key) || SCALE_CHANNELS[0];
       if (ctrl.classList.contains('is-editing')) {
         const existingInp = ctrl.querySelector('.adv-scale-pct-input');
         if (existingInp) {
@@ -697,7 +1190,8 @@ export function createAdvancedController({
         }
         return;
       }
-      const pctSpan = ctrl.querySelector('.adv-scale-pct');
+      const row = ctrl.querySelector(`.adv-scale-row[data-scale-key="${ch.key}"]`);
+      const pctSpan = row ? row.querySelector('.adv-scale-pct') : null;
       if (!pctSpan) return;
       updateScalePopDirection();
       ctrl.classList.add('is-editing');
@@ -708,8 +1202,8 @@ export function createAdvancedController({
       inp.inputMode = 'numeric';
       inp.className = 'adv-scale-pct-input';
       inp.maxLength = 4;
-      inp.setAttribute('aria-label', '输入元素缩放百分比');
-      inp.value = String(Math.round(viewState.uiScale * 100));
+      inp.setAttribute('aria-label', `输入${ch.label}缩放百分比`);
+      inp.value = String(Math.round(viewState[ch.key] * 100));
       pctSpan.insertAdjacentElement('afterend', inp);
 
       let done = false;
@@ -720,12 +1214,13 @@ export function createAdvancedController({
           const raw = inp.value.replace(/%/g, '').trim();
           const num = Number(raw);
           if (raw !== '' && Number.isFinite(num)) {
-            const clamped = Math.max(Math.round(MIN_UI_SCALE * 100), Math.min(Math.round(MAX_UI_SCALE * 100), Math.round(num)));
-            viewState.uiScale = clamped / 100;
+            const clamped = Math.max(ch.min, Math.min(ch.max, Math.round(num)));
+            viewState[ch.key] = clamped / 100;
             clearNodeHover();
             abilityTooltip?.hide();
             syncScaleToolbarUi();
             scheduleWorldRelayout();
+            notifyConfigChange(true);
           }
         }
         inp.remove();
@@ -751,8 +1246,25 @@ export function createAdvancedController({
         ev.stopPropagation();
         const dact = dockActEl.dataset.dockAct;
         if (dact === 'toggle-edit-mode' && onToggleEditMode) onToggleEditMode();
+        else if (dact === 'cancel-edit-mode' && onCancelEditMode) onCancelEditMode();
         else if (dact === 'advanced' && onExitAdvanced) onExitAdvanced();
         else if (dact === 'clear' && onClearSkillOrder) onClearSkillOrder();
+        return;
+      }
+
+      const resetPartEl = ev.target.closest('[data-adv-reset-scale]');
+      if (resetPartEl) {
+        ev.stopPropagation();
+        const key = resetPartEl.dataset.advResetScale;
+        const ch = SCALE_CHANNELS.find((c) => c.key === key);
+        if (ch) {
+          viewState[ch.key] = ch.isMaster ? DEFAULT_UI_SCALE : DEFAULT_PART_SCALE;
+          clearNodeHover();
+          abilityTooltip?.hide();
+          syncScaleToolbarUi();
+          scheduleWorldRelayout();
+          notifyConfigChange(true);
+        }
         return;
       }
 
@@ -762,41 +1274,36 @@ export function createAdvancedController({
       const act = actEl.dataset.advAct;
 
       if (act === 'reset-view') {
-        clearTimeout(scaleBtnResetTimer);
-        scaleBtnResetTimer = 0;
         viewState.axisZoom = 1.0;
-        viewState.uiScale = DEFAULT_UI_SCALE;
         render(store.currentEntry());
-        resetCamera(lastRenderCtx ? lastRenderCtx.layout.axisY : undefined, lastRenderCtx ? lastRenderCtx.layout.originX : ORIGIN_X);
-      } else if (act === 'reset-ui-scale') {
-        // 双击缩放数字保留编辑输入窗口，单击图标立即重置 100%
-        if (ev.target.closest('.adv-scale-btn-pct')) {
-          clearTimeout(scaleBtnResetTimer);
-          scaleBtnResetTimer = setTimeout(() => {
-            scaleBtnResetTimer = 0;
-            applyUiScaleReset();
-          }, 220);
-        } else {
-          clearTimeout(scaleBtnResetTimer);
-          scaleBtnResetTimer = 0;
-          applyUiScaleReset();
-        }
+        centerCamera(lastRenderCtx ? lastRenderCtx.layout.axisY : undefined, lastRenderCtx ? lastRenderCtx.layout.originX : ORIGIN_X);
+        notifyConfigChange(true);
       } else if (act === 'cycle-scale') {
-        // 严格只改主刻度步长，绝不改动 axisZoom / panX / panY
-        viewState.tickScaleIdx = (viewState.tickScaleIdx + 1) % TICK_SCALES.length;
+        // 严格只改主刻度步长（4x -> 3x -> 2x -> 1x 循环），绝不改动 axisZoom / panX / panY
+        viewState.tickScaleIdx = (viewState.tickScaleIdx + TICK_SCALES.length - 1) % TICK_SCALES.length;
         render(store.currentEntry());
+        notifyConfigChange(true);
       } else if (act === 'toggle-boon-mode') {
-        viewState.boonMode = viewState.boonMode === 'level' ? 'points' : 'level';
+        const curIdx = BOON_MODES.indexOf(viewState.boonMode);
+        viewState.boonMode = BOON_MODES[(curIdx + 1) % BOON_MODES.length];
         render(store.currentEntry());
+        notifyConfigChange(true);
       } else if (act === 'filter-price') {
         viewState.showPriceTicks = !viewState.showPriceTicks;
         render(store.currentEntry());
+        notifyConfigChange(true);
       } else if (act === 'filter-boon') {
         viewState.showBoonTicks = !viewState.showBoonTicks;
         render(store.currentEntry());
+        notifyConfigChange(true);
       } else if (act === 'filter-skills') {
         viewState.showAxisSkills = !viewState.showAxisSkills;
         render(store.currentEntry());
+        notifyConfigChange(true);
+      } else if (act === 'filter-price-delta') {
+        viewState.showPriceDelta = !viewState.showPriceDelta;
+        render(store.currentEntry());
+        notifyConfigChange(true);
       } else if (act === 'prune-cache') {
         handlePruneCache();
       } else if (act === 'clear-items') {
@@ -804,28 +1311,31 @@ export function createAdvancedController({
       }
     });
 
-    // 双击元素缩放数字（按钮上的百分比或弹层百分比）均可直接输入数值
+    // 双击元素缩放数字（按钮上的百分比或音量合成器行内百分比）均可直接输入数值
     toolbar.addEventListener('dblclick', (ev) => {
       const pctTarget = ev.target.closest('.adv-scale-btn-pct, .adv-scale-pct');
       if (!pctTarget) return;
       ev.preventDefault();
       ev.stopPropagation();
-      clearTimeout(scaleBtnResetTimer);
-      scaleBtnResetTimer = 0;
       const ctrl = pctTarget.closest('.adv-scale-ctrl');
-      if (ctrl) openScalePctEditor(ctrl);
+      const key = pctTarget.dataset.scalePct || 'uiScale';
+      if (ctrl) openScalePctEditor(ctrl, key);
     });
 
     toolbar.addEventListener('input', (ev) => {
       const slider = ev.target.closest('.adv-scale-slider');
       if (!slider) return;
+      const key = slider.dataset.scaleKey || 'uiScale';
+      const ch = SCALE_CHANNELS.find((c) => c.key === key);
+      if (!ch) return;
       const pct = Number(slider.value);
       if (!Number.isFinite(pct)) return;
-      viewState.uiScale = Math.max(MIN_UI_SCALE, Math.min(MAX_UI_SCALE, pct / 100));
+      viewState[ch.key] = Math.max(ch.min / 100, Math.min(ch.max / 100, pct / 100));
       clearNodeHover();
       abilityTooltip?.hide();
       syncScaleToolbarUi();
       scheduleWorldRelayout();
+      notifyConfigChange(false);
     });
 
     const startScaleSliderDrag = (ev) => {
@@ -851,61 +1361,243 @@ export function createAdvancedController({
       if (ev.target.closest('.adv-scale-ctrl')) updateScalePopDirection();
     });
 
-    // 3. 鼠标滚轮以指针处的魂魄值为锚点，仅缩放魂魄轴比例尺（保持元素由独立缩放条控制的当前大小）
+    // 3. 鼠标滚轮默认缩放整体元素大小；Alt + 滚轮以指针处魂魄值为锚点缩放魂魄轴比例尺
     viewport.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       if (!lastRenderCtx) return;
-      const rect = viewport.getBoundingClientRect();
-      const mx = ev.clientX - rect.left;
-      const oldZoom = viewState.axisZoom;
-      const curOrigin = viewState.curOriginX;
-      const anchorSouls = (mx - viewState.panX - curOrigin) / (BASE_PX_PER_SOUL * oldZoom);
-      const factor = Math.exp(-ev.deltaY * 0.0012);
-      const nextZoom = Math.max(MIN_AXIS_ZOOM, Math.min(MAX_AXIS_ZOOM, oldZoom * factor));
-      if (Math.abs(nextZoom - oldZoom) < 1e-5) return;
+
+      if (ev.altKey) {
+        const rect = viewport.getBoundingClientRect();
+        const mx = ev.clientX - rect.left;
+        const oldZoom = viewState.axisZoom;
+        const curOrigin = viewState.curOriginX;
+        const anchorSouls = (mx - viewState.panX - curOrigin) / (BASE_PX_PER_SOUL * oldZoom);
+        const factor = Math.exp(-ev.deltaY * 0.0012);
+        const nextZoom = Math.max(MIN_AXIS_ZOOM, Math.min(MAX_AXIS_ZOOM, oldZoom * factor));
+        if (Math.abs(nextZoom - oldZoom) < 1e-5) return;
+
+        clearNodeHover();
+        applyBranchHover(null);
+        abilityTooltip?.hide();
+        viewState.axisZoom = nextZoom;
+        viewState.panX = mx - curOrigin - anchorSouls * (BASE_PX_PER_SOUL * nextZoom);
+        scheduleWorldRelayout();
+        notifyConfigChange(false);
+        return;
+      }
+
+      const oldScale = viewState.uiScale;
+      const factor = Math.exp(-ev.deltaY * 0.0008);
+      const rawNext = Math.max(MIN_UI_SCALE, Math.min(MAX_UI_SCALE, oldScale * factor));
+      const nextScale = Math.round(rawNext * 1000) / 1000;
+      if (Math.abs(nextScale - oldScale) < 1e-4) return;
 
       clearNodeHover();
-      applyBranchHover(null);
       abilityTooltip?.hide();
-      viewState.axisZoom = nextZoom;
-      viewState.panX = mx - curOrigin - anchorSouls * (BASE_PX_PER_SOUL * nextZoom);
+      viewState.uiScale = nextScale;
+      syncScaleToolbarUi();
       scheduleWorldRelayout();
+      notifyConfigChange(false);
     }, { passive: false });
 
-    // 4. 空白区左键拖拽平移 + 编辑模式轴上物品左键拖放排序/跨轴移动
+    // 4. 空白区左键拖拽平移 + 编辑模式轴上物品左键拖放排序/跨轴移动/拖出移除 + 技能点拖拽重排
     let panDrag = null;
     let nodeDrag = null;
+    let skillDrag = null;
+    let skillRowDrag = null;
 
-    const clearDropIndicators = () => {
-      if (!shellEls || !shellEls.world) return;
-      for (const el of shellEls.world.querySelectorAll('.drop-before, .drop-after')) {
-        el.classList.remove('drop-before', 'drop-after');
+    const setGhostState = (ghostEl, kind, noteText = '') => {
+      if (!ghostEl) return;
+      ghostEl.classList.toggle('is-remove', kind === 'remove');
+      ghostEl.classList.toggle('is-invalid', kind === 'invalid');
+      let noteEl = ghostEl.querySelector('.adv-drag-ghost-note');
+      if (noteText) {
+        if (!noteEl) {
+          noteEl = document.createElement('span');
+          noteEl.className = 'adv-drag-ghost-note';
+          ghostEl.appendChild(noteEl);
+        }
+        noteEl.textContent = noteText;
+      } else if (noteEl) {
+        noteEl.remove();
       }
+    };
+
+    const computeLaneNodePositions = (brSim, lm, originX) => {
+      const effItemScale = viewState.uiScale * viewState.itemScale;
+      const cardCollisionW = BASE_CARD_COLLISION_W * effItemScale;
+      const staggerStepY = BASE_STAGGER_STEP_Y * effItemScale;
+      const tierRightEdge = [-Infinity, -Infinity, -Infinity, -Infinity];
+      const out = new Map();
+      if (!brSim || !lm) return out;
+      for (const sn of brSim.nodes) {
+        const cx = sx(sn.xSouls, originX);
+        let stagger = 0;
+        for (let s = 0; s < tierRightEdge.length; s++) {
+          if (cx - cardCollisionW * 0.5 >= tierRightEdge[s]) {
+            stagger = s;
+            break;
+          }
+          if (s === tierRightEdge.length - 1) stagger = s;
+        }
+        tierRightEdge[stagger] = cx + cardCollisionW * 0.5 + 4 * effItemScale;
+        const bottomY = lm.laneY - stagger * staggerStepY;
+        out.set(sn.nodeId, {
+          cx,
+          bottomY,
+          laneY: lm.laneY,
+          railY: lm.railY,
+          laneIdx: lm.laneIdx,
+          stagger,
+          branchId: brSim.id,
+        });
+      }
+      return out;
+    };
+
+    const applyNodePositionToDom = (nodeId, pos, axisY) => {
+      if (!shellEls || !shellEls.world || !pos) return;
+      const nodeEl = shellEls.world.querySelector(`.adv-node[data-node-id="${nodeId}"]`);
+      if (nodeEl) {
+        nodeEl.style.left = `${pos.cx}px`;
+        nodeEl.style.top = `${pos.bottomY}px`;
+        if (pos.branchId != null) nodeEl.dataset.branchId = String(pos.branchId);
+      }
+      const stemEl = shellEls.world.querySelector(`.adv-stem-line[data-node-id="${nodeId}"]`);
+      if (stemEl) {
+        stemEl.setAttribute('x1', String(pos.cx));
+        stemEl.setAttribute('x2', String(pos.cx));
+        stemEl.setAttribute('y1', String(pos.bottomY));
+        if (pos.laneIdx === 0) {
+          stemEl.setAttribute('y2', String(axisY));
+          stemEl.style.display = '';
+        } else {
+          stemEl.setAttribute('y2', String(pos.railY));
+          stemEl.style.display = pos.bottomY < pos.railY ? '' : 'none';
+        }
+        stemEl.classList.toggle('active-branch', pos.branchId === viewState.activeBranchId);
+      }
+    };
+
+    const clearRibbonDropHighlight = () => {
+      if (!shellEls || !shellEls.world) return;
       for (const el of shellEls.world.querySelectorAll('.adv-lane-line.drop-target-lane')) {
         el.classList.remove('drop-target-lane');
       }
     };
 
-    const updateNodeDropTarget = (clientX, clientY) => {
-      if (!nodeDrag || !lastRenderCtx) return;
-      clearDropIndicators();
-      nodeDrag.dropTarget = null;
+    const setRibbonDropHighlight = (branchId) => {
+      clearRibbonDropHighlight();
+      if (branchId == null || !shellEls || !shellEls.world) return;
+      const laneLine = shellEls.world.querySelector(`.adv-lane-line[data-branch-id="${branchId}"]`);
+      if (laneLine) laneLine.classList.add('drop-target-lane');
+    };
+
+    const applyRibbonGeometryToDom = (branchId, rm) => {
+      if (!shellEls || !shellEls.world || !rm) return;
+      const g = shellEls.world.querySelector(`.adv-lane-ribbon[data-branch-id="${branchId}"]`);
+      if (g) {
+        g.querySelector('.adv-ribbon-shadow path')?.setAttribute('d', rm.borderShaftD);
+        g.querySelector('.adv-ribbon-shadow polygon')?.setAttribute('points', rm.headPoints);
+        g.querySelector('.adv-ribbon-border')?.setAttribute('d', rm.borderShaftD);
+        g.querySelector('.adv-ribbon-head-border')?.setAttribute('points', rm.headPoints);
+        g.querySelector('.adv-ribbon-fill')?.setAttribute('d', rm.shaftD);
+        g.querySelector('.adv-ribbon-head-fill')?.setAttribute('points', rm.headPoints);
+      }
+      shellEls.world.querySelector(`path.adv-lane-hit[data-branch-id="${branchId}"]`)?.setAttribute('d', rm.hitShaftD);
+      shellEls.world.querySelector(`polygon.adv-lane-hit-head[data-branch-id="${branchId}"]`)?.setAttribute('points', rm.headPoints);
+    };
+
+    // 仅原地更新受影响的分支节点、垂线与丝带长度，冻结子分支丝带及其余分支以节省性能开销
+    const applyItemDragPreview = (candSim, activeBranchIds) => {
+      if (!nodeDrag) return;
+      const activeSet = new Set(activeBranchIds || []);
+      for (const bid of activeSet) nodeDrag.dirtyBranchIds.add(bid);
+      const { origSim, origLayout } = nodeDrag;
+      const effItemScale = viewState.uiScale * viewState.itemScale;
+
+      for (const bid of nodeDrag.dirtyBranchIds) {
+        const lm = origLayout.laneMeta.get(bid);
+        if (!lm) continue;
+        if (candSim && activeSet.has(bid)) {
+          const brSim = candSim.branchMap.get(bid);
+          if (!brSim) continue;
+          const posMap = computeLaneNodePositions(brSim, lm, origLayout.originX);
+          const order = brSim.nodes.map((sn) => sn.nodeId);
+          nodeDrag.previewBranchOrder.set(bid, order);
+          let previewMaxX = lm.forkX + (lm.laneIdx === 0 ? 240 : 190) * Math.max(viewState.uiScale, effItemScale);
+          for (const [nid, pos] of posMap.entries()) {
+            nodeDrag.previewNodePosMap.set(nid, pos);
+            applyNodePositionToDom(nid, pos, origLayout.axisY);
+            previewMaxX = Math.max(previewMaxX, pos.cx + 118 * effItemScale);
+          }
+          const rm = buildRibbonMetrics(lm.branch, { ...lm, maxX: previewMaxX }, origLayout.laneMeta, origLayout.originX, viewState.uiScale);
+          applyRibbonGeometryToDom(bid, rm);
+        } else {
+          const brSim = origSim.branchMap.get(bid);
+          if (!brSim) continue;
+          const order = brSim.nodes.map((sn) => sn.nodeId);
+          nodeDrag.previewBranchOrder.set(bid, order);
+          for (const sn of brSim.nodes) {
+            const origPos = origLayout.nodePosMap.get(sn.nodeId);
+            if (!origPos) continue;
+            const restored = { ...origPos, branchId: bid };
+            nodeDrag.previewNodePosMap.set(sn.nodeId, restored);
+            applyNodePositionToDom(sn.nodeId, restored, origLayout.axisY);
+          }
+          const rm = lm.ribbon || buildRibbonMetrics(lm.branch, lm, origLayout.laneMeta, origLayout.originX, viewState.uiScale);
+          applyRibbonGeometryToDom(bid, rm);
+        }
+      }
+    };
+
+    const computeItemDropCandidate = (clientX, clientY) => {
+      if (!nodeDrag) return { kind: 'keep' };
+      const vpRect = viewport.getBoundingClientRect();
+      if (
+        clientX < vpRect.left
+        || clientX > vpRect.right
+        || clientY < vpRect.top
+        || clientY > vpRect.bottom
+      ) {
+        return { kind: 'remove' };
+      }
+
+      const wx = clientX - vpRect.left - viewState.panX;
+      const wy = clientY - vpRect.top - viewState.panY;
       const stack = document.elementsFromPoint(clientX, clientY);
-      const hitNode = stack.find((el) => (
+
+      const hitOtherNode = stack.find((el) => (
         el.classList
         && el.classList.contains('adv-node')
         && Number(el.dataset.nodeId) !== nodeDrag.nodeId
       ));
-      if (hitNode) {
-        const rect = hitNode.getBoundingClientRect();
+      if (hitOtherNode) {
+        const laneBid = Number(hitOtherNode.dataset.branchId);
+        const targetId = Number(hitOtherNode.dataset.nodeId);
+        const rect = hitOtherNode.getBoundingClientRect();
         const insertAfter = clientX >= (rect.left + rect.width * 0.5);
-        hitNode.classList.add(insertAfter ? 'drop-after' : 'drop-before');
-        nodeDrag.dropTarget = {
-          toBranchId: Number(hitNode.dataset.branchId),
-          targetNodeId: Number(hitNode.dataset.nodeId),
-          insertAfter,
-        };
-        return;
+        const others = (nodeDrag.previewBranchOrder.get(laneBid) || []).filter((id) => id !== nodeDrag.nodeId);
+        const idx = others.indexOf(targetId);
+        if (idx >= 0) {
+          if (!insertAfter) {
+            return { kind: 'move', toBranchId: laneBid, targetNodeId: others[idx], insertAfter: false };
+          }
+          if (idx + 1 < others.length) {
+            return { kind: 'move', toBranchId: laneBid, targetNodeId: others[idx + 1], insertAfter: false };
+          }
+          return { kind: 'move', toBranchId: laneBid, targetNodeId: null, insertAfter: true };
+        }
+        return { kind: 'move', toBranchId: laneBid, targetNodeId: targetId, insertAfter };
+      }
+
+      const hitOwnNode = stack.find((el) => (
+        el.classList
+        && el.classList.contains('adv-node')
+        && Number(el.dataset.nodeId) === nodeDrag.nodeId
+      ));
+      if (hitOwnNode) {
+        return { kind: 'keep' };
       }
 
       let laneBid = null;
@@ -917,28 +1609,108 @@ export function createAdvancedController({
       if (hitLane) {
         laneBid = Number(hitLane.dataset.branchId);
       } else {
-        const vpRect = viewport.getBoundingClientRect();
-        const wx = clientX - vpRect.left - viewState.panX;
-        const wy = clientY - vpRect.top - viewState.panY;
-        let bestDist = Math.max(54, 72 * viewState.uiScale);
-        for (const [bid, lm] of lastRenderCtx.layout.laneMeta.entries()) {
-          if (wx < lm.forkX - 10) continue;
-          const dist = Math.abs(wy - lm.railY);
-          if (dist < bestDist) {
-            bestDist = dist;
-            laneBid = bid;
+        const effItemScale = viewState.uiScale * viewState.itemScale;
+        let bestDist = Infinity;
+        for (const [bid, lm] of nodeDrag.origLayout.laneMeta.entries()) {
+          const topBound = lm.laneY - (lm.maxStagger || 0) * (BASE_STAGGER_STEP_Y * effItemScale) - 122 * effItemScale;
+          const bottomBound = Math.min(nodeDrag.origLayout.axisY - 8, lm.laneY + 26 * effItemScale);
+          const leftBound = lm.forkX - 24 * viewState.uiScale;
+          const order = nodeDrag.previewBranchOrder.get(bid) || [];
+          let maxPreviewCx = -Infinity;
+          for (const oid of order) {
+            const p = nodeDrag.previewNodePosMap.get(oid);
+            if (p && p.cx > maxPreviewCx) maxPreviewCx = p.cx;
+          }
+          const rightBound = Math.max(
+            lm.maxX,
+            lm.ribbon ? lm.ribbon.tipX : lm.maxX,
+            maxPreviewCx > -Infinity ? maxPreviewCx + 118 * effItemScale : -Infinity,
+          ) + 56 * effItemScale;
+          if (wx >= leftBound && wx <= rightBound && wy >= topBound && wy <= bottomBound) {
+            const dist = Math.abs(wy - lm.railY);
+            if (dist < bestDist) {
+              bestDist = dist;
+              laneBid = bid;
+            }
           }
         }
       }
 
-      if (laneBid != null) {
-        const laneLine = shellEls.world.querySelector(`.adv-lane-line[data-branch-id="${laneBid}"]`);
-        if (laneLine) laneLine.classList.add('drop-target-lane');
-        nodeDrag.dropTarget = {
-          toBranchId: laneBid,
-          targetNodeId: null,
-          insertAfter: true,
-        };
+      if (laneBid == null) {
+        return { kind: 'remove' };
+      }
+
+      const others = (nodeDrag.previewBranchOrder.get(laneBid) || []).filter((id) => id !== nodeDrag.nodeId);
+      for (const oid of others) {
+        const p = nodeDrag.previewNodePosMap.get(oid);
+        if (p && p.cx > wx) {
+          return { kind: 'move', toBranchId: laneBid, targetNodeId: oid, insertAfter: false };
+        }
+      }
+      return { kind: 'move', toBranchId: laneBid, targetNodeId: null, insertAfter: true };
+    };
+
+    const updateNodeDropTarget = (clientX, clientY) => {
+      if (!nodeDrag || !lastRenderCtx) return;
+      const cand = computeItemDropCandidate(clientX, clientY);
+      if (cand.kind === 'keep') return;
+
+      const key = cand.kind === 'remove'
+        ? 'remove'
+        : `move:${cand.toBranchId}:${cand.targetNodeId == null ? 'end' : cand.targetNodeId}:${cand.insertAfter ? 1 : 0}`;
+      if (key === nodeDrag.previewKey) return;
+      nodeDrag.previewKey = key;
+
+      if (cand.kind === 'remove') {
+        const occ = findOccupyingUpgradeForNode(nodeDrag.origPlan, nodeDrag.fromBranchId, nodeDrag.nodeId, itemById);
+        clearRibbonDropHighlight();
+        if (occ.blocked) {
+          const msg = `此物品已被「${occ.byName}」占用`;
+          nodeDrag.dropState = { kind: 'remove-blocked', message: msg };
+          setGhostState(nodeDrag.ghostEl, 'invalid', msg);
+          nodeDrag.sourceEl?.classList.remove('is-drag-remove');
+        } else {
+          nodeDrag.dropState = { kind: 'remove' };
+          setGhostState(nodeDrag.ghostEl, 'remove', '松手移出路线');
+          nodeDrag.sourceEl?.classList.add('is-drag-remove');
+        }
+        applyItemDragPreview(null, []);
+        return;
+      }
+
+      nodeDrag.sourceEl?.classList.remove('is-drag-remove');
+      const entry = store.currentEntry();
+      const sellPrioMap = entry && entry.build ? buildSellPriorityMap(entry.build) : null;
+      const candPlan = clonePlan(nodeDrag.origPlan);
+      const res = planMoveNode(
+        candPlan,
+        nodeDrag.fromBranchId,
+        nodeDrag.nodeId,
+        cand.toBranchId,
+        cand.targetNodeId,
+        cand.insertAfter,
+        itemById,
+        sellPrioMap,
+      );
+      if (res.ok) {
+        const candSim = simulatePlan(candPlan, itemById);
+        nodeDrag.dropState = { kind: 'move', plan: candPlan, toBranchId: res.toBranchId };
+        nodeDrag.lastValidMove = cand;
+        setGhostState(nodeDrag.ghostEl, 'normal', '');
+        setRibbonDropHighlight(res.toBranchId);
+        applyItemDragPreview(candSim, [nodeDrag.fromBranchId, res.toBranchId]);
+      } else if (res.reason === 'noop') {
+        nodeDrag.dropState = { kind: 'noop' };
+        nodeDrag.lastValidMove = cand;
+        setGhostState(nodeDrag.ghostEl, 'normal', '');
+        setRibbonDropHighlight(nodeDrag.fromBranchId);
+        applyItemDragPreview(null, []);
+      } else {
+        const msg = res.message || '无法移动到该位置';
+        nodeDrag.dropState = { kind: 'invalid', message: msg };
+        setGhostState(nodeDrag.ghostEl, 'invalid', msg);
+        clearRibbonDropHighlight();
+        applyItemDragPreview(null, []);
       }
     };
 
@@ -968,7 +1740,15 @@ export function createAdvancedController({
           item: sn.item,
           active: false,
           ghostEl: null,
-          dropTarget: null,
+          origPlan: null,
+          origSim: null,
+          origLayout: null,
+          previewNodePosMap: null,
+          previewBranchOrder: null,
+          dirtyBranchIds: null,
+          previewKey: 'orig',
+          dropState: { kind: 'noop' },
+          lastValidMove: null,
           edgePanRaf: 0,
         };
 
@@ -985,9 +1765,12 @@ export function createAdvancedController({
             return;
           }
           const vpRect = viewport.getBoundingClientRect();
+          const inVerticalBounds = nodeDrag.lastY >= vpRect.top && nodeDrag.lastY <= vpRect.bottom;
           let stepX = 0;
-          if (nodeDrag.lastX < vpRect.left + 44) stepX = 11;
-          else if (nodeDrag.lastX > vpRect.right - 44) stepX = -11;
+          if (inVerticalBounds) {
+            if (nodeDrag.lastX < vpRect.left + 44) stepX = 11;
+            else if (nodeDrag.lastX > vpRect.right - 44) stepX = -11;
+          }
           if (stepX !== 0) {
             viewState.panX += stepX;
             applyWorldTransform();
@@ -998,12 +1781,80 @@ export function createAdvancedController({
           }
         };
 
+        const finishNodeDrag = (cancelled) => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          window.removeEventListener('keydown', onKeyDown);
+          stopEdgePan();
+          clearRibbonDropHighlight();
+          viewport.classList.remove('is-dragging-node');
+          if (nodeDrag && nodeDrag.sourceEl) {
+            nodeDrag.sourceEl.classList.remove('is-drag-source', 'is-drag-remove');
+          }
+          if (nodeDrag && nodeDrag.ghostEl) nodeDrag.ghostEl.remove();
+
+          const finished = nodeDrag;
+          nodeDrag = null;
+          if (!finished || !finished.active) return;
+
+          justFinishedNodeDrag = true;
+          requestAnimationFrame(() => { justFinishedNodeDrag = false; });
+
+          const entry = store.currentEntry();
+          if (cancelled || !finished.dropState || finished.dropState.kind === 'noop') {
+            if (entry) render(entry);
+            return;
+          }
+          if (!entry || !entry.parsed || !store.state.editMode) return;
+
+          const ds = finished.dropState;
+          if (ds.kind === 'move' && ds.plan) {
+            curPlan.branches = ds.plan.branches;
+            curPlan.nextBranchId = ds.plan.nextBranchId;
+            curPlan.nextNodeId = ds.plan.nextNodeId;
+            viewState.activeBranchId = ds.toBranchId;
+            audio?.playQuickbuyAdd();
+            commitPlanChange(entry, { rerenderCanvas: true });
+            return;
+          }
+          if (ds.kind === 'remove') {
+            const plan = ensureActivePlanForEntry(entry);
+            const sellPrioMap = buildSellPriorityMap(entry.build);
+            const remRes = planRemoveNode(plan, finished.fromBranchId, finished.nodeId, itemById, sellPrioMap);
+            if (!remRes.ok) {
+              if (remRes.blocked) showToast(remRes.message, 'err', 3600);
+              render(entry);
+              return;
+            }
+            tooltip.hide();
+            setPickingSellNode(null);
+            if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
+              viewState.activeBranchId = 1;
+            }
+            audio?.playQuickbuyRemove();
+            commitPlanChange(entry, { rerenderCanvas: true });
+            return;
+          }
+          if (ds.kind === 'invalid' || ds.kind === 'remove-blocked') {
+            showToast(ds.message || '无法移动到该位置', 'err', 3400);
+            render(entry);
+          }
+        };
+
+        const onKeyDown = (ke) => {
+          if (ke.key === 'Escape' && nodeDrag) {
+            ke.preventDefault();
+            finishNodeDrag(true);
+          }
+        };
+
         const onMove = (mv) => {
           if (!nodeDrag) return;
           nodeDrag.lastX = mv.clientX;
           nodeDrag.lastY = mv.clientY;
           if (!nodeDrag.active) {
             if (Math.hypot(mv.clientX - nodeDrag.startX, mv.clientY - nodeDrag.startY) <= 5) return;
+            if (!lastRenderCtx || !lastRenderCtx.sim || !lastRenderCtx.layout) return;
             nodeDrag.active = true;
             clearNodeHover();
             applyBranchHover(null);
@@ -1011,8 +1862,24 @@ export function createAdvancedController({
             if (viewState.pickingSellForNodeId != null) {
               setPickingSellNode(null);
             }
+            nodeDrag.origPlan = clonePlan(curPlan);
+            nodeDrag.origSim = lastRenderCtx.sim;
+            nodeDrag.origLayout = lastRenderCtx.layout;
+            nodeDrag.previewNodePosMap = new Map();
+            for (const [k, v] of lastRenderCtx.layout.nodePosMap.entries()) {
+              nodeDrag.previewNodePosMap.set(k, { ...v, branchId: v.sn ? v.sn.branchId : null });
+            }
+            nodeDrag.previewBranchOrder = new Map();
+            for (const br of lastRenderCtx.sim.branches) {
+              nodeDrag.previewBranchOrder.set(br.id, br.nodes.map((n) => n.nodeId));
+            }
+            nodeDrag.dirtyBranchIds = new Set([nodeDrag.fromBranchId]);
+            nodeDrag.previewKey = 'orig';
+            nodeDrag.dropState = { kind: 'noop' };
+
             viewport.classList.add('is-dragging-node');
             nodeDrag.sourceEl.classList.add('is-drag-source');
+            setRibbonDropHighlight(nodeDrag.fromBranchId);
 
             const ghost = document.createElement('div');
             ghost.className = 'adv-drag-ghost';
@@ -1028,60 +1895,644 @@ export function createAdvancedController({
           updateNodeDropTarget(mv.clientX, mv.clientY);
 
           const vpRect = viewport.getBoundingClientRect();
-          if ((mv.clientX < vpRect.left + 44 || mv.clientX > vpRect.right - 44) && !nodeDrag.edgePanRaf) {
+          const inVerticalBounds = mv.clientY >= vpRect.top && mv.clientY <= vpRect.bottom;
+          if (inVerticalBounds && (mv.clientX < vpRect.left + 44 || mv.clientX > vpRect.right - 44) && !nodeDrag.edgePanRaf) {
             nodeDrag.edgePanRaf = requestAnimationFrame(runEdgePan);
           }
         };
 
-        const onUp = () => {
-          window.removeEventListener('mousemove', onMove);
-          window.removeEventListener('mouseup', onUp);
-          stopEdgePan();
-          clearDropIndicators();
-          viewport.classList.remove('is-dragging-node');
-          if (nodeDrag && nodeDrag.sourceEl) nodeDrag.sourceEl.classList.remove('is-drag-source');
-          if (nodeDrag && nodeDrag.ghostEl) nodeDrag.ghostEl.remove();
+        const onUp = () => finishNodeDrag(false);
 
-          const finished = nodeDrag;
-          nodeDrag = null;
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        window.addEventListener('keydown', onKeyDown);
+        return;
+      }
+
+      // 4b. 技能点 / 轴上技能图标左键拖拽重排（仅编辑模式、非点选汰换态）
+      const skNodeEl = ev.target.closest('.adv-skill-cell[data-skill-node-aid], .adv-axis-skill[data-skill-node-aid]');
+      if (skNodeEl) {
+        if (viewState.pickingSellForNodeId != null || !store.state.editMode) return;
+        const entry = store.currentEntry();
+        if (!entry || !entry.parsed || !lastRenderCtx) return;
+        const aid = Number(skNodeEl.dataset.skillNodeAid);
+        const level = Number(skNodeEl.dataset.skillNodeLevel);
+        const grouped = groupSkillPlacements(lastRenderCtx.places);
+        const g = grouped.find((x) => Number(x.aid) === aid && Number(x.level) === level);
+        if (!g) return;
+        if (g.kind === 'unlock' && store.isUltSkill(entry, aid)) return;
+
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        const isAxisSkill = skNodeEl.classList.contains('adv-axis-skill');
+        const isPureUnlock = g.kind === 'unlock';
+        const isUnlockUp = g.kind === 'unlock-up';
+        const isUlt = store.isUltSkill(entry, aid);
+        const allUpgradeTiers = g.upgradeTiers.slice();
+        const initMode = isPureUnlock ? 'unlock' : 'upgrade';
+        const initShift = !!ev.shiftKey;
+        const initTiers = initMode === 'unlock'
+          ? ['解锁']
+          : ((initShift && allUpgradeTiers.length > 1)
+            ? [allUpgradeTiers[allUpgradeTiers.length - 1]]
+            : allUpgradeTiers.slice());
+        const isUltFn = (id) => store.isUltSkill(entry, id);
+        const detail = skillDetailsMap && skillDetailsMap[String(aid)];
+        const icoPath = store.getSkillIcon(aid) || (detail && detail.icon) || null;
+        const skName = store.skillName(entry, aid) || (detail && detail.name) || (`技能 #${aid}`);
+
+        const formatSkillGhostLabel = (activeMode, activeTiers, shiftHeld) => {
+          if (activeMode === 'unlock') {
+            return isUnlockUp ? `${skName} · 调整解锁顺位` : `${skName} · 解锁`;
+          }
+          if (shiftHeld && allUpgradeTiers.length > 1) {
+            return `${skName} · 仅拆 ${activeTiers[0]}`;
+          }
+          if (isUnlockUp) {
+            return `${skName} · 仅重排 ${activeTiers.join(' + ')}`;
+          }
+          return `${skName} · ${activeTiers.join(' + ')}`;
+        };
+
+        const setSkillGhostLabel = (ghostEl, text) => {
+          const lbl = ghostEl && ghostEl.querySelector('.adv-drag-ghost-label');
+          if (lbl && lbl.textContent !== text) lbl.textContent = text;
+        };
+
+        skillDrag = {
+          startX: ev.clientX,
+          startY: ev.clientY,
+          lastX: ev.clientX,
+          lastY: ev.clientY,
+          aid,
+          isAxisSkill,
+          origKind: g.kind,
+          lockAxis: null,
+          isPureUnlock,
+          isUnlockUp,
+          isUlt,
+          allUpgradeTiers,
+          shiftKey: initShift,
+          activeMode: initMode,
+          activeTiers: initTiers,
+          isUltFn,
+          icoPath,
+          skName,
+          active: false,
+          ghostEl: null,
+          origPlaces: null,
+          origSim: null,
+          origRows: null,
+          origLayout: null,
+          previewKey: 'orig',
+          dropState: { kind: 'noop' },
+          edgePanRaf: 0,
+        };
+
+        const stopSkillEdgePan = () => {
+          if (skillDrag && skillDrag.edgePanRaf) {
+            cancelAnimationFrame(skillDrag.edgePanRaf);
+            skillDrag.edgePanRaf = 0;
+          }
+        };
+
+        const updateSkillDropTarget = (clientX, clientY) => {
+          if (!skillDrag || !lastRenderCtx) return;
+          const vpRect = viewport.getBoundingClientRect();
+          const wx = clientX - vpRect.left - viewState.panX;
+          const {
+            origPlaces, origSim, origRows, origLayout,
+            aid: sAid, isPureUnlock: sPureUnlock, isUnlockUp: sUnlockUp, isUlt: sIsUltFlag,
+            allUpgradeTiers: sAllTiers, shiftKey: sShift, isUltFn: sIsUlt,
+            lockAxis, origKind,
+          } = skillDrag;
+
+          // 纵向锁轴：跨技能同阶互换 / 半成品自动改点与退高阶找零 / 纯解锁换位
+          if (lockAxis === 'y') {
+            const wy = clientY - vpRect.top - viewState.panY;
+            const rowIdx = Math.floor((wy - origLayout.skillTop) / origLayout.skillRowH);
+            const targetAid = (rowIdx >= 0 && rowIdx < origRows.length) ? Number(origRows[rowIdx].abilityId) : null;
+            const vTiers = sPureUnlock
+              ? ['解锁']
+              : (sAllTiers.length > 1 ? [sAllTiers[sAllTiers.length - 1]] : sAllTiers.slice());
+            const vMode = sPureUnlock ? 'unlock' : 'upgrade';
+            const key = `vert:${targetAid}:${origKind}:${vTiers.join(',')}`;
+            if (key === skillDrag.previewKey) return;
+            skillDrag.previewKey = key;
+
+            skillDrag.activeMode = vMode;
+            skillDrag.activeTiers = vTiers;
+
+            if (targetAid == null || targetAid === sAid) {
+              skillDrag.dropState = { kind: 'noop' };
+              viewState.draggingSkill = { aid: sAid, mode: vMode, tiers: vTiers, sourceRowAid: sAid, dropTargetAid: null };
+              setSkillGhostLabel(skillDrag.ghostEl, `${skName} · ${sPureUnlock ? '解锁' : vTiers[0]}`);
+              setGhostState(skillDrag.ghostEl, 'normal', '');
+              renderWorld(entry, origSim, origPlaces, origRows, origLayout);
+              applyWorldTransform();
+              lastRenderCtx = { sim: origSim, places: origPlaces, rows: origRows, layout: origLayout };
+              return;
+            }
+
+            const res = transferSkillNodeToRow(origPlaces, sAid, targetAid, origKind, vTiers, sIsUlt);
+            if (!res.ok) {
+              skillDrag.dropState = { kind: 'noop' };
+              viewState.draggingSkill = { aid: sAid, mode: vMode, tiers: vTiers, sourceRowAid: sAid, dropTargetAid: null };
+              setSkillGhostLabel(skillDrag.ghostEl, `${skName} · ${sPureUnlock ? '解锁' : vTiers[0]}`);
+              setGhostState(skillDrag.ghostEl, 'normal', '');
+              renderWorld(entry, origSim, origPlaces, origRows, origLayout);
+              applyWorldTransform();
+              lastRenderCtx = { sim: origSim, places: origPlaces, rows: origRows, layout: origLayout };
+              return;
+            }
+
+            const targetDetail = skillDetailsMap && skillDetailsMap[String(targetAid)];
+            const targetName = store.skillName(entry, targetAid) || (targetDetail && targetDetail.name) || (`技能 #${targetAid}`);
+            let ghostText = `${skName} → ${targetName}`;
+            if (res.actionKind === 'unlock_swap') {
+              ghostText = `${skName} ⇄ ${targetName}（互换解锁）`;
+            } else if (res.actionKind === 'tier_swap') {
+              ghostText = `${skName} T${res.tierNum} ⇄ ${targetName} T${res.tierNum}`;
+            } else if (res.actionKind === 'tier_transfer') {
+              ghostText = `${skName} → ${targetName}（升至 T${res.tierNum}）`;
+            } else if (res.actionKind === 'tier_refund_transfer') {
+              ghostText = `${skName} 退 T${res.refundedTier} → ${targetName} T${res.tierNum}`;
+            }
+
+            skillDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+            viewState.draggingSkill = {
+              aid: targetAid,
+              mode: res.actionKind === 'unlock_swap' ? 'unlock' : 'upgrade',
+              tiers: res.actionKind === 'unlock_swap' ? ['解锁'] : [`T${res.tierNum}`],
+              sourceRowAid: sAid,
+              dropTargetAid: targetAid,
+            };
+            setSkillGhostLabel(skillDrag.ghostEl, ghostText);
+            setGhostState(skillDrag.ghostEl, 'normal', '');
+            renderWorld(entry, origSim, res.places, origRows, origLayout);
+            applyWorldTransform();
+            lastRenderCtx = { sim: origSim, places: res.places, rows: origRows, layout: origLayout };
+            return;
+          }
+
+          const normalUnlocks = origPlaces.filter((x) => x.tier === '解锁' && !sIsUlt(x.aid));
+          const stack = document.elementsFromPoint(clientX, clientY);
+          const hitCell = stack.find((el) => (
+            el.classList
+            && (el.classList.contains('adv-skill-cell') || el.classList.contains('adv-axis-skill'))
+            && el.dataset.skillNodeAid != null
+          ));
+
+          let activeMode = 'upgrade';
+          let targetSlotIdx = -1;
+
+          if (sPureUnlock) {
+            activeMode = 'unlock';
+            const slotXs = [];
+            for (let i = 0; i < normalUnlocks.length; i++) {
+              const lv = UNLOCK_SLOTS[i] !== undefined ? UNLOCK_SLOTS[i] : UNLOCK_SLOTS[UNLOCK_SLOTS.length - 1];
+              slotXs.push(sx(PROG_SOULS_NUM[lv] ?? 0, origLayout.originX));
+            }
+            targetSlotIdx = 0;
+            for (let i = 0; i < slotXs.length - 1; i++) {
+              if (wx >= (slotXs[i] + slotXs[i + 1]) * 0.5) targetSlotIdx = i + 1;
+            }
+          } else if (sUnlockUp && !sIsUltFlag && !sShift) {
+            if (hitCell && hitCell.classList.contains('up')) {
+              activeMode = 'upgrade';
+            } else if (hitCell) {
+              const hLv = Number(hitCell.dataset.skillNodeLevel);
+              const sIdx = UNLOCK_SLOTS.indexOf(hLv);
+              if (sIdx >= 0 && sIdx < normalUnlocks.length) {
+                activeMode = 'unlock';
+                targetSlotIdx = sIdx;
+              }
+            }
+            if (activeMode !== 'unlock' && !(hitCell && hitCell.classList.contains('up'))) {
+              for (let i = 0; i < Math.min(normalUnlocks.length, UNLOCK_SLOTS.length); i++) {
+                const lv = UNLOCK_SLOTS[i];
+                const slotX = sx(PROG_SOULS_NUM[lv] ?? 0, origLayout.originX);
+                const nextX = sx(PROG_SOULS_NUM[lv + 1] ?? 0, origLayout.originX);
+                const halfBand = Math.min(24 * viewState.uiScale, Math.abs(nextX - slotX) * 0.42);
+                if (Math.abs(wx - slotX) <= halfBand) {
+                  activeMode = 'unlock';
+                  targetSlotIdx = i;
+                  break;
+                }
+              }
+            }
+          }
+
+          let res;
+          let key;
+          let activeTiers;
+          if (activeMode === 'unlock') {
+            activeTiers = ['解锁'];
+            key = `unlock:${targetSlotIdx}`;
+            if (key === skillDrag.previewKey) return;
+            skillDrag.previewKey = key;
+            res = reorderSkillUnlock(origPlaces, sAid, targetSlotIdx, sIsUlt);
+          } else {
+            activeTiers = (sShift && sAllTiers.length > 1)
+              ? [sAllTiers[sAllTiers.length - 1]]
+              : sAllTiers.slice();
+            const dragSet = new Set(activeTiers);
+            const curPlaces = lastRenderCtx.places;
+            const others = [];
+            for (const x of curPlaces) {
+              if (x.tier === '解锁') continue;
+              if (Number(x.aid) === sAid && dragSet.has(x.tier)) continue;
+              others.push(x);
+            }
+
+            let insertIdx = null;
+            if (hitCell) {
+              const hAid = Number(hitCell.dataset.skillNodeAid);
+              const hLv = Number(hitCell.dataset.skillNodeLevel);
+              const hitIsSelf = hAid === sAid && others.findIndex((o) => Number(o.aid) === hAid && Number(o.level) === hLv) < 0;
+              if (hitIsSelf) {
+                const ghostLbl = formatSkillGhostLabel(activeMode, activeTiers, sShift);
+                setSkillGhostLabel(skillDrag.ghostEl, ghostLbl);
+                return;
+              }
+              let firstIdx = -1;
+              let lastIdx = -1;
+              for (let i = 0; i < others.length; i++) {
+                if (Number(others[i].aid) === hAid && Number(others[i].level) === hLv) {
+                  if (firstIdx < 0) firstIdx = i;
+                  lastIdx = i;
+                }
+              }
+              if (firstIdx >= 0) {
+                const rect = hitCell.getBoundingClientRect();
+                insertIdx = clientX >= (rect.left + rect.width * 0.5) ? lastIdx + 1 : firstIdx;
+              }
+            }
+            if (insertIdx == null) {
+              insertIdx = others.length;
+              for (let i = 0; i < others.length; i++) {
+                const ox = sx(PROG_SOULS_NUM[others[i].level] ?? 0, origLayout.originX);
+                if (ox > wx) {
+                  insertIdx = i;
+                  break;
+                }
+              }
+            }
+            key = `upgrade:${activeTiers.join(',')}:${insertIdx}`;
+            if (key === skillDrag.previewKey) return;
+            skillDrag.previewKey = key;
+            res = reorderSkillUpgrade(origPlaces, sAid, activeTiers, insertIdx, sIsUlt);
+          }
+
+          skillDrag.activeMode = activeMode;
+          skillDrag.activeTiers = activeTiers;
+          viewState.draggingSkill = { aid: sAid, mode: activeMode, tiers: activeTiers };
+          setSkillGhostLabel(skillDrag.ghostEl, formatSkillGhostLabel(activeMode, activeTiers, sShift));
+
+          if (res.ok) {
+            skillDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+            setGhostState(skillDrag.ghostEl, 'normal', '');
+            renderWorld(entry, origSim, res.places, origRows, origLayout);
+            applyWorldTransform();
+            lastRenderCtx = { sim: origSim, places: res.places, rows: origRows, layout: origLayout };
+          } else if (res.reason === 'noop' || res.reason === 'useless_delay') {
+            skillDrag.dropState = { kind: 'noop' };
+            setGhostState(skillDrag.ghostEl, 'normal', '');
+            renderWorld(entry, origSim, origPlaces, origRows, origLayout);
+            applyWorldTransform();
+            lastRenderCtx = { sim: origSim, places: origPlaces, rows: origRows, layout: origLayout };
+          } else {
+            const msg = res.message || '无法移动到该位置';
+            skillDrag.dropState = { kind: 'invalid', message: msg };
+            setGhostState(skillDrag.ghostEl, 'invalid', msg);
+            renderWorld(entry, origSim, origPlaces, origRows, origLayout);
+            applyWorldTransform();
+            lastRenderCtx = { sim: origSim, places: origPlaces, rows: origRows, layout: origLayout };
+          }
+        };
+
+        const runSkillEdgePan = () => {
+          if (!skillDrag || !skillDrag.active || skillDrag.lockAxis !== 'x') {
+            stopSkillEdgePan();
+            return;
+          }
+          const vpRect = viewport.getBoundingClientRect();
+          const inVerticalBounds = skillDrag.lastY >= vpRect.top && skillDrag.lastY <= vpRect.bottom;
+          let stepX = 0;
+          if (inVerticalBounds) {
+            if (skillDrag.lastX < vpRect.left + 44) stepX = 11;
+            else if (skillDrag.lastX > vpRect.right - 44) stepX = -11;
+          }
+          if (stepX !== 0) {
+            viewState.panX += stepX;
+            applyWorldTransform();
+            updateSkillDropTarget(skillDrag.lastX, skillDrag.lastY);
+            skillDrag.edgePanRaf = requestAnimationFrame(runSkillEdgePan);
+          } else {
+            skillDrag.edgePanRaf = 0;
+          }
+        };
+
+        const finishSkillDrag = (cancelled) => {
+          window.removeEventListener('mousemove', onSkMove);
+          window.removeEventListener('mouseup', onSkUp);
+          window.removeEventListener('keydown', onSkKeyDown);
+          window.removeEventListener('keyup', onSkKeyUp);
+          stopSkillEdgePan();
+          viewport.classList.remove('is-dragging-skill');
+          viewState.draggingSkill = null;
+          if (skillDrag && skillDrag.ghostEl) skillDrag.ghostEl.remove();
+
+          const finished = skillDrag;
+          skillDrag = null;
           if (!finished || !finished.active) return;
 
           justFinishedNodeDrag = true;
           requestAnimationFrame(() => { justFinishedNodeDrag = false; });
 
-          if (!finished.dropTarget) return;
-          const entry = store.currentEntry();
-          if (!entry || !entry.parsed || !store.state.editMode) return;
-          const plan = ensureActivePlanForEntry(entry);
-          const sellPrioMap = buildSellPriorityMap(entry.build);
-          const dt = finished.dropTarget;
-          const res = planMoveNode(
-            plan,
-            finished.fromBranchId,
-            finished.nodeId,
-            dt.toBranchId,
-            dt.targetNodeId,
-            dt.insertAfter,
-            itemById,
-            sellPrioMap,
-          );
-          if (!res.ok) {
-            if (res.reason !== 'noop') {
-              showToast(res.message || '无法移动到该位置', 'err', 3200);
-            }
+          const curEntry = store.currentEntry();
+          if (cancelled || !finished.dropState || finished.dropState.kind === 'noop') {
+            if (curEntry) render(curEntry);
             return;
           }
-          viewState.activeBranchId = res.toBranchId;
-          audio?.playQuickbuyAdd();
-          commitPlanChange(entry, { rerenderCanvas: true });
+          if (!curEntry || !curEntry.parsed || !store.state.editMode) return;
+
+          const ds = finished.dropState;
+          if (ds.kind === 'reorder') {
+            store.applySkillOrder(curEntry, ds.currencyChanges);
+            if (finished.activeMode === 'unlock') audio?.playAbilityTrain();
+            else audio?.playAbilityUpgrade();
+            if (onPlanCommitted) onPlanCommitted(curEntry, { rerenderCanvas: false });
+            render(curEntry);
+            return;
+          }
+          if (ds.kind === 'invalid') {
+            showToast(ds.message || '无法移动到该位置', 'err', 3200);
+            render(curEntry);
+          }
         };
 
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
+        const onSkKeyDown = (ke) => {
+          if (!skillDrag) return;
+          if (ke.key === 'Escape') {
+            ke.preventDefault();
+            finishSkillDrag(true);
+            return;
+          }
+          if (ke.key === 'Shift' && skillDrag.active && skillDrag.lockAxis === 'x' && !skillDrag.shiftKey) {
+            skillDrag.shiftKey = true;
+            updateSkillDropTarget(skillDrag.lastX, skillDrag.lastY);
+          }
+        };
+
+        const onSkKeyUp = (ke) => {
+          if (!skillDrag) return;
+          if (ke.key === 'Shift' && skillDrag.active && skillDrag.lockAxis === 'x' && skillDrag.shiftKey) {
+            skillDrag.shiftKey = false;
+            updateSkillDropTarget(skillDrag.lastX, skillDrag.lastY);
+          }
+        };
+
+        const onSkMove = (mv) => {
+          if (!skillDrag) return;
+          skillDrag.lastX = mv.clientX;
+          skillDrag.lastY = mv.clientY;
+          skillDrag.shiftKey = !!mv.shiftKey;
+          if (!skillDrag.active) {
+            const dx = mv.clientX - skillDrag.startX;
+            const dy = mv.clientY - skillDrag.startY;
+            if (Math.hypot(dx, dy) <= 8) return;
+            if (!lastRenderCtx || !lastRenderCtx.sim || !lastRenderCtx.layout) return;
+            skillDrag.active = true;
+            skillDrag.lockAxis = skillDrag.isAxisSkill ? 'x' : (Math.abs(dy) > Math.abs(dx) * 1.15 ? 'y' : 'x');
+            clearNodeHover();
+            applyBranchHover(null);
+            abilityTooltip?.hide();
+            hideCrosshair();
+            skillDrag.origPlaces = lastRenderCtx.places.map((p) => ({ ...p }));
+            skillDrag.origSim = lastRenderCtx.sim;
+            skillDrag.origRows = lastRenderCtx.rows;
+            skillDrag.origLayout = lastRenderCtx.layout;
+            skillDrag.activeMode = skillDrag.isPureUnlock ? 'unlock' : 'upgrade';
+            skillDrag.activeTiers = skillDrag.activeMode === 'unlock'
+              ? ['解锁']
+              : (((skillDrag.lockAxis === 'y' || skillDrag.shiftKey) && skillDrag.allUpgradeTiers.length > 1)
+                ? [skillDrag.allUpgradeTiers[skillDrag.allUpgradeTiers.length - 1]]
+                : skillDrag.allUpgradeTiers.slice());
+            viewState.draggingSkill = {
+              aid: skillDrag.aid,
+              mode: skillDrag.activeMode,
+              tiers: skillDrag.activeTiers,
+              sourceRowAid: skillDrag.lockAxis === 'y' ? skillDrag.aid : null,
+              dropTargetAid: null,
+            };
+            viewport.classList.add('is-dragging-skill');
+
+            const ghost = document.createElement('div');
+            ghost.className = 'adv-drag-ghost';
+            const icoHtml = skillDrag.icoPath
+              ? `<span class="adv-drag-ghost-skill-ico" style="-webkit-mask-image:url('${esc(skillDrag.icoPath)}');mask-image:url('${esc(skillDrag.icoPath)}')"></span>`
+              : '';
+            const labelText = skillDrag.lockAxis === 'y'
+              ? `${skillDrag.skName} · ${skillDrag.isPureUnlock ? '解锁' : skillDrag.activeTiers[0]}`
+              : formatSkillGhostLabel(skillDrag.activeMode, skillDrag.activeTiers, skillDrag.shiftKey);
+            ghost.innerHTML = `${icoHtml}<span class="adv-drag-ghost-label">${esc(labelText)}</span>`;
+            document.body.appendChild(ghost);
+            skillDrag.ghostEl = ghost;
+
+            renderWorld(entry, skillDrag.origSim, skillDrag.origPlaces, skillDrag.origRows, skillDrag.origLayout);
+            applyWorldTransform();
+          }
+
+          if (skillDrag.ghostEl) {
+            skillDrag.ghostEl.style.left = `${Math.round(mv.clientX + 14)}px`;
+            skillDrag.ghostEl.style.top = `${Math.round(mv.clientY + 14)}px`;
+          }
+          updateSkillDropTarget(mv.clientX, mv.clientY);
+
+          if (skillDrag.lockAxis === 'x') {
+            const vpRect = viewport.getBoundingClientRect();
+            const inVerticalBounds = mv.clientY >= vpRect.top && mv.clientY <= vpRect.bottom;
+            if (inVerticalBounds && (mv.clientX < vpRect.left + 44 || mv.clientX > vpRect.right - 44) && !skillDrag.edgePanRaf) {
+              skillDrag.edgePanRaf = requestAnimationFrame(runSkillEdgePan);
+            }
+          }
+        };
+
+        const onSkUp = () => finishSkillDrag(false);
+
+        window.addEventListener('mousemove', onSkMove);
+        window.addEventListener('mouseup', onSkUp);
+        window.addEventListener('keydown', onSkKeyDown);
+        window.addEventListener('keyup', onSkKeyUp);
         return;
       }
 
-      // 4b. 空白区左键拖拽平移
+      // 4b-2. 左侧技能按钮上下拖拽整行互换（普通↔普通全换，涉及大招仅换升级并保留解锁）
+      const skBtnEl = ev.target.closest('.adv-skills-sticky .skill-btn[data-skill]');
+      if (skBtnEl) {
+        if (viewState.pickingSellForNodeId != null || !store.state.editMode) return;
+        const entry = store.currentEntry();
+        if (!entry || !entry.parsed || !lastRenderCtx) return;
+        const sourceAid = Number(skBtnEl.dataset.skill);
+        const isUltFn = (id) => store.isUltSkill(entry, id);
+        const detail = skillDetailsMap && skillDetailsMap[String(sourceAid)];
+        const icoPath = store.getSkillIcon(sourceAid) || (detail && detail.icon) || null;
+        const srcName = store.skillName(entry, sourceAid) || (detail && detail.name) || (`技能 #${sourceAid}`);
+
+        skillRowDrag = {
+          startX: ev.clientX,
+          startY: ev.clientY,
+          sourceAid,
+          srcName,
+          icoPath,
+          isUltFn,
+          active: false,
+          ghostEl: null,
+          origPlaces: null,
+          origSim: null,
+          origRows: null,
+          origLayout: null,
+          previewKey: 'orig',
+          dropState: { kind: 'noop' },
+        };
+
+        const setRowGhostLabel = (ghostEl, text) => {
+          const lbl = ghostEl && ghostEl.querySelector('.adv-drag-ghost-label');
+          if (lbl && lbl.textContent !== text) lbl.textContent = text;
+        };
+
+        const updateRowSwapTarget = (clientY) => {
+          if (!skillRowDrag || !lastRenderCtx) return;
+          const vpRect = viewport.getBoundingClientRect();
+          const { origPlaces, origSim, origRows, origLayout, sourceAid: sAid, srcName: sName, isUltFn: sIsUlt } = skillRowDrag;
+          const wy = clientY - vpRect.top - viewState.panY;
+          const rowIdx = Math.floor((wy - origLayout.skillTop) / origLayout.skillRowH);
+          const targetAid = (rowIdx >= 0 && rowIdx < origRows.length) ? Number(origRows[rowIdx].abilityId) : null;
+          const key = `row:${targetAid}`;
+          if (key === skillRowDrag.previewKey) return;
+          skillRowDrag.previewKey = key;
+
+          if (targetAid == null || targetAid === sAid) {
+            skillRowDrag.dropState = { kind: 'noop' };
+            viewState.draggingSkill = { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: sAid, dropTargetAid: null };
+            setRowGhostLabel(skillRowDrag.ghostEl, `${sName} · 上下拖拽互换`);
+            renderWorld(entry, origSim, origPlaces, origRows, origLayout);
+            applyWorldTransform();
+            lastRenderCtx = { sim: origSim, places: origPlaces, rows: origRows, layout: origLayout };
+            return;
+          }
+
+          const res = swapSkillRows(origPlaces, sAid, targetAid, sIsUlt);
+          if (!res.ok) {
+            skillRowDrag.dropState = { kind: 'noop' };
+            viewState.draggingSkill = { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: sAid, dropTargetAid: null };
+            setRowGhostLabel(skillRowDrag.ghostEl, `${sName} · 上下拖拽互换`);
+            renderWorld(entry, origSim, origPlaces, origRows, origLayout);
+            applyWorldTransform();
+            lastRenderCtx = { sim: origSim, places: origPlaces, rows: origRows, layout: origLayout };
+            return;
+          }
+
+          const dstDetail = skillDetailsMap && skillDetailsMap[String(targetAid)];
+          const dstName = store.skillName(entry, targetAid) || (dstDetail && dstDetail.name) || (`技能 #${targetAid}`);
+          const tipText = res.swapKind === 'upgrade_row'
+            ? `${sName} ⇄ ${dstName}（互换全部升级，解锁不变）`
+            : `${sName} ⇄ ${dstName}（整行互换）`;
+          skillRowDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+          viewState.draggingSkill = { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: sAid, dropTargetAid: targetAid };
+          setRowGhostLabel(skillRowDrag.ghostEl, tipText);
+          renderWorld(entry, origSim, res.places, origRows, origLayout);
+          applyWorldTransform();
+          lastRenderCtx = { sim: origSim, places: res.places, rows: origRows, layout: origLayout };
+        };
+
+        const finishRowDrag = (cancelled) => {
+          window.removeEventListener('mousemove', onRowMove);
+          window.removeEventListener('mouseup', onRowUp);
+          window.removeEventListener('keydown', onRowKeyDown);
+          viewport.classList.remove('is-dragging-skill');
+          viewState.draggingSkill = null;
+          if (skillRowDrag && skillRowDrag.ghostEl) skillRowDrag.ghostEl.remove();
+
+          const finished = skillRowDrag;
+          skillRowDrag = null;
+          if (!finished || !finished.active) return;
+
+          justFinishedNodeDrag = true;
+          requestAnimationFrame(() => { justFinishedNodeDrag = false; });
+
+          const curEntry = store.currentEntry();
+          if (cancelled || !finished.dropState || finished.dropState.kind === 'noop') {
+            if (curEntry) render(curEntry);
+            return;
+          }
+          if (!curEntry || !curEntry.parsed || !store.state.editMode) return;
+
+          if (finished.dropState.kind === 'reorder') {
+            store.applySkillOrder(curEntry, finished.dropState.currencyChanges);
+            audio?.playAbilityUpgrade();
+            if (onPlanCommitted) onPlanCommitted(curEntry, { rerenderCanvas: false });
+            render(curEntry);
+          }
+        };
+
+        const onRowKeyDown = (ke) => {
+          if (ke.key === 'Escape' && skillRowDrag) {
+            ke.preventDefault();
+            finishRowDrag(true);
+          }
+        };
+
+        const onRowMove = (mv) => {
+          if (!skillRowDrag) return;
+          if (!skillRowDrag.active) {
+            const dx = mv.clientX - skillRowDrag.startX;
+            const dy = mv.clientY - skillRowDrag.startY;
+            if (Math.hypot(dx, dy) <= 8) return;
+            if (!lastRenderCtx || !lastRenderCtx.sim || !lastRenderCtx.layout) return;
+            skillRowDrag.active = true;
+            clearNodeHover();
+            applyBranchHover(null);
+            abilityTooltip?.hide();
+            hideCrosshair();
+            skillRowDrag.origPlaces = lastRenderCtx.places.map((p) => ({ ...p }));
+            skillRowDrag.origSim = lastRenderCtx.sim;
+            skillRowDrag.origRows = lastRenderCtx.rows;
+            skillRowDrag.origLayout = lastRenderCtx.layout;
+            viewState.draggingSkill = { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: skillRowDrag.sourceAid, dropTargetAid: null };
+            viewport.classList.add('is-dragging-skill');
+
+            const ghost = document.createElement('div');
+            ghost.className = 'adv-drag-ghost';
+            const icoHtml = skillRowDrag.icoPath
+              ? `<span class="adv-drag-ghost-skill-ico" style="-webkit-mask-image:url('${esc(skillRowDrag.icoPath)}');mask-image:url('${esc(skillRowDrag.icoPath)}')"></span>`
+              : '';
+            ghost.innerHTML = `${icoHtml}<span class="adv-drag-ghost-label">${esc(`${skillRowDrag.srcName} · 上下拖拽互换`)}</span>`;
+            document.body.appendChild(ghost);
+            skillRowDrag.ghostEl = ghost;
+
+            renderWorld(entry, skillRowDrag.origSim, skillRowDrag.origPlaces, skillRowDrag.origRows, skillRowDrag.origLayout);
+            applyWorldTransform();
+          }
+
+          if (skillRowDrag.ghostEl) {
+            skillRowDrag.ghostEl.style.left = `${Math.round(mv.clientX + 14)}px`;
+            skillRowDrag.ghostEl.style.top = `${Math.round(mv.clientY + 14)}px`;
+          }
+          updateRowSwapTarget(mv.clientY);
+        };
+
+        const onRowUp = () => finishRowDrag(false);
+
+        window.addEventListener('mousemove', onRowMove);
+        window.addEventListener('mouseup', onRowUp);
+        window.addEventListener('keydown', onRowKeyDown);
+        return;
+      }
+
+      // 4c. 空白区左键拖拽平移
       if (ev.target.closest('.skill-btn, .adv-skill-cell, .adv-axis-skill, .adv-branch-chip, .adv-origin-fork-btn, .adv-sell-pick-banner, input, button')) {
         return;
       }
@@ -1102,8 +2553,19 @@ export function createAdvancedController({
         const dx = mv.clientX - panDrag.startX;
         const dy = mv.clientY - panDrag.startY;
         if (Math.abs(dx) > 3 || Math.abs(dy) > 3) panDrag.moved = true;
-        viewState.panX = panDrag.origPanX + dx;
-        viewState.panY = panDrag.origPanY + dy;
+        const rawX = panDrag.origPanX + dx;
+        const rawY = panDrag.origPanY + dy;
+        viewState.panX = rawX;
+        viewState.panY = rawY;
+        clampCameraPan();
+        if (viewState.panX !== rawX) {
+          panDrag.origPanX = viewState.panX;
+          panDrag.startX = mv.clientX;
+        }
+        if (viewState.panY !== rawY) {
+          panDrag.origPanY = viewState.panY;
+          panDrag.startY = mv.clientY;
+        }
         scheduleTransform();
       };
       const onUp = () => {
@@ -1379,6 +2841,7 @@ export function createAdvancedController({
 
     // 7. 悬停提示与竖向准星联动（物品卡 / 技能点时间快照 / 分支轨迹）
     viewport.addEventListener('mouseover', (ev) => {
+      if ((nodeDrag && nodeDrag.active) || (skillDrag && skillDrag.active) || (skillRowDrag && skillRowDrag.active)) return;
       const nodeEl = ev.target.closest('.adv-node[data-node-id]');
       if (nodeEl && lastRenderCtx) {
         const nid = Number(nodeEl.dataset.nodeId);
@@ -1400,12 +2863,16 @@ export function createAdvancedController({
       if (skNodeEl && lastRenderCtx) {
         const baseAid = Number(skNodeEl.dataset.skillNodeAid);
         const maxLevel = Number(skNodeEl.dataset.skillNodeLevel);
-        const souls = PROG_SOULS_NUM[maxLevel] || 0;
+        const souls = PROG_SOULS_NUM[maxLevel] ?? 0;
         showCrosshair(sx(souls), souls, null);
         const detail = skillDetailsMap && skillDetailsMap[String(baseAid)];
         if (detail && abilityTooltip) {
           const snapState = getSkillStateAtLevel(lastRenderCtx.places, baseAid, maxLevel);
-          abilityTooltip.show(detail, skNodeEl, null, snapState, { placement: 'side' });
+          abilityTooltip.show(detail, skNodeEl, null, snapState, {
+            placement: 'above',
+            ceilingY: getSkillTooltipCeilingY(skNodeEl),
+            centerAnchor: true,
+          });
         }
         return;
       }
@@ -1420,7 +2887,11 @@ export function createAdvancedController({
         const detail = skillDetailsMap && skillDetailsMap[String(displayAid)];
         if (entry && detail && abilityTooltip) {
           const st = store.getSkillAllocatedState(entry, baseAid);
-          abilityTooltip.show(detail, skBtn, null, st, { placement: 'side' });
+          abilityTooltip.show(detail, skBtn, null, st, {
+            placement: 'above',
+            ceilingY: getSkillTooltipCeilingY(skBtn),
+            centerAnchor: false,
+          });
         }
       }
     });
@@ -1453,6 +2924,19 @@ export function createAdvancedController({
         }
       }
     });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const vpResizeObs = new ResizeObserver(() => {
+        if (!shellEls || !lastRenderCtx || !lastRenderCtx.layout) return;
+        if (viewport.clientWidth > lastRenderCtx.layout.worldW) {
+          scheduleWorldRelayout();
+        } else {
+          applyWorldTransform();
+        }
+      });
+      vpResizeObs.observe(viewport);
+      shellEls.vpResizeObs = vpResizeObs;
+    }
   }
 
   function renderToolbar(entry, sim) {
@@ -1464,29 +2948,43 @@ export function createAdvancedController({
     const curSlots = activeBranchSim ? activeBranchSim.endSlots : 0;
     const itemsEmpty = isPlanEmpty(curPlan);
 
-    const cacheIdx = entry && entry.build ? store.catsOf(entry.build).findIndex((c) => c && (c.name === 'Advance Build Editor Cache' || c.name === 'cache' || /<<ABE1:/.test(c.description || ''))) : -1;
-    const hasCacheMods = cacheIdx >= 0 && store.modsOf(store.catsOf(entry.build)[cacheIdx]).length > 0;
+    const buildCats = entry && entry.build ? store.catsOf(entry.build) : [];
+    const hasCacheMods = findAllCacheCategoryIndices(buildCats).some((ci) => store.modsOf(buildCats[ci]).length > 0);
+    const boonLabel = BOON_MODE_LABELS[viewState.boonMode] || '技能点余量';
+    const scaleRowsHtml = SCALE_CHANNELS.map((ch) => {
+      const pct = Math.round(viewState[ch.key] * 100);
+      const fillPct = ((pct - ch.min) / (ch.max - ch.min)) * 100;
+      const modCls = pct !== 100 ? ' is-modified' : '';
+      return `
+        <div class="adv-scale-row${ch.isMaster ? ' is-master' : ''}${modCls}" data-scale-key="${ch.key}">
+          <button type="button" class="adv-scale-lbl" data-adv-reset-scale="${ch.key}" title="重置「${esc(ch.label)}」为 100%">${esc(ch.label)}</button>
+          <input type="range" class="adv-scale-slider" data-scale-key="${ch.key}" min="${ch.min}" max="${ch.max}" step="1" value="${pct}" style="--slider-fill:${fillPct.toFixed(2)}%" aria-label="${esc(ch.label)}缩放">
+          <span class="adv-scale-pct" data-scale-pct="${ch.key}" title="双击输入百分比">${pct}%</span>
+        </div>`;
+    }).join('');
 
     shellEls.toolbar.innerHTML = `
       <div class="adv-tb-group adv-tb-left">
-        <button type="button" class="b-btn sm sd-tool-btn ${editMode ? 'active' : 'primary'}" data-dock-act="toggle-edit-mode">${editMode ? '退出编辑' : '编辑出装'}</button>
+        <button type="button" class="b-btn sm sd-tool-btn ${editMode ? 'active' : 'primary'}" data-dock-act="toggle-edit-mode">${editMode ? '完成编辑' : '编辑出装'}</button>
+        ${editMode ? '<button type="button" class="b-btn sm sd-tool-btn b-btn-cancel-edit" data-dock-act="cancel-edit-mode" title="放弃本次进入编辑模式后的所有改动并退出编辑">取消编辑</button>' : ''}
         <button type="button" class="b-btn sm sd-tool-btn sd-adv-btn active" data-dock-act="advanced" aria-pressed="true" title="切换高级模式">高级模式</button>
-        <button type="button" class="adv-chip-btn" data-adv-act="reset-view">复位</button>
+        <button type="button" class="adv-chip-btn" data-adv-act="reset-view" title="仅重置横轴比例尺与视口位置">复位</button>
         <button type="button" class="adv-chip-btn" data-adv-act="prune-cache"${(!editMode || !hasCacheMods) ? ' disabled' : ''}>清理暂存物品</button>
         <button type="button" class="b-btn sm danger" data-adv-act="clear-items"${(!editMode || itemsEmpty) ? ' disabled' : ''}>清空物品</button>
         <button type="button" class="b-btn sm danger" data-dock-act="clear"${(!editMode || !ch.length) ? ' disabled' : ''}>清空加点</button>
       </div>
       <div class="adv-tb-group adv-tb-center">
         <span class="adv-slot-badge${curSlots >= MAX_SLOTS ? ' full' : ''}" title="当前分支装备槽位占用">${curSlots}/${MAX_SLOTS}</span>
-        <button type="button" class="adv-chip-btn on" data-adv-act="cycle-scale" title="切换单价刻度步长">${esc(curScale.label)} · ${esc(formatSouls(curScale.step))}</button>
-        <button type="button" class="adv-chip-btn on" data-adv-act="toggle-boon-mode" title="切换恩赐等级 / 技能点总数显示">${viewState.boonMode === 'level' ? '恩赐等级' : '技能点总数'}</button>
+        <button type="button" class="adv-chip-btn on" data-adv-act="toggle-boon-mode" title="切换：技能点余量 → 技能点总数 → 恩赐等级">${esc(boonLabel)}</button>
         <span class="adv-tb-sep"></span>
+        <button type="button" class="adv-chip-btn on" data-adv-act="cycle-scale" title="切换单价刻度步长（4x → 3x → 2x → 1x）">${esc(curScale.label)} · ${esc(formatSouls(curScale.step))}</button>
         <button type="button" class="adv-chip-btn${viewState.showPriceTicks ? ' on' : ''}" data-adv-act="filter-price">单价刻度</button>
         <button type="button" class="adv-chip-btn${viewState.showBoonTicks ? ' on' : ''}" data-adv-act="filter-boon">恩赐刻度</button>
         <button type="button" class="adv-chip-btn${viewState.showAxisSkills ? ' on' : ''}" data-adv-act="filter-skills">轴上技能</button>
+        <button type="button" class="adv-chip-btn${viewState.showPriceDelta ? ' on' : ''}" data-adv-act="filter-price-delta" title="显示/隐藏物品卡下方的升级价格增量">价格增量</button>
         <span class="adv-tb-sep"></span>
         <div class="adv-scale-ctrl">
-          <button type="button" class="adv-chip-btn adv-scale-btn" data-adv-act="reset-ui-scale" title="元素缩放 ${Math.round(viewState.uiScale * 100)}%">
+          <button type="button" class="adv-chip-btn adv-scale-btn" title="元素缩放 · 整体 ${Math.round(viewState.uiScale * 100)}%（滚轮缩放整体，Alt+滚轮缩放比例尺）">
             <svg class="adv-scale-ico" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
               <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
               <line x1="12.6" y1="12.6" x2="17" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -1496,24 +2994,34 @@ export function createAdvancedController({
             <span class="adv-scale-btn-pct">${Math.round(viewState.uiScale * 100)}%</span>
           </button>
           <div class="adv-scale-pop">
-            <input type="range" class="adv-scale-slider" min="50" max="160" step="1" value="${Math.round(viewState.uiScale * 100)}" aria-label="画布元素缩放">
-            <span class="adv-scale-pct">${Math.round(viewState.uiScale * 100)}%</span>
+            <div class="adv-scale-pop-list">
+              ${scaleRowsHtml}
+            </div>
           </div>
         </div>
       </div>
       <div class="adv-tb-spacer" aria-hidden="true"></div>`;
+    updateScalePopDirection();
   }
 
   function renderWorld(entry, sim, places, rows, layout) {
     const { world } = shellEls;
     const editMode = !!store.state.editMode;
     const uiScale = viewState.uiScale;
+    const effSoulsScale = uiScale * viewState.soulsScale;
+    const effBoonScale = uiScale * viewState.boonScale;
+    const effSkillIconScale = uiScale * viewState.skillIconScale;
+    const effItemScale = uiScale * viewState.itemScale;
     const { axisY, skillTop, skillRowH, stickyW, originX, worldW, worldH, laneMeta, nodePosMap } = layout;
 
+    if (shellEls.skillsSticky) {
+      shellEls.skillsSticky.remove();
+      shellEls.skillsSticky = null;
+    }
     world.innerHTML = '';
     world.style.width = `${worldW}px`;
     world.style.height = `${worldH}px`;
-    world.style.setProperty('--adv-ui-scale', String(uiScale));
+    applyScaleCssVars(world);
 
     // 1. 贯通竖向光带准星（独立悬浮胶囊置于卡片上方最高层级，避免被遮挡）
     const crosshair = document.createElement('div');
@@ -1526,6 +3034,7 @@ export function createAdvancedController({
     world.appendChild(crosshairPill);
     shellEls.crosshair = crosshair;
     shellEls.crosshairPill = crosshairPill;
+    hideCrosshair();
 
     // 2. SVG 骨架层（技能区淡蓝斑马纹、坐标轴、网格刻度、分支曲线、节点垂线、技能垂线、合成/汰换弧线）
     const svgParts = [];
@@ -1558,6 +3067,7 @@ export function createAdvancedController({
     if (viewState.showBoonTicks) {
       for (let L = 0; L < PROG_SOULS_NUM.length; L++) {
         const s = PROG_SOULS_NUM[L];
+        if (priceTickMap.has(s)) continue;
         const x = sx(s, originX);
         svgParts.push(`<line class="adv-tick-boon-line" x1="${x}" y1="${axisY - 4}" x2="${x}" y2="${axisY + 9}"/>`);
       }
@@ -1566,42 +3076,61 @@ export function createAdvancedController({
     // 主横轴
     svgParts.push(`<line class="adv-axis-line" x1="${originX}" y1="${axisY}" x2="${axisEndX}" y2="${axisY}"/>`);
 
-    // 分支轨道线条（沿卡片中部横穿，避开双排魂魄数字；命中透明宽路径用于单击切换）
-    for (const br of sim.branches) {
-      const lm = laneMeta.get(br.id);
-      const isAct = br.id === viewState.activeBranchId;
-      let pathD;
-      if (br.parentId == null) {
-        pathD = `M ${originX} ${lm.railY} L ${lm.maxX} ${lm.railY}`;
-      } else {
-        const pm = laneMeta.get(br.parentId) || laneMeta.get(1);
-        const parentRailY = pm ? pm.railY : (axisY - BASE_AXIS_TO_LANE0_GAP * uiScale - 60 * uiScale);
-        const curveEndX = lm.forkX + 38 * uiScale;
-        pathD = `M ${lm.forkX} ${parentRailY} C ${lm.forkX + 18 * uiScale} ${parentRailY}, ${lm.forkX + 16 * uiScale} ${lm.railY}, ${curveEndX} ${lm.railY} L ${lm.maxX} ${lm.railY}`;
-      }
-      svgParts.push(`<path class="adv-lane-line${isAct ? ' active' : ''}" data-branch-id="${br.id}" d="${pathD}"/>`);
-      svgParts.push(`<path class="adv-lane-hit" data-branch-id="${br.id}" d="${pathD}"/>`);
-    }
-
-    // 物品卡片垂线（根分支连到魂魄轴，子分支在错层高于横轴时连到所在轨道横线）
+    // 物品卡片垂线（置于丝带背后；根分支连到魂魄轴，子分支在错层高于横轴时连到所在轨道横线）
     for (const pos of nodePosMap.values()) {
       const isAct = pos.sn.branchId === viewState.activeBranchId;
-      if (pos.laneIdx === 0) {
-        svgParts.push(`<line class="adv-stem-line${isAct ? ' active-branch' : ''}" x1="${pos.cx}" y1="${pos.bottomY}" x2="${pos.cx}" y2="${axisY}"/>`);
-      } else if (pos.bottomY < pos.railY) {
-        svgParts.push(`<line class="adv-stem-line${isAct ? ' active-branch' : ''}" x1="${pos.cx}" y1="${pos.bottomY}" x2="${pos.cx}" y2="${pos.railY}"/>`);
-      }
+      const y2 = pos.laneIdx === 0 ? axisY : pos.railY;
+      const hideAttr = (pos.laneIdx > 0 && pos.bottomY >= pos.railY) ? ' style="display:none"' : '';
+      svgParts.push(`<line class="adv-stem-line${isAct ? ' active-branch' : ''}" data-node-id="${pos.sn.nodeId}" x1="${pos.cx}" y1="${pos.bottomY}" x2="${pos.cx}" y2="${y2}"${hideAttr}/>`);
     }
 
-    // 合成升级连线 & 汰换虚弧线
+    // 分支宽丝带大箭头（先算几何，再按分支正序绘制使后开/上层分支丝带覆盖在主轴与已有分支之上）
+    for (const br of sim.branches) {
+      const lm = laneMeta.get(br.id);
+      lm.ribbon = buildRibbonMetrics(br, lm, laneMeta, originX, uiScale);
+    }
+
+    svgParts.push('<g class="adv-ribbons-layer">');
+    for (let i = 0; i < sim.branches.length; i++) {
+      const br = sim.branches[i];
+      const lm = laneMeta.get(br.id);
+      const rm = lm.ribbon;
+      const isAct = br.id === viewState.activeBranchId;
+      svgParts.push(
+        `<g class="adv-lane-line adv-lane-ribbon${isAct ? ' active' : ''}" data-branch-id="${br.id}">`
+        + `<g class="adv-ribbon-shadow" transform="translate(${-4 * uiScale}, ${4 * uiScale})">`
+        + `<path d="${rm.borderShaftD}" stroke-width="${rm.ribbonW + rm.borderW * 2}"/>`
+        + `<polygon points="${rm.headPoints}" stroke-width="${rm.borderW * 2}"/>`
+        + `</g>`
+        + `<path class="adv-ribbon-border" d="${rm.borderShaftD}" stroke-width="${rm.ribbonW + rm.borderW * 2}"/>`
+        + `<polygon class="adv-ribbon-head-border" points="${rm.headPoints}" stroke-width="${rm.borderW * 2}"/>`
+        + `<path class="adv-ribbon-fill" d="${rm.shaftD}" stroke-width="${rm.ribbonW}"/>`
+        + `<polygon class="adv-ribbon-head-fill" points="${rm.headPoints}"/>`
+        + `</g>`
+      );
+    }
+    svgParts.push('</g>');
+    svgParts.push('<g class="adv-hover-ribbon-layer" id="advHoverRibbonLayer"></g>');
+
+    svgParts.push('<g class="adv-lane-hit-layer">');
+    for (const br of sim.branches) {
+      const lm = laneMeta.get(br.id);
+      const rm = lm.ribbon;
+      svgParts.push(`<path class="adv-lane-hit" data-branch-id="${br.id}" d="${rm.hitShaftD}" stroke-width="${rm.ribbonW + 8 * uiScale}"/>`);
+      svgParts.push(`<polygon class="adv-lane-hit adv-lane-hit-head" data-branch-id="${br.id}" points="${rm.headPoints}"/>`);
+    }
+    svgParts.push('</g>');
+
+    // 合成升级连线 & 汰换虚弧线（锚定卡片可见上边缘中心：height 114px + margin-bottom 3px）
+    const cardTopOffset = 117 * effItemScale;
     for (const link of sim.upgradeLinks) {
       const p1 = nodePosMap.get(link.fromNodeId);
       const p2 = nodePosMap.get(link.toNodeId);
       if (!p1 || !p2) continue;
-      const y1 = p1.bottomY - 56 * uiScale;
-      const y2 = p2.bottomY - 56 * uiScale;
+      const y1 = p1.bottomY - cardTopOffset;
+      const y2 = p2.bottomY - cardTopOffset;
       const midX = (p1.cx + p2.cx) * 0.5;
-      const archLift = Math.max(46 * uiScale, Math.min(110 * uiScale, Math.abs(p2.cx - p1.cx) * 0.16));
+      const archLift = Math.max(46 * effItemScale, Math.min(110 * effItemScale, Math.abs(p2.cx - p1.cx) * 0.16));
       const ctrlY = Math.min(y1, y2) - archLift;
       svgParts.push(`<path class="adv-link-arc ${esc(link.cat)}" data-from-node="${link.fromNodeId}" data-to-node="${link.toNodeId}" d="M ${p1.cx} ${y1} Q ${midX} ${ctrlY} ${p2.cx} ${y2}"/>`);
     }
@@ -1609,25 +3138,26 @@ export function createAdvancedController({
       const p1 = nodePosMap.get(sl.soldNodeId);
       const p2 = nodePosMap.get(sl.buyerNodeId);
       if (!p1 || !p2) continue;
-      const y1 = p1.bottomY - 58 * uiScale;
-      const y2 = p2.bottomY - 58 * uiScale;
+      const y1 = p1.bottomY - cardTopOffset;
+      const y2 = p2.bottomY - cardTopOffset;
       const midX = (p1.cx + p2.cx) * 0.5;
-      const archLift = Math.max(54 * uiScale, Math.min(126 * uiScale, Math.abs(p2.cx - p1.cx) * 0.16));
+      const archLift = Math.max(54 * effItemScale, Math.min(126 * effItemScale, Math.abs(p2.cx - p1.cx) * 0.16));
       const ctrlY = Math.min(y1, y2) - archLift;
       svgParts.push(`<path class="adv-link-arc sell" data-from-node="${sl.soldNodeId}" data-to-node="${sl.buyerNodeId}" d="M ${p1.cx} ${y1} Q ${midX} ${ctrlY} ${p2.cx} ${y2}"/>`);
     }
 
-    // 技能节点向下垂线（从魂魄轴引到对应技能轨行）
+    // 技能节点向下垂线（从魂魄轴引到对应技能轨行，按同技能同级分组去重绘制）
+    const groupedPlaces = groupSkillPlacements(places);
     const aidToRow = new Map();
     rows.forEach((s, rIdx) => aidToRow.set(Number(s.abilityId), rIdx));
-    for (const pl of places) {
-      const rIdx = aidToRow.get(Number(pl.aid));
+    for (const g of groupedPlaces) {
+      const rIdx = aidToRow.get(Number(g.aid));
       if (rIdx == null) continue;
-      const s = PROG_SOULS_NUM[pl.level];
-      if (!s) continue;
+      const s = PROG_SOULS_NUM[g.level];
+      if (s == null) continue;
       const x = sx(s, originX);
       const yCell = skillTop + rIdx * skillRowH + skillRowH * 0.5;
-      svgParts.push(`<line class="adv-stem-line skill-stem${pl.tier === '解锁' ? '' : ' up'}" x1="${x}" y1="${axisY}" x2="${x}" y2="${yCell}"/>`);
+      svgParts.push(`<line class="adv-stem-line skill-stem${g.hasUnlock ? '' : ' up'}" x1="${x}" y1="${axisY}" x2="${x}" y2="${yCell}"/>`);
     }
 
     svgParts.push('</svg>');
@@ -1643,41 +3173,57 @@ export function createAdvancedController({
     if (viewState.showPriceTicks) {
       for (let s = 0; s <= MAX_SOULS_AXIS; s += scaleStep) {
         const text = formatSouls(s);
-        priceLabels.push({ x: sx(s, originX), hw: (text.length * 5.2 + 10) * uiScale, text, isPrice: true });
+        priceLabels.push({ x: sx(s, originX), hw: (text.length * 5.2 + 10) * effSoulsScale, text, isPrice: true });
       }
     }
     if (viewState.showBoonTicks) {
       for (let L = 0; L < PROG_SOULS_NUM.length; L++) {
         const s = PROG_SOULS_NUM[L];
-        const x = sx(s, originX);
         if (!priceTickMap.has(s)) {
-          const t = PROG_SOULS[L];
-          boonSoulLabels.push({ x, hw: (t.length * 4.9 + 9) * uiScale, text: t, isPrice: false });
+          const x = sx(s, originX);
+          const t = formatSouls(s);
+          boonSoulLabels.push({ x, hw: (t.length * 4.9 + 9) * effSoulsScale, text: t, isPrice: false });
         }
-        // 下方恩赐或技能点标（双行贪心防重叠）
-        let belowText = String(L);
-        let isTag = false;
-        if (viewState.boonMode === 'points') {
-          belowText = String(PROG_POINTS[L]);
-          if (L === 0) { belowText = '解锁1'; isTag = true; }
-          else if (L === 2) { belowText = '解锁2'; isTag = true; }
-          else if (L === 4) { belowText = '解锁3'; isTag = true; }
-          else if (L === ULT_SLOT) { belowText = '大招'; isTag = true; }
+      }
+    }
+    const remPoints = viewState.boonMode === 'remaining'
+      ? computeRemainingSkillPoints(places, PROG_POINTS)
+      : null;
+    for (let L = 0; L < PROG_SOULS_NUM.length; L++) {
+      const s = PROG_SOULS_NUM[L];
+      const x = sx(s, originX);
+      // 下方恩赐或技能点标（双行贪心防重叠，独立于恩赐刻度开关）
+      let belowText = String(L);
+      let isTag = false;
+      let isZeroVal = false;
+      if (viewState.boonMode === 'remaining') {
+        const rem = remPoints ? remPoints[L] : 0;
+        belowText = String(rem);
+        isZeroVal = rem === 0;
+        if (L === 0) { belowText = '解锁1'; isTag = true; isZeroVal = false; }
+        else if (L === 2) { belowText = '解锁2'; isTag = true; isZeroVal = false; }
+        else if (L === 4) { belowText = '解锁3'; isTag = true; isZeroVal = false; }
+        else if (L === ULT_SLOT) { belowText = '大招'; isTag = true; isZeroVal = false; }
+      } else if (viewState.boonMode === 'points') {
+        belowText = String(PROG_POINTS[L]);
+        if (L === 0) { belowText = '解锁1'; isTag = true; }
+        else if (L === 2) { belowText = '解锁2'; isTag = true; }
+        else if (L === 4) { belowText = '解锁3'; isTag = true; }
+        else if (L === ULT_SLOT) { belowText = '大招'; isTag = true; }
+      }
+      const hw = (isTag ? 24 : (belowText.length * 5.2 + 8)) * effBoonScale;
+      let chosenRow = -1;
+      for (let r = 0; r < 2; r++) {
+        const last = belowPlaced[r].length ? belowPlaced[r][belowPlaced[r].length - 1] : null;
+        if (!last || (x - hw) - (last.x + last.hw) >= 4 * effBoonScale) {
+          chosenRow = r;
+          break;
         }
-        const hw = (isTag ? 24 : (belowText.length * 5.2 + 8)) * uiScale;
-        let chosenRow = -1;
-        for (let r = 0; r < 2; r++) {
-          const last = belowPlaced[r].length ? belowPlaced[r][belowPlaced[r].length - 1] : null;
-          if (!last || (x - hw) - (last.x + last.hw) >= 4 * uiScale) {
-            chosenRow = r;
-            break;
-          }
-        }
-        if (chosenRow >= 0) {
-          belowPlaced[chosenRow].push({ x, hw });
-          const topPx = axisY + (21 + chosenRow * 19) * uiScale;
-          axisLayerParts.push(`<span class="adv-tick-boon${isTag ? ' is-tag' : ''}" style="left:${x}px;top:${topPx}px">${esc(belowText)}</span>`);
-        }
+      }
+      if (chosenRow >= 0) {
+        belowPlaced[chosenRow].push({ x, hw });
+        const topPx = axisY + Math.max(18 * uiScale, 21 * effBoonScale) + chosenRow * 19 * effBoonScale;
+        axisLayerParts.push(`<span class="adv-tick-boon${isTag ? ' is-tag' : ''}${isZeroVal ? ' is-zero' : ''}" style="left:${x}px;top:${topPx}px">${esc(belowText)}</span>`);
       }
     }
 
@@ -1686,13 +3232,13 @@ export function createAdvancedController({
     const canFitUpper = (rowArr, x, hw) => {
       for (let i = 0; i < rowArr.length; i++) {
         const it = rowArr[i];
-        if (Math.abs(x - it.x) < (hw + it.hw + 5 * uiScale)) return false;
+        if (Math.abs(x - it.x) < (hw + it.hw + 5 * effSoulsScale)) return false;
       }
       return true;
     };
     const renderUpperLabel = (lp, r) => {
       upperPlaced[r].push({ x: lp.x, hw: lp.hw });
-      const bottomEdgeY = axisY - (22 + r * 20) * uiScale;
+      const bottomEdgeY = axisY - (Math.max(16 * uiScale, 22 * effSoulsScale) + r * 20 * effSoulsScale);
       axisLayerParts.push(`<span class="adv-tick-souls${lp.isPrice ? '' : ' boon-only'}" style="left:${lp.x}px;top:${bottomEdgeY}px">${esc(lp.text)}</span>`);
     };
     for (const lp of priceLabels) {
@@ -1712,43 +3258,53 @@ export function createAdvancedController({
       }
     }
 
-    // 0 起点快速分叉按钮（编辑模式下露出）
+    // 0 起点快速分叉按钮（编辑模式下露出，置于主轴物品轨起点避免遮挡 0 魂魄技能图标）
     if (editMode) {
-      axisLayerParts.push(`<button type="button" class="adv-origin-fork-btn" style="left:${originX}px;top:${axisY}px" data-adv-fork-branch="1" data-adv-fork-node="" title="从 0 魂魄新建并行分支">⑂</button>`);
+      const rootLm = laneMeta.get(1);
+      const originForkY = rootLm ? rootLm.railY : axisY;
+      axisLayerParts.push(`<button type="button" class="adv-origin-fork-btn" style="left:${originX}px;top:${originForkY}px" data-adv-fork-branch="1" data-adv-fork-node="" title="从 0 魂魄新建并行分支">⑂</button>`);
     }
 
-    // 轴上技能图标（含原版底框、边框及解锁/升级标记，低比例尺下轻微上下错层防叠）
+    // 轴上技能图标（含原版底框、边框及解锁/升级标记，同技能同级合并为单图标，低比例尺下轻微上下错层防叠）
     if (viewState.showAxisSkills) {
-      const sortedPlaces = places.slice().sort((a, b) => a.level - b.level);
+      const sortedGroups = groupedPlaces.slice().sort((a, b) => a.level - b.level);
       let prevSkillX = -Infinity;
       let skillShiftDir = 0;
-      const skillGapThreshold = 38 * uiScale;
-      for (const pl of sortedPlaces) {
-        const s = PROG_SOULS_NUM[pl.level];
-        if (!s) continue;
-        const x = sx(s, originX);
+      const skillGapThreshold = 38 * effSkillIconScale;
+      for (const g of sortedGroups) {
+        const s = PROG_SOULS_NUM[g.level];
+        if (s == null) continue;
+        const x = Math.round(sx(s, originX));
         if (x - prevSkillX < skillGapThreshold) {
           skillShiftDir = skillShiftDir === 0 ? -1 : (skillShiftDir < 0 ? 1 : 0);
         } else {
           skillShiftDir = 0;
         }
         prevSkillX = x;
-        const topPx = axisY + skillShiftDir * 11 * uiScale;
-        const aid = Number(pl.aid);
+        const topPx = Math.round(axisY + skillShiftDir * 11 * effSkillIconScale);
+        const aid = Number(g.aid);
         const detail = skillDetailsMap && skillDetailsMap[String(aid)];
         const icoPath = store.getSkillIcon(aid) || (detail && detail.icon);
         const isPassive = !!(detail && detail.isPassive);
-        const tierNum = pl.tier === '解锁' ? 0 : pl.tier === 'T1' ? 1 : pl.tier === 'T2' ? 2 : 3;
+        const tierNum = g.highestTierNum;
         const frameFile = isPassive
           ? `assets/ability-ui/frames/ability_frame_passive_${tierNum}.svg`
           : `assets/ability-ui/frames/ability_frame_${tierNum}.svg`;
-        const tagText = pl.tier === '解锁' ? '解' : pl.tier;
+        const tagText = g.kind === 'unlock' ? '' : `T${g.highestTierNum}`;
+        const isSkMovable = editMode && !(g.kind === 'unlock' && store.isUltSkill(entry, aid));
+        const isSkDragSrc = !!(
+          viewState.draggingSkill
+          && viewState.draggingSkill.aid != null
+          && viewState.draggingSkill.aid === aid
+          && Array.isArray(viewState.draggingSkill.tiers)
+          && g.tiers.some((t) => viewState.draggingSkill.tiers.includes(t))
+        );
         axisLayerParts.push(`
-          <div class="adv-axis-skill ${pl.tier === '解锁' ? 'unlock' : 'up'}" style="left:${x}px;top:${topPx}px" data-skill-node-aid="${aid}" data-skill-node-level="${pl.level}">
+          <div class="adv-axis-skill ${g.kind}${isSkMovable ? ' is-draggable' : ''}${isSkDragSrc ? ' is-drag-source' : ''}" style="left:${x}px;top:${topPx}px" data-skill-node-aid="${aid}" data-skill-node-level="${g.level}" title="${esc(g.tooltipText)}">
             <span class="adv-axis-skill-bg" style="-webkit-mask-image:url('${frameFile}');mask-image:url('${frameFile}')"></span>
             <span class="adv-axis-skill-border"></span>
             ${icoPath ? `<span class="adv-axis-skill-ico" style="-webkit-mask-image:url('${esc(icoPath)}');mask-image:url('${esc(icoPath)}')"></span>` : ''}
-            <span class="adv-axis-skill-tag">${esc(tagText)}</span>
+            ${tagText ? `<span class="adv-axis-skill-tag">${esc(tagText)}</span>` : ''}
           </div>`);
       }
     }
@@ -1758,7 +3314,9 @@ export function createAdvancedController({
       const lm = laneMeta.get(br.id);
       const isAct = br.id === viewState.activeBranchId;
       const isRoot = br.parentId == null;
-      const chipX = isRoot ? originX - 10 * uiScale : lm.forkX + 42 * uiScale;
+      const chipX = isRoot
+        ? originX - 16 * uiScale
+        : lm.forkX + (lm.ribbon ? lm.ribbon.r * 2 : 60 * uiScale) + 6 * uiScale;
       const chipY = isRoot ? lm.railY : lm.laneY + 14 * uiScale;
       const isEditing = viewState.editingBranchId === br.id;
       const hasName = !!(br.name && br.name.trim());
@@ -1906,7 +3464,7 @@ export function createAdvancedController({
         }
       }
 
-      if (sn.discount > 0) {
+      if (viewState.showPriceDelta && sn.discount > 0) {
         const foot = document.createElement('div');
         foot.className = 'adv-node-foot';
         const diff = document.createElement('span');
@@ -1921,29 +3479,28 @@ export function createAdvancedController({
     }
     world.appendChild(itemsLayer);
 
-    // 5. 下半区：左边缘浮动技能按钮 + 魂魄轴精准对齐的技能节点（严格限制在技能区高度内，与斑马纹无缝对齐）
-    const stickyTop = skillTop;
+    // 5. 下半区：左边缘浮动技能按钮（独立挂载于 viewport，与 world 内物品卡片 GPU 合成层解耦） + 魂魄轴精准对齐的技能节点
+    viewState.curSkillTop = skillTop;
     const sticky = document.createElement('div');
     sticky.className = 'adv-skills-sticky';
-    sticky.style.top = `${stickyTop}px`;
     sticky.style.width = `${stickyW}px`;
     sticky.style.height = `${rows.length * skillRowH}px`;
+    sticky.style.setProperty('--adv-ui-scale', String(uiScale));
 
     const cellsLayer = document.createElement('div');
     cellsLayer.className = 'adv-skill-cells-layer';
 
-    const COST = { T1: 1, T2: 2, T3: 5 };
     rows.forEach((s, rowIdx) => {
       const aid = Number(s.abilityId);
       const detail = skillDetailsMap && skillDetailsMap[String(aid)];
       const icoPath = store.getSkillIcon(aid) || (detail && detail.icon);
-      const alloc = store.getSkillAllocatedState(entry, aid);
+      const alloc = getAllocFromPlaces(places, aid);
       const frameTier = Math.min(3, alloc.upgradedTiers.size);
       const isPassive = !!(detail && detail.isPassive);
       const frameFile = isPassive
         ? `assets/ability-ui/frames/ability_frame_passive_${frameTier}.svg`
         : `assets/ability-ui/frames/ability_frame_${frameTier}.svg`;
-      const rowY = skillTop + rowIdx * skillRowH + skillRowH * 0.5;
+      const rowY = Math.round(skillTop + rowIdx * skillRowH + skillRowH * 0.5);
       const subAb = detail && detail.subAbility;
       const pipsHtml = [
         `<span class="sk-pip-dot unlock${alloc.unlocked ? ' on' : ''}"></span>`,
@@ -1953,7 +3510,9 @@ export function createAdvancedController({
       ].join('');
 
       const btnRow = document.createElement('div');
-      btnRow.className = `adv-skill-btn-row ${rowIdx % 2 === 0 ? 'even' : 'odd'}`;
+      const isRowSrc = !!(viewState.draggingSkill && viewState.draggingSkill.sourceRowAid === aid);
+      const isRowTarget = !!(viewState.draggingSkill && viewState.draggingSkill.dropTargetAid === aid);
+      btnRow.className = `adv-skill-btn-row ${rowIdx % 2 === 0 ? 'even' : 'odd'}${isRowSrc ? ' is-drag-row-source' : ''}${isRowTarget ? ' is-drop-row-target' : ''}`;
       btnRow.style.top = `${rowIdx * skillRowH}px`;
       btnRow.style.height = `${skillRowH}px`;
       btnRow.innerHTML = `
@@ -1968,26 +3527,39 @@ export function createAdvancedController({
         </button>`;
       sticky.appendChild(btnRow);
 
-      for (const pl of places) {
-        if (Number(pl.aid) !== aid) continue;
-        const soulNum = PROG_SOULS_NUM[pl.level];
-        if (!soulNum) continue;
-        const x = sx(soulNum, originX);
+      for (const g of groupedPlaces) {
+        if (Number(g.aid) !== aid) continue;
+        const soulNum = PROG_SOULS_NUM[g.level];
+        if (soulNum == null) continue;
+        const x = Math.round(sx(soulNum, originX));
         const cell = document.createElement('div');
-        cell.className = `adv-skill-cell ${pl.tier === '解锁' ? 'unlock' : 'up'}`;
+        const isSkMovable = editMode && !(g.kind === 'unlock' && store.isUltSkill(entry, aid));
+        const isSkDragSrc = !!(
+          viewState.draggingSkill
+          && viewState.draggingSkill.aid != null
+          && viewState.draggingSkill.aid === aid
+          && Array.isArray(viewState.draggingSkill.tiers)
+          && g.tiers.some((t) => viewState.draggingSkill.tiers.includes(t))
+        );
+        cell.className = `adv-skill-cell ${g.kind}${isSkMovable ? ' is-draggable' : ''}${isSkDragSrc ? ' is-drag-source' : ''}`;
         cell.style.left = `${x}px`;
         cell.style.top = `${rowY}px`;
         cell.dataset.skillNodeAid = String(aid);
-        cell.dataset.skillNodeLevel = String(pl.level);
-        cell.innerHTML = pl.tier === '解锁'
+        cell.dataset.skillNodeLevel = String(g.level);
+        cell.title = g.tooltipText;
+        cell.innerHTML = g.kind === 'unlock'
           ? '<i class="pt-ico"></i>'
-          : `<i class="pt-ico"></i><b>${COST[pl.tier] || ''}</b>`;
+          : `<i class="pt-ico"></i><b>${g.totalCost}</b>`;
         cellsLayer.appendChild(cell);
       }
     });
 
     world.appendChild(cellsLayer);
-    world.appendChild(sticky);
+    if (shellEls.viewport) {
+      shellEls.viewport.insertBefore(sticky, shellEls.sellPickBanner || null);
+    } else {
+      world.appendChild(sticky);
+    }
     shellEls.skillsSticky = sticky;
   }
 
@@ -2014,6 +3586,10 @@ export function createAdvancedController({
           <span class="bm-empty" style="padding:2px 8px">当前未选择可编辑配装</span>
         </div>`;
       shellEls.world.innerHTML = '';
+      if (shellEls.skillsSticky) {
+        shellEls.skillsSticky.remove();
+        shellEls.skillsSticky = null;
+      }
       lastRenderCtx = null;
       return;
     }
@@ -2043,9 +3619,10 @@ export function createAdvancedController({
     renderToolbar(entry, sim);
     renderWorld(entry, sim, places, rows, layout);
 
+    lastRenderCtx = { sim, places, rows, layout };
     if (viewState.cameraEntryKey !== entry.key) {
       viewState.cameraEntryKey = entry.key;
-      resetCamera(layout.axisY, layout.originX);
+      centerCamera(layout.axisY, layout.originX, layout);
     } else {
       // 当增删分支或元素缩放引起 axisY / originX 变化时，保持屏幕上的魂魄轴与中后期节点原地不动
       if (viewState.prevAxisY != null && viewState.prevAxisY !== layout.axisY) {
@@ -2056,14 +3633,16 @@ export function createAdvancedController({
       }
       viewState.prevAxisY = layout.axisY;
       viewState.prevOriginX = layout.originX;
-      applyWorldTransform();
+      applyWorldTransform(layout);
     }
-
-    lastRenderCtx = { sim, places, rows, layout };
   }
 
   function clearAdvancedPanelStyle(panelEl) {
     setPickingSellNode(null);
+    hideCrosshair();
+    if (shellEls && shellEls.vpResizeObs) {
+      shellEls.vpResizeObs.disconnect();
+    }
     if (!panelEl) return;
     panelEl.style.height = '';
     panelEl.style.maxHeight = '';
@@ -2172,8 +3751,11 @@ export function createAdvancedController({
     render,
     syncPlanFromEntry,
     clearAdvancedPanelStyle,
+    hideCrosshair,
     handleSourceItemContextMenu,
     removeAidFromBuildSync,
     getActiveBranchItemIds,
+    getPersistedConfig,
+    applyPersistedConfig,
   };
 }
