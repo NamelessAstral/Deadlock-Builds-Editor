@@ -8,6 +8,10 @@
     "heroSort": 2,
     "buildSort": 0,
     "openGroups": {},
-    "sideCollapsed": false
+    "sideCollapsed": false,
+    "audio": {
+      "volume": 1,
+      "muted": false
+    }
   }
 }

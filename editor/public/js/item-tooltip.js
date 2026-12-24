@@ -74,9 +74,99 @@ function hasValidHeroRate(heroCtx) {
   return !!(heroCtx && Number.isFinite(heroCtx.rate) && heroCtx.rate > 0);
 }
 
+function parseItemNumericWithUnit(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  const m = s.match(/^([+-]?\d+(?:\.\d+)?)\s*(.*)$/);
+  if (!m) return null;
+  const num = Number.parseFloat(m[1]);
+  if (!Number.isFinite(num)) return null;
+  return { num, unit: m[2] || '' };
+}
+
+function formatItemCleanNum(n) {
+  if (!Number.isFinite(n)) return '0';
+  const rounded = Math.round(n * 100) / 100;
+  const clean = Object.is(rounded, -0) ? 0 : rounded;
+  return String(clean);
+}
+
+export function applyItemModifiersToStat(stat, modifierCtx = null, heroCtx = null) {
+  if (!stat) return null;
+  let valStr = stat.value == null ? '' : String(stat.value);
+  if (stat.buildupScale && hasValidHeroRate(heroCtx)) {
+    const base = Number.parseFloat(valStr);
+    if (Number.isFinite(base)) {
+      valStr = formatBuildupPercent(base * heroCtx.rate);
+    }
+  }
+  if (!modifierCtx) {
+    return { ...stat, value: valStr, valueChanged: false };
+  }
+  const parsed = parseItemNumericWithUnit(valStr);
+  if (!parsed) {
+    return { ...stat, value: valStr, valueChanged: false };
+  }
+  const baseNum = parsed.num;
+  let curNum = baseNum;
+
+  if (stat.scaling && Number(stat.scaling.multiplier) > 0) {
+    const mult = Number(stat.scaling.multiplier);
+    const kind = stat.scaling.kind || '';
+    const sType = stat.scaling.type || '';
+    if (kind === 'spirit' || sType === 'ETechPower') {
+      curNum += (Number(modifierCtx.spiritPower) || 0) * mult;
+    } else if (kind === 'boon' || sType === 'ELevelUpBoons') {
+      curNum += (Number(modifierCtx.boonLevel) || 0) * mult;
+    } else if (kind === 'melee') {
+      const meleeVal = sType === 'EHeavyMeleeDamage'
+        ? (Number(modifierCtx.heavyMelee) || 0)
+        : (Number(modifierCtx.lightMelee) || 0);
+      curNum += meleeVal * mult;
+    } else if (sType === 'EBaseWeaponDamageIncrease') {
+      curNum += (Number(modifierCtx.weaponPowerPct) || 0) * mult;
+    }
+  }
+
+  const sm = stat.scaleMeta;
+  const smStats = sm && Array.isArray(sm.stats) ? sm.stats : null;
+  const immune = !!(sm && sm.statScale === 0);
+  if (smStats && !immune) {
+    if (smStats.includes('EItemCooldown')) {
+      const cdMult = Number(modifierCtx.itemCdMult);
+      if (Number.isFinite(cdMult) && cdMult >= 0) curNum *= cdMult;
+    }
+    if (smStats.includes('ETechDuration')) {
+      const dMult = Number(modifierCtx.durationMult);
+      if (Number.isFinite(dMult) && dMult >= 0) curNum *= dMult;
+    }
+    if (smStats.includes('ETechRange')) {
+      const rMult = Number(modifierCtx.rangeMult);
+      if (Number.isFinite(rMult) && rMult >= 0) {
+        curNum *= rMult;
+        if (sm.rounded) curNum = Math.round(curNum);
+      }
+    }
+    if (smStats.includes('ETechRadius')) {
+      const radMult = Number(modifierCtx.radiusMult);
+      if (Number.isFinite(radMult) && radMult >= 0) curNum *= radMult;
+    }
+    if (smStats.includes('EHealingOutput')) {
+      const hMult = Number(modifierCtx.healAmpMult);
+      if (Number.isFinite(hMult) && hMult >= 0) curNum *= hMult;
+    }
+  }
+
+  const cleanCur = Number(formatItemCleanNum(curNum));
+  const cleanBase = Number(formatItemCleanNum(baseNum));
+  if (cleanCur !== cleanBase) {
+    return { ...stat, value: formatItemCleanNum(cleanCur) + parsed.unit, valueChanged: true };
+  }
+  return { ...stat, value: valStr, valueChanged: false };
+}
+
 function formatStatValue(stat, heroCtx = null) {
   let valStr = stat.value == null ? '' : String(stat.value);
-  if (stat && stat.buildupScale && hasValidHeroRate(heroCtx)) {
+  if (stat && stat.buildupScale && !stat.valueChanged && hasValidHeroRate(heroCtx)) {
     const base = Number.parseFloat(stat.value);
     if (Number.isFinite(base)) {
       valStr = formatBuildupPercent(base * heroCtx.rate);
@@ -92,37 +182,39 @@ function formatStatValue(stat, heroCtx = null) {
   return `${pre}${val}${post}`;
 }
 
-function renderImportantCard(stat, heroCtx = null) {
-  const scaling = stat.scaling
-    ? `<div class="tt-scaling-badge"><img src="${esc(stat.scaling.arrow)}" alt=""><span style="color:${esc(stat.scaling.color)}">x${esc(stat.scaling.multiplier)}</span></div>`
+function renderImportantCard(stat, heroCtx = null, modifierCtx = null) {
+  const effStat = applyItemModifiersToStat(stat, modifierCtx, heroCtx);
+  const scaling = effStat.scaling
+    ? `<div class="tt-scaling-badge"><img src="${esc(effStat.scaling.arrow)}" alt=""><span style="color:${esc(effStat.scaling.color)}">x${esc(effStat.scaling.multiplier)}</span></div>`
     : '';
-  const ico = renderPropIcon(stat);
-  const lblCls = importantLabelCls(stat);
+  const ico = renderPropIcon(effStat);
+  const lblCls = importantLabelCls(effStat);
   return `
     <div class="tt-important-card">
       ${scaling}
-      <div class="tt-imp-val-row">${ico}<span class="tt-imp-val">${formatStatValue(stat, heroCtx)}</span></div>
-      <div class="tt-imp-label ${lblCls}">${esc(stat.label)}</div>
+      <div class="tt-imp-val-row">${ico}<span class="tt-imp-val${effStat.valueChanged ? ' is-buffed' : ''}">${formatStatValue(effStat, heroCtx)}</span></div>
+      <div class="tt-imp-label ${lblCls}">${esc(effStat.label)}</div>
     </div>`;
 }
 
-function renderStatRow(stat, heroCtx = null) {
-  const rowCls = 'tt-stat-row' + (stat.elevated ? ' elevated' : '') + (stat.negative ? ' negative' : '');
-  const ico = renderPropIcon(stat);
-  const scaleInline = stat.scaling
-    ? `<span class="tt-stat-scale-inline" style="color:${esc(stat.scaling.color)}"><img src="${esc(stat.scaling.arrow)}" alt="">x${esc(stat.scaling.multiplier)}</span>`
+function renderStatRow(stat, heroCtx = null, modifierCtx = null) {
+  const effStat = applyItemModifiersToStat(stat, modifierCtx, heroCtx);
+  const rowCls = 'tt-stat-row' + (effStat.elevated ? ' elevated' : '') + (effStat.negative ? ' negative' : '');
+  const ico = renderPropIcon(effStat);
+  const scaleInline = effStat.scaling
+    ? `<span class="tt-stat-scale-inline" style="color:${esc(effStat.scaling.color)}"><img src="${esc(effStat.scaling.arrow)}" alt="">x${esc(effStat.scaling.multiplier)}</span>`
     : '';
-  const heroNote = (stat.buildupScale && !hasValidHeroRate(heroCtx)) ? '（随英雄变化）' : '';
+  const heroNote = (effStat.buildupScale && !hasValidHeroRate(heroCtx)) ? '（随英雄变化）' : '';
   return `
     <div class="${rowCls}">
       ${ico}
-      <span class="tt-stat-val">${formatStatValue(stat, heroCtx)}</span>
-      <span class="tt-stat-name">${esc(stat.label)}${heroNote}</span>
+      <span class="tt-stat-val${effStat.valueChanged ? ' is-buffed' : ''}">${formatStatValue(effStat, heroCtx)}</span>
+      <span class="tt-stat-name">${esc(effStat.label)}${heroNote}</span>
       ${scaleInline}
     </div>`;
 }
 
-function renderSections(item, heroCtx = null) {
+function renderSections(item, heroCtx = null, modifierCtx = null) {
   const secs = item.sections && item.sections.length ? item.sections : [];
   if (!secs.length && item.fallbackDesc) {
     return `<div class="tt-sections"><div class="tt-section innate"><div class="tt-block"><div class="tt-desc">${sanitizeInlineHtml(item.fallbackDesc)}</div></div></div></div>`;
@@ -133,7 +225,21 @@ function renderSections(item, heroCtx = null) {
     if (type !== 'innate' || sec.cooldown || sec.chargeUp) {
       const pills = [];
       if (sec.cooldown) {
-        pills.push(`<span class="tt-cd-pill"><span class="tt-cd-ico"></span>${esc(sec.cooldown.value)}${esc(sec.cooldown.postfix || 's')}</span>`);
+        let cdVal = sec.cooldown.value;
+        let cdBuffed = false;
+        if (modifierCtx && !(sec.cooldown.scaleMeta && sec.cooldown.scaleMeta.statScale === 0)) {
+          const parsedCd = parseItemNumericWithUnit(sec.cooldown.value);
+          const cdMult = Number(modifierCtx.itemCdMult);
+          if (parsedCd && Number.isFinite(cdMult) && cdMult >= 0) {
+            const nextCd = Number(formatItemCleanNum(parsedCd.num * cdMult));
+            const baseCd = Number(formatItemCleanNum(parsedCd.num));
+            if (nextCd !== baseCd) {
+              cdVal = formatItemCleanNum(nextCd) + parsedCd.unit;
+              cdBuffed = true;
+            }
+          }
+        }
+        pills.push(`<span class="tt-cd-pill${cdBuffed ? ' is-buffed' : ''}"><span class="tt-cd-ico"></span>${esc(cdVal)}${esc(sec.cooldown.postfix || 's')}</span>`);
       }
       if (sec.chargeUp) {
         pills.push(`<span class="tt-cd-pill"><span class="tt-charge-ico"></span>${esc(sec.chargeUp.value)}${esc(sec.chargeUp.postfix || 's')}</span>`);
@@ -155,10 +261,10 @@ function renderSections(item, heroCtx = null) {
       }
       const stackCol = imp.length >= 2 ? ' stack-col' : '';
       const impHtml = imp.length
-        ? `<div class="tt-important-wrap">${imp.map((s) => renderImportantCard(s, heroCtx)).join('')}</div>`
+        ? `<div class="tt-important-wrap">${imp.map((s) => renderImportantCard(s, heroCtx, modifierCtx)).join('')}</div>`
         : '';
       const rowsHtml = rows.length
-        ? `<div class="tt-rows-wrap">${rows.map((s) => renderStatRow(s, heroCtx)).join('')}</div>`
+        ? `<div class="tt-rows-wrap">${rows.map((s) => renderStatRow(s, heroCtx, modifierCtx)).join('')}</div>`
         : '';
       return `
         <div class="tt-block">
@@ -224,7 +330,7 @@ function renderBuildInfo(buildMeta) {
   return `<div class="tt-build-info">${rows.join('')}</div>`;
 }
 
-export function buildItemTooltipHtml(item, buildMeta = null, heroCtx = null) {
+export function buildItemTooltipHtml(item, buildMeta = null, heroCtx = null, modifierCtx = null) {
   const imbueBadge = item.imbueZh
     ? `<span class="tt-imbue-chip" title="${esc(item.imbueZh)}">强化技能</span>`
     : '';
@@ -250,7 +356,7 @@ export function buildItemTooltipHtml(item, buildMeta = null, heroCtx = null) {
         </div>
         <img class="tt-header-icon${item.isActive ? ' active' : ''}" src="${esc(item.icon)}" alt="">
       </div>
-      ${renderSections(item, heroCtx)}
+      ${renderSections(item, heroCtx, modifierCtx)}
       ${compHtml}
     </div>
     ${buildInfoHtml}`;
@@ -300,9 +406,11 @@ export function createTooltipController(rootEl, { getHeroBuildupRate } = {}) {
     if (!item || !anchorEl) return;
     const heroCtx = typeof getHeroBuildupRate === 'function' ? (getHeroBuildupRate() || null) : null;
     const heroKey = heroCtx && heroCtx.heroId != null ? String(heroCtx.heroId) : '';
-    const cacheKey = `${item.id}|${heroKey}|${JSON.stringify(buildMeta || null)}`;
+    const modifierCtx = (opts && opts.modifierCtx) || null;
+    const modKey = opts && opts.modifierKey ? String(opts.modifierKey) : '';
+    const cacheKey = `${item.id}|${heroKey}|${modKey}|${JSON.stringify(buildMeta || null)}`;
     if (currentKey !== cacheKey) {
-      rootEl.innerHTML = buildItemTooltipHtml(item, buildMeta, heroCtx);
+      rootEl.innerHTML = buildItemTooltipHtml(item, buildMeta, heroCtx, modifierCtx);
       currentKey = cacheKey;
     }
     rootEl.hidden = false;

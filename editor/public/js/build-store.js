@@ -611,6 +611,7 @@ export function createBuildStore() {
     editMode: false,
     editSnapshot: null,
     skillDockOpen: false,
+    audioUi: null,
     advancedUi: null,
     selection: { type: 'build', ci: -1, mi: -1 },
     pickMode: null, // null | { mode: 'add'|'replace', ci: number, mi: number }
@@ -1477,6 +1478,9 @@ export function createBuildStore() {
     state.openGroups = Object.assign({}, ui.openGroups || {});
     state.sideCollapsed = ui.sideCollapsed === true;
     state.skillDockOpen = false;
+    state.audioUi = (ui.audio && typeof ui.audio === 'object' && !Array.isArray(ui.audio))
+      ? { ...ui.audio }
+      : null;
     state.advancedUi = (ui.advanced && typeof ui.advanced === 'object' && !Array.isArray(ui.advanced))
       ? { ...ui.advanced }
       : null;
@@ -1538,6 +1542,9 @@ export function createBuildStore() {
         openGroups: state.openGroups,
         sideCollapsed: state.sideCollapsed,
       };
+      if (state.audioUi && typeof state.audioUi === 'object') {
+        payload.audio = state.audioUi;
+      }
       if (state.advancedUi && typeof state.advancedUi === 'object') {
         payload.advanced = state.advancedUi;
       }

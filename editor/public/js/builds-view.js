@@ -68,6 +68,7 @@ function fmtUpdated(ts) {
 export function createBuildsController({
   els,
   itemById,
+  shopMeta = null,
   skillDetailsMap,
   tooltip,
   abilityTooltip,
@@ -97,6 +98,7 @@ export function createBuildsController({
   let lastBasicSkillPlaces = [];
   let advancedModeOn = false;
   let advUiSaveTimer = 0;
+  let audioUiSaveTimer = 0;
   let lastRenderedBuildsKey = null;
   let savedBuildsScrollTop = 0;
   let lastRenderedInspKey = null;
@@ -118,22 +120,46 @@ export function createBuildsController({
     }
   }
 
+  function schedulePersistAudioUi({ immediate = false } = {}) {
+    if (audioUiSaveTimer) {
+      clearTimeout(audioUiSaveTimer);
+      audioUiSaveTimer = 0;
+    }
+    if (immediate) {
+      store.persistUi();
+    } else {
+      audioUiSaveTimer = setTimeout(() => {
+        audioUiSaveTimer = 0;
+        store.persistUi();
+      }, 200);
+    }
+  }
+
   function flushPendingUiPersist({ beacon = false } = {}) {
-    if (!advUiSaveTimer) return;
-    clearTimeout(advUiSaveTimer);
-    advUiSaveTimer = 0;
+    if (!advUiSaveTimer && !audioUiSaveTimer) return;
+    if (advUiSaveTimer) {
+      clearTimeout(advUiSaveTimer);
+      advUiSaveTimer = 0;
+    }
+    if (audioUiSaveTimer) {
+      clearTimeout(audioUiSaveTimer);
+      audioUiSaveTimer = 0;
+    }
     store.persistUi({ beacon });
   }
 
   const advancedCtrl = createAdvancedController({
     store,
     itemById,
+    shopMeta,
     skillDetailsMap,
     tooltip,
     abilityTooltip,
     audio,
     showToast,
     askConfirm,
+    openCustomContextMenu,
+    closeContextMenu,
     syncDockSpacer,
     onToggleEditMode: () => toggleEditMode(),
     onCancelEditMode: () => {
@@ -298,7 +324,7 @@ export function createBuildsController({
             <div class="help-row">
               <span class="help-where">装备卡片（高级模式）</span>
               <span class="help-kbd">右键</span>
-              <span class="help-desc">加入当前激活的购买轴；已在当前轴上则移出</span>
+              <span class="help-desc">加入当前激活的购买轴；已在当前轴上则移出；若已在轴上选中装备卡片，右键商店或出装卡片可直接替换所选装备</span>
             </div>
             <div class="help-row">
               <span class="help-where">全部物品筛选器</span>
@@ -323,7 +349,7 @@ export function createBuildsController({
             <div class="help-row">
               <span class="help-where">解锁 / 升级标记</span>
               <span class="help-kbd">悬停 / 拖拽</span>
-              <span class="help-desc">悬停查看该节点当时技能状态的详述卡片；编辑模式下起手横拖调时序（合并格拖至 0/2/4 级换解锁位），起手纵拖跨技能同阶互换或自动改点并补解锁</span>
+              <span class="help-desc">悬停查看该节点受当前装备与升级加成的实时技能详述卡；编辑模式下起手横拖调时序（合并格拖至 0/2/4 级换解锁位），起手纵拖跨技能同阶互换或自动改点并补解锁</span>
             </div>
             <div class="help-row">
               <span class="help-where">合并技能节点</span>
@@ -338,12 +364,27 @@ export function createBuildsController({
             <div class="help-row">
               <span class="help-where">轴上装备卡片</span>
               <span class="help-kbd">左键</span>
-              <span class="help-desc">点击切换分支；编辑模式下按住拖拽可实时重排插入卡片之间、跨分支移动，拖出分支外松手移出</span>
+              <span class="help-desc">点击激活分支并选中装备；Ctrl + 左键多选、Shift + 左键区间选（选中后右键商店/出装卡可替换，按 Delete 直接批量移出）；按住拖拽可实时重排插入卡片之间、跨分支移动，拖出分支外松手移出</span>
             </div>
             <div class="help-row">
               <span class="help-where">轴上装备卡片</span>
               <span class="help-kbd">右键</span>
               <span class="help-desc">编辑模式下从购买轴移出装备（不影响出装页）</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">分支 / 变体丝带</span>
+              <span class="help-kbd">右键</span>
+              <span class="help-desc">打开分支菜单：可将同总价的平行分支「汇入原轴」为变体（或取消汇入）、设为已有变体的续接（或直接作为已有变体汇入）、与原轴互换物品与名称</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">变体段落</span>
+              <span class="help-kbd">左键 / 悬停</span>
+              <span class="help-desc">点击切换当前生效变体（多组变体各自独立记住生效项）；悬停平行段落可预览该路线；变体后添加依赖其前置的高级物品时会自动生成同轨道续接分支</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">进度游标（物品 / 魂魄轴）</span>
+              <span class="help-kbd">右键 / 拖拽</span>
+              <span class="help-desc">右键物品轴或魂魄轴放置进度游标（悬停物品/左侧技能按钮实时按该经济与恩赐计算数值）；拖拽可移动或插入两卡间，拖出全部分支外删除；右键游标可分离/合并魂魄游标或删除游标（魂魄游标始终不低于物品游标，出界时在左右边缘变形为 &lt; / &gt;）</span>
             </div>
             <div class="help-row">
               <span class="help-where">汰换点选模式</span>
@@ -1527,6 +1568,56 @@ export function createBuildsController({
     ctxCloseHook = null;
   }
 
+  function openCustomContextMenu(items, x, y) {
+    if (!els.ctxMenu || !Array.isArray(items) || !items.length) return;
+    els.ctxMenu.innerHTML = items.map((it, idx) => {
+      if (it.separator) return '<div class="ctx-sep"></div>';
+      const hasSub = Array.isArray(it.children) && it.children.length > 0;
+      const cls = ['ctx-item'];
+      if (it.danger) cls.push('danger');
+      if (it.disabled) cls.push('disabled');
+      if (hasSub) {
+        cls.push('ctx-has-sub');
+        const subHtml = it.children.map((ch, sIdx) => {
+          const sCls = ['ctx-item'];
+          if (ch.danger) sCls.push('danger');
+          if (ch.disabled) sCls.push('disabled');
+          const subTitle = ch.title ? ` title="${esc(ch.title)}"` : '';
+          return `<div class="${sCls.join(' ')}" data-cidx="${idx}" data-sidx="${sIdx}"${subTitle}>${esc(ch.label)}</div>`;
+        }).join('');
+        return `<div class="${cls.join(' ')}" data-cidx="${idx}"><span>${esc(it.label)}</span><span class="ctx-arrow">›</span><div class="ctx-submenu">${subHtml}</div></div>`;
+      }
+      const titleAttr = it.title ? ` title="${esc(it.title)}"` : '';
+      return `<div class="${cls.join(' ')}" data-cidx="${idx}"${titleAttr}>${esc(it.label)}</div>`;
+    }).join('');
+    positionMenu(els.ctxMenu, x, y);
+    // 若靠近视口右缘，让子菜单向左展开防截断
+    const menuRect = els.ctxMenu.getBoundingClientRect();
+    for (const sub of els.ctxMenu.querySelectorAll('.ctx-submenu')) {
+      if (menuRect.right + 220 > window.innerWidth) {
+        sub.style.left = 'auto';
+        sub.style.right = 'calc(100% - 2px)';
+      } else {
+        sub.style.left = '';
+        sub.style.right = '';
+      }
+    }
+    els.ctxMenu.onclick = (ev) => {
+      const mi = ev.target.closest('.ctx-item[data-cidx]');
+      if (!mi || mi.classList.contains('disabled')) return;
+      const item = items[Number(mi.dataset.cidx)];
+      if (mi.dataset.sidx != null) {
+        const subItem = item && Array.isArray(item.children) ? item.children[Number(mi.dataset.sidx)] : null;
+        closeContextMenu();
+        if (subItem && typeof subItem.onClick === 'function') subItem.onClick();
+        return;
+      }
+      if (item && Array.isArray(item.children) && item.children.length > 0) return;
+      closeContextMenu();
+      if (item && typeof item.onClick === 'function') item.onClick();
+    };
+  }
+
   function positionMenu(el, x, y) {
     el.hidden = false;
     el.style.left = '0px';
@@ -1646,7 +1737,7 @@ export function createBuildsController({
     }
     if (j.error) { store.setStatus(j.error, 'err'); renderStatus(); return; }
     if (j.cancelled) return;
-    const cur = (S.model && S.model.backupDir) ? S.model.backupDir : '(默认 editor\\backups)';
+    const cur = (S.model && S.model.backupDir) ? S.model.backupDir : '(默认备份目录)';
     const ok = await askConfirm(`把备份文件夹从：\n${cur}\n\n改为：\n${j.dir}\n\n旧备份文件会自动迁移至新路径。`, '设置备份路径');
     if (!ok) return;
     const j2 = await store.setBackupDir(j.dir);
@@ -1663,8 +1754,9 @@ export function createBuildsController({
     const counts = {};
     for (const e of S.model.entries) counts[e.section] = (counts[e.section] || 0) + 1;
     const summary = Object.keys(counts).map((k) => `${k} ${counts[k]} 条`).join('、');
+    const bdir = (S.model && S.model.backupDir) ? S.model.backupDir : '默认备份目录';
     const ok = await askConfirm(
-      `即将写入：\n${S.model.file}\n\n${summary}（共 ${S.model.entries.length} 条）\n原文件会先备份至 backups\\ 文件夹，请确认 Deadlock 游戏已关闭。\n\n确定保存？`,
+      `即将写入：\n${S.model.file}\n\n${summary}（共 ${S.model.entries.length} 条）\n原文件会先备份至：\n${bdir}\n请确认 Deadlock 游戏已关闭。\n\n确定保存？`,
       '保存到游戏存档',
     );
     if (!ok) return;
@@ -1714,6 +1806,9 @@ export function createBuildsController({
       if (S.advancedUi) {
         advancedModeOn = S.advancedUi.enabled === true;
         advancedCtrl.applyPersistedConfig(S.advancedUi);
+      }
+      if (S.audioUi && audio && typeof audio.hydrate === 'function') {
+        audio.hydrate(S.audioUi);
       }
       if (prevMatch) {
         const matched = store.visibleEntries().find(
@@ -1817,11 +1912,28 @@ export function createBuildsController({
           return;
         }
       }
+      if (ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && ev.key === 'Enter' && !ev.isComposing) {
+        if (window.chrome && window.chrome.webview) return;
+        if (!document.fullscreenEnabled) return;
+        ev.preventDefault();
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+        return;
+      }
       if (ev.key === 'Escape') {
+        if (ev.defaultPrevented) return;
         if (els.modalBackdrop && !els.modalBackdrop.hidden) { closeModal(false); return; }
         if (els.tagPickerModal && !els.tagPickerModal.hidden) { els.tagPickerModal.hidden = true; return; }
         if (els.ctxMenu && !els.ctxMenu.hidden) { closeContextMenu(); return; }
         if (favDropdownOpen) { favDropdownOpen = false; renderBuildsCanvas(); return; }
+        if (window.__dbeFullScreen && window.chrome && window.chrome.webview) {
+          ev.preventDefault();
+          window.chrome.webview.postMessage({ type: 'exitFullscreen' });
+          return;
+        }
         if (S.skillDockOpen) { setSkillDockOpen(false); return; }
         if (getActivePickState()) {
           S.pickMode = null;
@@ -1858,6 +1970,11 @@ export function createBuildsController({
     els.saveBtn?.addEventListener('click', handleSave);
     els.backupDirBtn?.addEventListener('click', handlePickBackupDir);
     els.helpBtn?.addEventListener('click', openHelpDialog);
+    audio?.onChange((snap) => {
+      if (!snap || snap.fromHydrate) return;
+      S.audioUi = { volume: Number(snap.volume), muted: !!snap.rawMuted };
+      schedulePersistAudioUi();
+    });
 
     // Sidebars collapse/expand
     els.sideToggle?.addEventListener('click', () => {

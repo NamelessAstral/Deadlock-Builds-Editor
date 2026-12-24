@@ -44,6 +44,6 @@
     "items": []
   },
   "warnings": [
-    "拉取 api-heroes-schinese 失败，将回退本机本地化与旧中文名：离线模式且缺少本地缓存: a:\\Antigravity-Workspace\\Deadlock-Builds-Editor\\.local\\api-cache\\api-heroes-schinese.json"
+    "拉取 api-heroes-schinese 失败，将回退本机本地化与旧中文名：离线模式且缺少本地缓存: .local/api-cache/api-heroes-schinese.json"
   ]
 }

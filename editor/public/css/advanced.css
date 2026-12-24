@@ -1264,3 +1264,192 @@
   border-radius: 4px;
   object-fit: cover;
 }
+
+/* ---------- 进度游标（无限高 + 分离魂魄游标 + 出界直接变形为 < / >） ---------- */
+.adv-cursor-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  overflow: hidden;
+}
+.adv-prog-cursor {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.adv-prog-cursor.is-linked .adv-pc-line,
+.adv-prog-cursor.is-item .adv-pc-line {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: #F3C969;
+  box-shadow: 0 0 8px rgba(243, 201, 105, 0.55);
+}
+.adv-prog-cursor.is-soul .adv-pc-line {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: #99FFD6;
+  box-shadow: 0 0 8px rgba(153, 255, 214, 0.55);
+}
+.adv-pc-handle {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%) scale(var(--adv-cursor-soul-scale, 1));
+  transform-origin: center top;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(20, 22, 26, 0.94);
+  border: 1px solid #F3C969;
+  color: #FFE8AE;
+  font-family: var(--font-numeric-oracle);
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+  pointer-events: auto;
+}
+.adv-prog-cursor.is-soul .adv-pc-handle {
+  top: 8px;
+  border-color: #99FFD6;
+  color: #C9FFE9;
+}
+.adv-pc-glyph {
+  display: none;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+/* 出界直接变形为 < / >，隐藏竖线且仅让标签本身响应交互 */
+.adv-prog-cursor.is-oob-left,
+.adv-prog-cursor.is-oob-right {
+  width: 0;
+  transform: none;
+  pointer-events: none;
+}
+.adv-prog-cursor.is-oob-left .adv-pc-line,
+.adv-prog-cursor.is-oob-right .adv-pc-line {
+  display: none;
+}
+.adv-prog-cursor.is-oob-left .adv-pc-handle {
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%) scale(var(--adv-cursor-soul-scale, 1));
+  transform-origin: left center;
+}
+.adv-prog-cursor.is-oob-right .adv-pc-handle {
+  left: auto;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%) scale(var(--adv-cursor-soul-scale, 1));
+  transform-origin: right center;
+  flex-direction: row-reverse;
+}
+.adv-prog-cursor.is-oob-left .adv-pc-glyph,
+.adv-prog-cursor.is-oob-right .adv-pc-glyph {
+  display: inline-block;
+}
+.adv-prog-cursor.is-oob-left .adv-pc-glyph::before {
+  content: "<";
+}
+.adv-prog-cursor.is-oob-right .adv-pc-glyph::before {
+  content: ">";
+}
+
+.adv-prog-cursor.is-dragging .adv-pc-line {
+  width: 3px;
+}
+.adv-prog-cursor.is-removing .adv-pc-line {
+  background: #EE5945 !important;
+  box-shadow: 0 0 10px rgba(238, 89, 69, 0.8) !important;
+}
+.adv-prog-cursor.is-removing .adv-pc-handle {
+  border-color: #EE5945 !important;
+  color: #FFD7D2 !important;
+  background: rgba(52, 16, 18, 0.96) !important;
+}
+
+/* ---------- 变体汇入高亮（沿用原版激活丝带配色 #5C7FB3/#243A5E）与选中替换 ---------- */
+.adv-active-ribbon-layer {
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+.adv-viewport.is-hovering-branch .adv-active-ribbon-layer {
+  opacity: 0.24;
+}
+.adv-active-ribbon-layer .adv-ribbon-shadow path {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.44);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+.adv-active-ribbon-layer .adv-ribbon-shadow polygon {
+  fill: rgba(0, 0, 0, 0.44);
+  stroke: rgba(0, 0, 0, 0.44);
+  stroke-linejoin: round;
+}
+.adv-active-ribbon-layer .adv-ribbon-border {
+  fill: none;
+  stroke: #243A5E;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+.adv-active-ribbon-layer .adv-ribbon-head-border {
+  stroke: #243A5E;
+  fill: #243A5E;
+  stroke-linejoin: round;
+}
+.adv-active-ribbon-layer .adv-ribbon-fill {
+  fill: none;
+  stroke: #5C7FB3;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+.adv-active-ribbon-layer .adv-ribbon-head-fill {
+  fill: #5C7FB3;
+  stroke: none;
+}
+
+.adv-node.is-selected .mod-outline {
+  border-color: #F3C969 !important;
+  box-shadow: 0 0 14px rgba(243, 201, 105, 0.85), inset 0 0 0 2px #F3C969 !important;
+}
+
+.adv-replace-banner {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 36;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(28, 24, 16, 0.96);
+  border: 1px solid rgba(243, 201, 105, 0.85);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.85);
+  color: #FFE8AE;
+  font-family: var(--font-oracle);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.adv-replace-banner[hidden] { display: none; }

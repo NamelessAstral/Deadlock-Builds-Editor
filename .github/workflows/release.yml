@@ -65,5 +65,5 @@ jobs:
 
             > **首次启动 SmartScreen 提示**：本工具免费开源且未购买商业代码签名证书，首次双击可能弹出「Windows 已保护你的电脑」，点击「更多信息 → 仍要运行」即可。包内附带 SHA256 校验文件，所有代码与构建流程均在本仓库公开。
             >
-            > **覆盖升级**：请保留解压目录中的 `config.json` 和 `backups/` 文件夹以免丢失配置与历史备份。
+            > **版本升级**：配置文件 `config.json` 与默认备份目录 `backups\` 存储在 `%LOCALAPPDATA%\DeadlockBuildsEditor\`，不随版本目录变化，升级新版无需手动复制（首次启动会自动迁移旧版同目录的配置与备份）。
           generate_release_notes: true

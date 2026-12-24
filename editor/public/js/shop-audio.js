@@ -141,11 +141,12 @@ export function createShopAudio() {
     masterGain.gain.setTargetAtTime(masterGainValue(), ctx.currentTime, 0.012);
   }
 
-  function emitChange() {
+  function emitChange(meta = null) {
     const snap = {
       volume: state.volume,
       muted: effectiveMuted(),
       rawMuted: state.muted,
+      fromHydrate: !!(meta && meta.fromHydrate),
     };
     for (const fn of listeners) {
       try {
@@ -541,6 +542,20 @@ export function createShopAudio() {
     setMuted(!effectiveMuted());
   }
 
+  function hydrate(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    if (typeof saved.volume === 'number' && Number.isFinite(saved.volume)) {
+      state.volume = clamp01(saved.volume);
+      if (state.volume > 0) state.lastNonZeroVolume = state.volume;
+    }
+    if (typeof saved.muted === 'boolean') {
+      state.muted = saved.muted;
+    }
+    saveState(state.volume, state.muted);
+    applyMasterGain();
+    emitChange({ fromHydrate: true });
+  }
+
   function onChange(fn) {
     if (typeof fn !== 'function') return () => {};
     listeners.add(fn);
@@ -567,6 +582,7 @@ export function createShopAudio() {
     isMuted: effectiveMuted,
     setMuted,
     toggleMute,
+    hydrate,
     onChange,
   };
 }

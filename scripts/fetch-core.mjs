@@ -152,7 +152,7 @@ async function readJsonOrFetch(url, cacheFile, maxAgeMs, force, offline) {
     }
   }
   if (offline) {
-    throw new Error('离线模式且缺少本地缓存: ' + cacheFile);
+    throw new Error('离线模式且缺少本地缓存: ' + path.basename(cacheFile));
   }
   let lastErr;
   for (let attempt = 1; attempt <= 5; attempt++) {

@@ -150,6 +150,38 @@ for (let i = 2; i < process.argv.length; i++) {
   }
 }
 const DEFAULT_BACKUP_DIR = cliBackupDir || path.join(__dirname, 'backups');
+const LEGACY_VERSIONED_BACKUP_RE = /[\\/]Deadlock-Builds-Editor-v[\d.]+[^\\/]*[\\/]backups[\\/]?$/i;
+function isSameDir(a, b) {
+  if (!a || !b) return false;
+  return path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+}
+function copyBackupsNonDestructive(srcDir, dstDir) {
+  try {
+    if (!srcDir || !fs.existsSync(srcDir) || isSameDir(srcDir, dstDir)) return 0;
+    const files = fs.readdirSync(srcDir).filter((f) => f.endsWith('.kv3'));
+    if (!files.length) return 0;
+    fs.mkdirSync(dstDir, { recursive: true });
+    let copied = 0;
+    for (const f of files) {
+      const dst = path.join(dstDir, f);
+      if (fs.existsSync(dst)) continue;
+      try { fs.copyFileSync(path.join(srcDir, f), dst); copied++; } catch (e) {}
+    }
+    return copied;
+  } catch (e) { return 0; }
+}
+const AUDIO_UI_DEFAULTS = {
+  volume: 1,
+  muted: false,
+};
+function sanitizeAudioUi(raw, base = AUDIO_UI_DEFAULTS) {
+  const out = Object.assign({}, AUDIO_UI_DEFAULTS, base || {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const vol = clampNum(raw.volume, 0, 1, 3);
+  if (vol != null) out.volume = vol;
+  if (typeof raw.muted === 'boolean') out.muted = raw.muted;
+  return out;
+}
 const ADVANCED_UI_DEFAULTS = {
   enabled: false,
   dockHeightPx: 536,
@@ -165,6 +197,7 @@ const ADVANCED_UI_DEFAULTS = {
   starScale: 1.0,
   priceDeltaScale: 1.0,
   hoverSoulScale: 1.0,
+  cursorSoulScale: 1.0,
   tickScaleIdx: 3,
   boonMode: 'remaining',
   showPriceTicks: false,
@@ -194,7 +227,7 @@ function sanitizeAdvancedUi(raw, base = ADVANCED_UI_DEFAULTS) {
   if (az != null) out.axisZoom = az;
   const us = clampNum(raw.uiScale, 0.5, 1.6, 3);
   if (us != null) out.uiScale = us;
-  for (const k of ['soulsScale', 'boonScale', 'skillIconScale', 'itemScale', 'sellChipScale', 'nodeToolScale', 'catSpendScale', 'starScale', 'priceDeltaScale', 'hoverSoulScale']) {
+  for (const k of ['soulsScale', 'boonScale', 'skillIconScale', 'itemScale', 'sellChipScale', 'nodeToolScale', 'catSpendScale', 'starScale', 'priceDeltaScale', 'hoverSoulScale', 'cursorSoulScale']) {
     const pv = clampNum(raw[k], 0.5, 2.0, 3);
     if (pv != null) out[k] = pv;
   }
@@ -213,17 +246,34 @@ const UI_DEFAULTS = {
   buildSort: 0,
   openGroups: {},
   sideCollapsed: false,
+  audio: { ...AUDIO_UI_DEFAULTS },
   advanced: { ...ADVANCED_UI_DEFAULTS },
 };
-const cfg = { port: 4147, file: DEFAULT_FILE, backupDir: DEFAULT_BACKUP_DIR, ui: { ...UI_DEFAULTS, advanced: { ...ADVANCED_UI_DEFAULTS } } };
+const cfg = { port: 4147, file: DEFAULT_FILE, backupDir: '', ui: { ...UI_DEFAULTS, audio: { ...AUDIO_UI_DEFAULTS }, advanced: { ...ADVANCED_UI_DEFAULTS } } };
 let hadConfig = true;
+let configDirty = false;
 try { Object.assign(cfg, JSON.parse(fs.readFileSync(configFile, 'utf8'))); } catch (e) { hadConfig = false; }
 const rawUi = cfg.ui || {};
 cfg.ui = Object.assign({}, UI_DEFAULTS, rawUi);
 delete cfg.ui.skillDockOpen;
+cfg.ui.audio = sanitizeAudioUi(rawUi.audio, AUDIO_UI_DEFAULTS);
 cfg.ui.advanced = sanitizeAdvancedUi(rawUi.advanced, ADVANCED_UI_DEFAULTS);
-if (!cfg.backupDir || typeof cfg.backupDir !== 'string') cfg.backupDir = DEFAULT_BACKUP_DIR;
-function backupDirPath() { return cfg.backupDir || DEFAULT_BACKUP_DIR; }
+if (typeof cfg.backupDir !== 'string') {
+  cfg.backupDir = '';
+} else {
+  cfg.backupDir = cfg.backupDir.trim();
+  if (cfg.backupDir) {
+    if (isSameDir(cfg.backupDir, DEFAULT_BACKUP_DIR)) {
+      cfg.backupDir = '';
+      configDirty = true;
+    } else if (LEGACY_VERSIONED_BACKUP_RE.test(cfg.backupDir)) {
+      copyBackupsNonDestructive(cfg.backupDir, DEFAULT_BACKUP_DIR);
+      cfg.backupDir = '';
+      configDirty = true;
+    }
+  }
+}
+function backupDirPath() { return (cfg.backupDir && cfg.backupDir.trim()) ? cfg.backupDir.trim() : DEFAULT_BACKUP_DIR; }
 let autoOpen = false;
 let fileFromCli = false;
 let savedPort = cfg.port;   // config.json 里记住的端口，命令行 --port 不覆盖它
@@ -236,7 +286,10 @@ for (let i = 2; i < process.argv.length; i++) {
   else if (a === '--open') autoOpen = true;
 }
 function saveConfig() {
-  try { fs.writeFileSync(configFile, JSON.stringify({ port: savedPort, file: cfg.file, backupDir: cfg.backupDir, ui: cfg.ui }, null, 2), 'utf8'); } catch (e) { /* 只读目录就跳过 */ }
+  try {
+    fs.mkdirSync(path.dirname(configFile), { recursive: true });
+    fs.writeFileSync(configFile, JSON.stringify({ port: savedPort, file: cfg.file, backupDir: cfg.backupDir, ui: cfg.ui }, null, 2), 'utf8');
+  } catch (e) { /* 只读目录就跳过 */ }
 }
 if (!fileFromCli) {
   if (!cfg.file || !fs.existsSync(cfg.file)) {
@@ -244,7 +297,7 @@ if (!fileFromCli) {
     if (auto) cfg.file = auto;
   }
 }
-if (!hadConfig) saveConfig();
+if (!hadConfig || configDirty) saveConfig();
 
 // 英雄技能表：hero_id -> [{abilityId, name} x4]，来自参考配装 + 技能对照表
 let skillMap = {};
@@ -350,6 +403,8 @@ function toModel() {
     sections: SECTIONS.map(([k, label]) => ({ key: k, label, count: counts[k] })),
     skills: skillMap,
     backupDir: backupDirPath(),
+    defaultBackupDir: DEFAULT_BACKUP_DIR,
+    backupDirIsDefault: !cfg.backupDir,
     ui: cfg.ui,
     heroes: Object.values(heroMap).sort((a, b) => a.heroField - b.heroField),
     items: ITEMS_CATALOG,
@@ -615,7 +670,13 @@ const server = http.createServer(async (req, res) => {
       const dir = typeof body.dir === 'string' ? body.dir.trim() : '';
       if (!dir || !path.isAbsolute(dir)) return json(res, 400, { error: '需要绝对路径' });
       const oldDir = backupDirPath();
-      if (path.resolve(dir) === path.resolve(oldDir)) return json(res, 200, { ok: true, dir: oldDir, migrated: 0, unchanged: true });
+      if (isSameDir(dir, oldDir)) {
+        if (isSameDir(dir, DEFAULT_BACKUP_DIR) && cfg.backupDir) {
+          cfg.backupDir = '';
+          saveConfig();
+        }
+        return json(res, 200, { ok: true, dir: backupDirPath(), migrated: 0, unchanged: true });
+      }
       try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return json(res, 500, { error: '无法创建目录：' + e.message }); }
       // 迁移旧备份（复制成功后删除源文件，重名自动加后缀）
       let migrated = 0, skipped = 0;
@@ -634,9 +695,9 @@ const server = http.createServer(async (req, res) => {
           }
         }
       } catch (e) { /* 迁移失败不影响切换 */ }
-      cfg.backupDir = dir;
+      cfg.backupDir = isSameDir(dir, DEFAULT_BACKUP_DIR) ? '' : dir;
       saveConfig();
-      return json(res, 200, { ok: true, dir, migrated, skipped, oldDir });
+      return json(res, 200, { ok: true, dir: backupDirPath(), migrated, skipped, oldDir, isDefault: !cfg.backupDir });
     }
     if (req.method === 'GET' && url.pathname === '/api/state') {
       const file = url.searchParams.get('file') || cfg.file;
@@ -657,6 +718,9 @@ const server = http.createServer(async (req, res) => {
       if (Number.isInteger(body.heroSort)) cfg.ui.heroSort = Math.max(0, Math.min(3, body.heroSort));
       if (Number.isInteger(body.buildSort)) cfg.ui.buildSort = Math.max(0, Math.min(3, body.buildSort));
       if (typeof body.sideCollapsed === 'boolean') cfg.ui.sideCollapsed = body.sideCollapsed;
+      if (body.audio && typeof body.audio === 'object' && !Array.isArray(body.audio)) {
+        cfg.ui.audio = sanitizeAudioUi(body.audio, cfg.ui.audio);
+      }
       if (body.advanced && typeof body.advanced === 'object' && !Array.isArray(body.advanced)) {
         cfg.ui.advanced = sanitizeAdvancedUi(body.advanced, cfg.ui.advanced);
       }

@@ -91,13 +91,10 @@ function scalingMetaFromFilter(filter, existing) {
   return { type: f, kind, multiplier: 0, arrow, color };
 }
 
-export function applyUpgradesToStat(stat, activePUs) {
+export function applyUpgradesToStat(stat, activePUs, modifierCtx = null) {
   if (!stat) return null;
   const baseScaling = (stat.scaling && Number(stat.scaling.multiplier) > 0) ? stat.scaling : null;
   const hits = (activePUs || []).filter((pu) => pu.name === stat.key);
-  if (!hits.length) {
-    return { ...stat, scaling: baseScaling, valueChanged: false, scaleChanged: false };
-  }
 
   const parsedBase = parseNumericWithUnit(stat.value);
   let curNum = parsedBase ? parsedBase.num : null;
@@ -125,17 +122,6 @@ export function applyUpgradesToStat(stat, activePUs) {
     }
   }
 
-  let nextVal = stat.value;
-  let valueChanged = false;
-  if (curNum !== null && baseNum !== null) {
-    const cleanCur = Number(formatCleanNum(curNum));
-    const cleanBase = Number(formatCleanNum(baseNum));
-    if (cleanCur !== cleanBase) {
-      nextVal = formatCleanNum(cleanCur) + baseUnit;
-      valueChanged = true;
-    }
-  }
-
   let nextScaling = baseScaling;
   let scaleChanged = false;
   const cleanMult = Number(formatCleanNum(curMult));
@@ -147,6 +133,74 @@ export function applyUpgradesToStat(stat, activePUs) {
   } else {
     nextScaling = null;
     if (cleanBaseMult > 0) scaleChanged = true;
+  }
+
+  if (modifierCtx && curNum !== null) {
+    if (nextScaling && cleanMult > 0) {
+      const kind = nextScaling.kind || '';
+      const sType = nextScaling.type || '';
+      if (kind === 'spirit' || sType === 'ETechPower') {
+        curNum += (Number(modifierCtx.spiritPower) || 0) * cleanMult;
+      } else if (kind === 'boon' || sType === 'ELevelUpBoons') {
+        curNum += (Number(modifierCtx.boonLevel) || 0) * cleanMult;
+      } else if (kind === 'melee') {
+        const meleeVal = sType === 'EHeavyMeleeDamage'
+          ? (Number(modifierCtx.heavyMelee) || 0)
+          : (Number(modifierCtx.lightMelee) || 0);
+        curNum += meleeVal * cleanMult;
+      } else if (sType === 'EBaseWeaponDamageIncrease') {
+        curNum += (Number(modifierCtx.weaponPowerPct) || 0) * cleanMult;
+      }
+    }
+
+    const sm = stat.scaleMeta;
+    const smStats = sm && Array.isArray(sm.stats) ? sm.stats : null;
+    const immune = !!(sm && sm.statScale === 0);
+    if (smStats && !immune) {
+      if (smStats.includes('ETechCooldown')) {
+        const cdMult = Number(modifierCtx.cdMult);
+        if (Number.isFinite(cdMult) && cdMult > 0) {
+          curNum = sm.statScale === -1 ? (curNum / cdMult) : (curNum * cdMult);
+        }
+      }
+      if (smStats.includes('ETechDuration')) {
+        const dMult = Number(modifierCtx.durationMult);
+        if (Number.isFinite(dMult) && dMult >= 0) curNum *= dMult;
+      }
+      if (smStats.includes('ETechRange')) {
+        const rMult = Number(modifierCtx.rangeMult);
+        if (Number.isFinite(rMult) && rMult >= 0) {
+          curNum *= rMult;
+          if (sm.rounded) curNum = Math.round(curNum);
+        }
+      }
+      if (smStats.includes('ETechRadius')) {
+        const radMult = Number(modifierCtx.radiusMult);
+        if (Number.isFinite(radMult) && radMult >= 0) curNum *= radMult;
+      }
+      if (smStats.includes('EMaxChargesIncrease') && curNum >= 1) {
+        curNum += (Number(modifierCtx.bonusCharges) || 0);
+      }
+      if (smStats.includes('ETechCooldownBetweenChargeUses')) {
+        const ccdMult = Number(modifierCtx.chargeCdMult);
+        if (Number.isFinite(ccdMult) && ccdMult >= 0) curNum *= ccdMult;
+      }
+      if (smStats.includes('EHealingOutput')) {
+        const hMult = Number(modifierCtx.healAmpMult);
+        if (Number.isFinite(hMult) && hMult >= 0) curNum *= hMult;
+      }
+    }
+  }
+
+  let nextVal = stat.value;
+  let valueChanged = false;
+  if (curNum !== null && baseNum !== null) {
+    const cleanCur = Number(formatCleanNum(curNum));
+    const cleanBase = Number(formatCleanNum(baseNum));
+    if (cleanCur !== cleanBase) {
+      nextVal = formatCleanNum(cleanCur) + baseUnit;
+      valueChanged = true;
+    }
   }
 
   return {
@@ -179,10 +233,10 @@ function formatStatVal(stat) {
   return `${pre ? `<span class="ab-stat-fix">${esc(pre)}</span>` : ''}${esc(valStr)}${post ? `<span class="ab-stat-fix">${esc(post)}</span>` : ''}`;
 }
 
-function renderHeaderPills(headerStats, activePUs) {
+function renderHeaderPills(headerStats, activePUs, modifierCtx = null) {
   if (!headerStats) return { leftHtml: '', rightHtml: '' };
   const leftStats = (headerStats.left || [])
-    .map((st) => applyUpgradesToStat(st, activePUs))
+    .map((st) => applyUpgradesToStat(st, activePUs, modifierCtx))
     .filter((st) => {
       if (!st) return false;
       const p = parseNumericWithUnit(st.value);
@@ -198,7 +252,7 @@ function renderHeaderPills(headerStats, activePUs) {
     </span>`).join('');
 
   const rightPills = [];
-  const effCharges = applyUpgradesToStat(headerStats.charges, activePUs);
+  const effCharges = applyUpgradesToStat(headerStats.charges, activePUs, modifierCtx);
   const effChargeNum = effCharges ? parseNumericWithUnit(effCharges.value) : null;
   if (effCharges && effChargeNum && effChargeNum.num > 1) {
     rightPills.push(`
@@ -207,7 +261,7 @@ function renderHeaderPills(headerStats, activePUs) {
         <span class="ab-hdr-val${effCharges.valueChanged ? ' is-upgraded' : ''}">${formatStatVal(effCharges)}</span>
         <span class="ab-hdr-lbl">充能</span>
       </span>`);
-    const effChargeCd = applyUpgradesToStat(headerStats.chargeCooldown, activePUs);
+    const effChargeCd = applyUpgradesToStat(headerStats.chargeCooldown, activePUs, modifierCtx);
     const effChargeCdNum = effChargeCd ? parseNumericWithUnit(effChargeCd.value) : null;
     if (effChargeCd && (!effChargeCdNum || effChargeCdNum.num > 0)) {
       rightPills.push(`
@@ -217,7 +271,7 @@ function renderHeaderPills(headerStats, activePUs) {
         </span>`);
     }
   }
-  const effCd = applyUpgradesToStat(headerStats.cooldown, activePUs);
+  const effCd = applyUpgradesToStat(headerStats.cooldown, activePUs, modifierCtx);
   const effCdNum = effCd ? parseNumericWithUnit(effCd.value) : null;
   if (effCd && (!effCdNum || effCdNum.num > 0)) {
     rightPills.push(`
@@ -229,8 +283,8 @@ function renderHeaderPills(headerStats, activePUs) {
   return { leftHtml, rightHtml: rightPills.join('') };
 }
 
-function renderPromotedCard(rawStat, activePUs) {
-  const st = applyUpgradesToStat(rawStat, activePUs);
+function renderPromotedCard(rawStat, activePUs, modifierCtx = null) {
+  const st = applyUpgradesToStat(rawStat, activePUs, modifierCtx);
   const scaling = st.scaling
     ? `<span class="ab-scale-badge${st.scaleChanged ? ' is-upgraded' : ''}" style="color:${esc(st.scaling.color)}"><img src="${esc(st.scaling.arrow)}" alt="">x${esc(st.scaling.multiplier)}</span>`
     : '';
@@ -242,8 +296,8 @@ function renderPromotedCard(rawStat, activePUs) {
     </div>`;
 }
 
-function renderBasicStat(rawStat, activePUs) {
-  const st = applyUpgradesToStat(rawStat, activePUs);
+function renderBasicStat(rawStat, activePUs, modifierCtx = null) {
+  const st = applyUpgradesToStat(rawStat, activePUs, modifierCtx);
   const scaling = st.scaling
     ? `<span class="ab-basic-scale${st.scaleChanged ? ' is-upgraded' : ''}" style="color:${esc(st.scaling.color)}"><img src="${esc(st.scaling.arrow)}" alt="">x${esc(st.scaling.multiplier)}</span>`
     : '';
@@ -256,7 +310,7 @@ function renderBasicStat(rawStat, activePUs) {
     </div>`;
 }
 
-function renderSections(detail, activePUs) {
+function renderSections(detail, activePUs, modifierCtx = null) {
   const secs = detail.sections || [];
   let hasContent = false;
   const html = secs.map((sec) => {
@@ -266,7 +320,7 @@ function renderSections(detail, activePUs) {
     const blocks = (sec.blocks || []).map((blk) => {
       const hdr = blk.locHtml ? `<div class="ab-block-hdr">${sanitizeInlineHtml(blk.locHtml)}</div>` : '';
       const prom = (blk.promoted || []).length
-        ? `<div class="ab-promoted-row">${blk.promoted.map((p) => renderPromotedCard(p, activePUs)).join('')}</div>`
+        ? `<div class="ab-promoted-row">${blk.promoted.map((p) => renderPromotedCard(p, activePUs, modifierCtx)).join('')}</div>`
         : '';
       if (blk.locHtml || (blk.promoted && blk.promoted.length)) hasContent = true;
       if (!hdr && !prom) return '';
@@ -274,7 +328,7 @@ function renderSections(detail, activePUs) {
     }).join('');
 
     const basic = (sec.basicStats || []).length
-      ? `<div class="ab-basic-grid">${sec.basicStats.map((b) => renderBasicStat(b, activePUs)).join('')}</div>`
+      ? `<div class="ab-basic-grid">${sec.basicStats.map((b) => renderBasicStat(b, activePUs, modifierCtx)).join('')}</div>`
       : '';
     if (sec.basicStats && sec.basicStats.length) hasContent = true;
 
@@ -292,7 +346,14 @@ export function buildAbilityTooltipHtml(detail, stateMeta = null) {
   const upgraded = (stateMeta && stateMeta.upgradedTiers) || new Set();
   const unlocked = !!(stateMeta && stateMeta.unlocked);
   const activePUs = collectActiveUpgrades(detail, upgraded);
-  const { leftHtml, rightHtml } = renderHeaderPills(detail.headerStats, activePUs);
+  let modifierCtx = (stateMeta && stateMeta.modifierCtx) || null;
+  if (!modifierCtx && stateMeta && typeof stateMeta.computeModifiers === 'function') {
+    const baseEffCharges = applyUpgradesToStat(detail.headerStats && detail.headerStats.charges, activePUs, null);
+    const baseChNum = baseEffCharges ? parseNumericWithUnit(baseEffCharges.value) : null;
+    const isCharged = !!(baseEffCharges && baseChNum && baseChNum.num > 1);
+    modifierCtx = stateMeta.computeModifiers({ isCharged }) || null;
+  }
+  const { leftHtml, rightHtml } = renderHeaderPills(detail.headerStats, activePUs, modifierCtx);
 
   const isUnlocked = unlocked || upgraded.size > 0;
   const levelBadge = isUnlocked
@@ -336,7 +397,7 @@ export function buildAbilityTooltipHtml(detail, stateMeta = null) {
           </div>
           ${rightHtml ? `<div class="ab-hdr-right">${rightHtml}</div>` : ''}
         </div>
-        ${renderSections(detail, activePUs)}
+        ${renderSections(detail, activePUs, modifierCtx)}
       </div>
       <div class="ab-upgrades-row">${upgradesHtml}</div>
     </div>`;
@@ -409,7 +470,8 @@ export function createAbilityTooltipController(rootEl) {
   function show(detail, anchorEl, dockRect, stateMeta = null, opts = null) {
     if (!detail || !anchorEl || !rootEl) return;
     const tierKey = stateMeta && stateMeta.upgradedTiers ? [...stateMeta.upgradedTiers].sort().join(',') : '';
-    const cacheKey = `${detail.id}|${stateMeta && stateMeta.unlocked ? 1 : 0}|${tierKey}`;
+    const modKey = stateMeta && stateMeta.modifierKey ? String(stateMeta.modifierKey) : '';
+    const cacheKey = `${detail.id}|${stateMeta && stateMeta.unlocked ? 1 : 0}|${tierKey}|${modKey}`;
     if (currentKey !== cacheKey) {
       rootEl.innerHTML = buildAbilityTooltipHtml(detail, stateMeta);
       currentKey = cacheKey;

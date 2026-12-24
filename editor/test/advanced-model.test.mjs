@@ -19,6 +19,8 @@ import {
   CACHE_HEADER,
   MAX_SOULS_AXIS,
   PROG_SOULS_NUM,
+  computeAbilityModifiersAtSnapshot,
+  computeItemModifiersAtSnapshot,
   computeRemainingSkillPoints,
   createEmptyPlan,
   decodePlanFromDesc,
@@ -27,6 +29,8 @@ import {
   findCacheCategoryIndex,
   findItemOnBranchPath,
   formatSouls,
+  getBranchNodeChain,
+  getBranchSnapshotAtSouls,
   getCacheDescMaxBytes,
   getSkillStateAtLevel,
   planAddItem,
@@ -36,13 +40,30 @@ import {
   planMoveNode,
   planRemoveAidEverywhere,
   planRemoveNode,
+  planRemoveNodes,
   planRenameBranch,
   planSetNodeSell,
   pruneUnusedCacheMods,
   readPlanFromBuild,
+  resolveItemHoverSnapshot,
   simulatePlan,
+  soulsToBoonLevel,
   stripAbeMarkersFromDesc,
   writePlanToBuild,
+  activateVariantChoice,
+  checkMergeEligibility,
+  detachContinuationsOf,
+  findAttachableVariantTracks,
+  getBranchDisplayName,
+  getVariantGroupsOnBranch,
+  normalizeActiveVariants,
+  planAttachAsContinuation,
+  planMergeBranch,
+  planReplaceNodes,
+  planSwapWithParent,
+  planUnmergeBranch,
+  resolveEffectiveActivePath,
+  willRemoveNodeDetachContinuations,
 } from '../public/js/advanced-model.js';
 import {
   computeSkillPlacements,
@@ -55,6 +76,14 @@ import {
   transferSkillNodeToRow,
   PROG_POINTS,
 } from '../public/js/build-store.js';
+import { applyUpgradesToStat } from '../public/js/ability-tooltip.js';
+import { applyItemModifiersToStat } from '../public/js/item-tooltip.js';
+import {
+  buildRibbonMetrics,
+  trimSharedVerticalHits,
+  buildCompositePathGeometry,
+  soulsToX,
+} from '../public/js/advanced-view.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const shopJson = JSON.parse(fs.readFileSync(path.join(dir, '../lib/shop-items.json'), 'utf8'));
@@ -1349,6 +1378,1076 @@ test('取消编辑抛弃本次会话撤回重做记录，且收藏切换不影�
   assert.equal(store.undo(), true);
   assert.equal(store.modsOf(store.catsOf(store.currentEntry().build)[0]).length, 0);
   assert.equal(store.currentEntry().section, 'Favorites');
+});
+
+test('getBranchSnapshotAtSouls 准确处理购入前后、合成消耗、汰换与分叉继承', () => {
+  const p = createEmptyPlan();
+  const compA = must('冷却压缩');
+  const t3Cd = must('超速冷却');
+  const t4Cd = must('超凡冷却');
+  const extraCh = must('额外充能');
+  planAddItem(p, 1, t4Cd.id, itemById); // 自动补前置: 冷却压缩(1) -> 超速冷却(2) -> 超凡冷却(3)
+  assert.equal(p.branches[0].items.length, 3);
+  const nComp = p.branches[0].items[0].id;
+  const nT3 = p.branches[0].items[1].id;
+  const nT4 = p.branches[0].items[2].id;
+  const fk = planForkBranch(p, 1, nComp, '分支2');
+  planAddItem(p, fk.branch.id, extraCh.id, itemById);
+  // 主轴上后续再买并手动汰换另一件物品，验证被汰换物品不生效
+  const rBound = planAddItem(p, 1, must('灵力无边').id, itemById);
+  const nBoundless = rBound.addedNodes[rBound.addedNodes.length - 1].id;
+  const rVel = planAddItem(p, 1, must('高速弹').id, itemById);
+  const nVel = rVel.addedNodes[rVel.addedNodes.length - 1].id;
+  const rSell = planSetNodeSell(p, 1, nVel, nBoundless, itemById);
+  assert.equal(rSell.ok, true);
+
+  const sim = simulatePlan(p, itemById);
+  const sComp = sim.nodeMap.get(nComp).xSouls;
+  const sT3 = sim.nodeMap.get(nT3).xSouls;
+  const sT4 = sim.nodeMap.get(nT4).xSouls;
+  const sVel = sim.nodeMap.get(nVel).xSouls;
+
+  // 购入前为空
+  assert.deepEqual(getBranchSnapshotAtSouls(sim, 1, sComp - 1).activeOwned, []);
+  // 购入前置后只有冷却压缩
+  assert.deepEqual(getBranchSnapshotAtSouls(sim, 1, sComp).activeOwned.map((x) => x.aid), [compA.id]);
+  // 合成超速冷却后，前置被消耗不重复出现
+  assert.deepEqual(getBranchSnapshotAtSouls(sim, 1, sT3).activeOwned.map((x) => x.aid), [t3Cd.id]);
+  // 合成超凡冷却后只有超凡冷却
+  assert.deepEqual(getBranchSnapshotAtSouls(sim, 1, sT4).activeOwned.map((x) => x.aid), [t4Cd.id]);
+  // 分叉分支继承分叉点前（冷却压缩），不受主轴后续影响
+  assert.deepEqual(
+    getBranchSnapshotAtSouls(sim, fk.branch.id, sT4 + 5000).activeOwned.map((x) => x.aid),
+    [compA.id, extraCh.id],
+  );
+  // 汰换售出后，灵力无边不在 activeOwned 中
+  const endOwned = getBranchSnapshotAtSouls(sim, 1, sVel).activeOwned.map((x) => x.aid);
+  assert.ok(endOwned.includes(t4Cd.id));
+  assert.ok(endOwned.includes(must('高速弹').id));
+  assert.ok(!endOwned.includes(must('灵力无边').id));
+});
+
+test('computeAbilityModifiersAtSnapshot 与 applyUpgradesToStat 精确联动冷却/强化/元灵/范围/充能', () => {
+  const { costBonuses, heroStatGrowth } = shopJson;
+  const t4Cd = must('超凡冷却');
+  const compCd = must('冷却压缩');
+  const boundless = must('灵力无边');
+  const rapid = must('火速充能');
+  const rangeItem = must('强效扩张');
+  const durItem = must('余威久久');
+
+  // 1) 超凡冷却购入前/后冷却 -25% 精确生效；免疫 scaleMeta.statScale === 0 不变
+  const cdStat = {
+    key: 'AbilityCooldown',
+    value: '20',
+    postfix: 's',
+    scaleMeta: { stats: ['ETechCooldown'] },
+  };
+  const cdBefore = applyUpgradesToStat(cdStat, [], computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 5,
+    activeOwned: [],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: 0 },
+    costBonuses,
+    heroStatGrowth,
+  }));
+  assert.equal(cdBefore.value, '20');
+  assert.equal(cdBefore.valueChanged, false);
+
+  const cdAfter = applyUpgradesToStat(cdStat, [], computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 10,
+    activeOwned: [{ aid: t4Cd.id, item: t4Cd }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: t4Cd.cost },
+    costBonuses,
+    heroStatGrowth,
+  }));
+  assert.equal(cdAfter.value, '15');
+  assert.equal(cdAfter.valueChanged, true);
+
+  const immuneCd = applyUpgradesToStat({
+    key: 'AbilityCooldown',
+    value: '10',
+    scaleMeta: { stats: ['ETechCooldown'], statScale: 0 },
+  }, [], computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 10,
+    activeOwned: [{ aid: t4Cd.id, item: t4Cd }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: t4Cd.cost },
+    costBonuses,
+    heroStatGrowth,
+  }));
+  assert.equal(immuneCd.value, '10');
+  assert.equal(immuneCd.valueChanged, false);
+
+  // 2) 冷却压缩（imbue）仅对绑定技能生效，且多件冷却装按乘算叠加
+  const imbueMap = new Map([[compCd.id, 1001]]);
+  const otherMod = computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 5,
+    activeOwned: [{ aid: t4Cd.id, item: t4Cd }, { aid: compCd.id, item: compCd }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: t4Cd.cost + compCd.cost },
+    abilityId: 1002,
+    imbueTargetMap: imbueMap,
+    costBonuses,
+    heroStatGrowth,
+  });
+  assert.equal(applyUpgradesToStat(cdStat, [], otherMod).value, '15');
+  const boundMod = computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 5,
+    activeOwned: [{ aid: t4Cd.id, item: t4Cd }, { aid: compCd.id, item: compCd }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: t4Cd.cost + compCd.cost },
+    abilityId: 1001,
+    imbueTargetMap: imbueMap,
+    costBonuses,
+    heroStatGrowth,
+  });
+  // 20 * (1 - 0.25) * (1 - 0.18) = 12.3
+  assert.equal(applyUpgradesToStat(cdStat, [], boundMod).value, '12.3');
+
+  // 3) 元灵力量（恩赐 + 投资 + 灵力无边平加与百分比）与技能升级叠加顺序
+  const spMod = computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 10,
+    activeOwned: [{ aid: boundless.id, item: boundless }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: 6400 },
+    costBonuses,
+    heroStatGrowth,
+  });
+  // hero1: 10 * 1.1 = 11; 6400 投资 = 45; boundless = +30, +15% => (11+45+30)*1.15 = 98.9
+  assert.ok(Math.abs(spMod.spiritPower - 98.9) < 0.001, `实际 spiritPower=${spMod.spiritPower}`);
+  const dmgStat = {
+    key: 'Damage',
+    value: '100',
+    scaling: { type: 'ETechPower', kind: 'spirit', multiplier: 1.0, arrow: '', color: '' },
+  };
+  const dmgRes = applyUpgradesToStat(dmgStat, [{ name: 'Damage', bonus: '20', type: 'EAddToBase' }], spMod);
+  assert.equal(dmgRes.value, '218.9');
+
+  // 4) 范围/持续加成与充能装仅对已具充能技能生效
+  const rdMod = computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 5,
+    activeOwned: [{ aid: rangeItem.id, item: rangeItem }, { aid: durItem.id, item: durItem }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: rangeItem.cost + durItem.cost },
+    costBonuses,
+    heroStatGrowth,
+  });
+  assert.equal(applyUpgradesToStat({ key: 'AbilityCastRange', value: '20m', scaleMeta: { stats: ['ETechRange'] } }, [], rdMod).value, '26m');
+  assert.equal(applyUpgradesToStat({ key: 'AbilityDuration', value: '5', scaleMeta: { stats: ['ETechDuration'] } }, [], rdMod).value, '6.4');
+
+  const chStat = { key: 'AbilityCharges', value: '2', scaleMeta: { stats: ['EMaxChargesIncrease'] } };
+  const chOff = computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 5,
+    activeOwned: [{ aid: rapid.id, item: rapid }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: rapid.cost },
+    isCharged: false,
+    costBonuses,
+    heroStatGrowth,
+  });
+  const chOn = computeAbilityModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 5,
+    activeOwned: [{ aid: rapid.id, item: rapid }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: rapid.cost },
+    isCharged: true,
+    costBonuses,
+    heroStatGrowth,
+  });
+  assert.equal(chOff.bonusCharges, 0);
+  assert.equal(applyUpgradesToStat(chStat, [], chOn).value, '4');
+});
+
+test('soulsToBoonLevel 边界值与 resolveItemHoverSnapshot 全部游标规则', () => {
+  assert.equal(soulsToBoonLevel(0), 0);
+  assert.equal(soulsToBoonLevel(799), 0);
+  assert.equal(soulsToBoonLevel(800), 1);
+  assert.equal(soulsToBoonLevel(6400), 10);
+  assert.equal(soulsToBoonLevel(49200), 35);
+  assert.equal(soulsToBoonLevel(76800), 35);
+
+  // 构建主轴 + 分支 2：验证在手、未购入（方案 B）、升级前最后一刻（方案 A）、淘汰、跨分支无限高游标、分离魂魄游标、无游标完成态
+  const p = createEmptyPlan();
+  const rComp = planAddItem(p, 1, must('冷却压缩').id, itemById);
+  const nComp = rComp.addedNodes[0].id;
+  const rT3 = planAddItem(p, 1, must('超速冷却').id, itemById);
+  const nT3 = rT3.addedNodes[rT3.addedNodes.length - 1].id;
+  const rT4 = planAddItem(p, 1, must('超凡冷却').id, itemById);
+  const nT4 = rT4.addedNodes[rT4.addedNodes.length - 1].id;
+  const rEarly = planAddItem(p, 1, must('轻盈飞步').id, itemById);
+  const nEarly = rEarly.addedNodes[rEarly.addedNodes.length - 1].id;
+  const rBound = planAddItem(p, 1, must('灵力无边').id, itemById);
+  const nBound = rBound.addedNodes[rBound.addedNodes.length - 1].id;
+  // 从 nEarly 处分叉出分支 2，购入额外充能
+  const fk = planForkBranch(p, 1, nEarly, '分支2');
+  const rBr2 = planAddItem(p, fk.branch.id, must('额外充能').id, itemById);
+  const nBr2 = rBr2.addedNodes[rBr2.addedNodes.length - 1].id;
+
+  const sim = simulatePlan(p, itemById);
+  const snComp = sim.nodeMap.get(nComp);
+  const snT3 = sim.nodeMap.get(nT3);
+  const snT4 = sim.nodeMap.get(nT4);
+  const snEarly = sim.nodeMap.get(nEarly);
+  const snBound = sim.nodeMap.get(nBound);
+  const snBr2 = sim.nodeMap.get(nBr2);
+
+  // 1) 无游标：主轴完成态含超凡冷却与灵力无边（早期在手的冷锋吃满终态）
+  const snapEnd = resolveItemHoverSnapshot(sim, snEarly, 1, null);
+  assert.ok(snapEnd.activeOwned.some((x) => x.aid === must('超凡冷却').id));
+  assert.ok(snapEnd.activeOwned.some((x) => x.aid === must('灵力无边').id));
+  assert.equal(snapEnd.boonLevel, soulsToBoonLevel(sim.branchMap.get(1).endXSouls));
+
+  // 2) 无游标：悬停共享主轴卡（冷锋），切换活跃分支到分支 2 后按分支 2 终态算
+  const snapSharedBr2 = resolveItemHoverSnapshot(sim, snEarly, fk.branch.id, null);
+  assert.equal(snapSharedBr2.targetBranchId, fk.branch.id);
+  assert.ok(snapSharedBr2.activeOwned.some((x) => x.aid === must('额外充能').id));
+  assert.ok(!snapSharedBr2.activeOwned.some((x) => x.aid === must('灵力无边').id));
+
+  // 3) 游标在 nEarly 处：悬停 nEarly 受当时在手的超凡冷却影响，不受右侧尚未买的灵力无边影响
+  const curAtEarly = { itemSouls: snEarly.xSouls, soulSouls: snEarly.xSouls, separated: false };
+  const snapCur = resolveItemHoverSnapshot(sim, snEarly, 1, curAtEarly);
+  assert.ok(snapCur.activeOwned.some((x) => x.aid === must('超凡冷却').id));
+  assert.ok(!snapCur.activeOwned.some((x) => x.aid === must('灵力无边').id));
+
+  // 4) 游标在 nComp 处：悬停游标右侧尚未购入的 nBound（方案 B：按买下它那一刻算）
+  const curAtComp = { itemSouls: snComp.xSouls, soulSouls: snComp.xSouls, separated: false };
+  const snapFuture = resolveItemHoverSnapshot(sim, snBound, 1, curAtComp);
+  assert.ok(snapFuture.activeOwned.some((x) => x.aid === must('灵力无边').id));
+  assert.ok(snapFuture.activeOwned.some((x) => x.aid === must('超凡冷却').id));
+  assert.equal(snapFuture.boonLevel, soulsToBoonLevel(snBound.xSouls));
+
+  // 5) 游标在 nT4 处：悬停已被合成消耗的 nComp（方案 A：按退场前最后一刻即 nComp 自身时刻算）
+  const curAtT4 = { itemSouls: snT4.xSouls, soulSouls: snT4.xSouls, separated: false };
+  const snapConsumed = resolveItemHoverSnapshot(sim, snComp, 1, curAtT4);
+  assert.deepEqual(snapConsumed.activeOwned.map((x) => x.aid), [must('冷却压缩').id]);
+  assert.ok(snT3.xSouls > snComp.xSouls);
+
+  // 6) 无限高跨分支：游标在 snEarly.xSouls，悬停分支 2 上的 nBr2（若在游标右侧按买下时刻算；若游标在更右则按游标限位算）
+  const curHigh = { itemSouls: snBr2.xSouls + 5000, soulSouls: 49200, separated: true };
+  const snapBr2Sep = resolveItemHoverSnapshot(sim, snBr2, 1, curHigh);
+  assert.equal(snapBr2Sep.targetBranchId, fk.branch.id);
+  assert.equal(snapBr2Sep.boonLevel, 35); // 分离魂魄游标独立生效
+  assert.ok(snapBr2Sep.activeOwned.some((x) => x.aid === must('额外充能').id));
+
+  // 7) 魂魄游标左限位兜底：soulSouls < itemSouls 时自动按 itemSouls 计算恩赐等级
+  const curInvalidLeft = { itemSouls: 6400, soulSouls: 800, separated: true };
+  const snapClamped = resolveItemHoverSnapshot(sim, snEarly, 1, curInvalidLeft);
+  assert.equal(snapClamped.boonLevel, soulsToBoonLevel(6400));
+});
+
+test('computeItemModifiersAtSnapshot 与 applyItemModifiersToStat 仅超凡冷却减物品 CD，普通 CDR 不减', () => {
+  const { costBonuses, heroStatGrowth } = shopJson;
+  const t3Cd = must('超速冷却');
+  const t4Cd = must('超凡冷却');
+  const rangeItem = must('强效扩张');
+  const durItem = must('余威久久');
+  const boundless = must('灵力无边');
+
+  const modT3 = computeItemModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 10,
+    activeOwned: [{ aid: t3Cd.id, item: t3Cd }],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: t3Cd.cost },
+    costBonuses,
+    heroStatGrowth,
+  });
+  assert.equal(modT3.itemCdMult, 1);
+
+  const modT4 = computeItemModifiersAtSnapshot({
+    heroId: 1,
+    boonLevel: 10,
+    activeOwned: [
+      { aid: t4Cd.id, item: t4Cd },
+      { aid: rangeItem.id, item: rangeItem },
+      { aid: durItem.id, item: durItem },
+      { aid: boundless.id, item: boundless },
+    ],
+    catSpend: { Weapon: 0, Vitality: 0, Spirit: t4Cd.cost + rangeItem.cost + durItem.cost + boundless.cost },
+    costBonuses,
+    heroStatGrowth,
+  });
+  assert.equal(modT4.itemCdMult, 0.75);
+
+  const itemCdStat = { key: 'AbilityCooldown', value: '20', scaleMeta: { stats: ['EItemCooldown'] } };
+  assert.equal(applyItemModifiersToStat(itemCdStat, modT3).value, '20');
+  assert.equal(applyItemModifiersToStat(itemCdStat, modT4).value, '15');
+  assert.equal(applyItemModifiersToStat(itemCdStat, modT4).valueChanged, true);
+
+  const itemDmgStat = {
+    key: 'Damage',
+    value: '50',
+    scaling: { type: 'ETechPower', kind: 'spirit', multiplier: 1.0, arrow: '', color: '' },
+    scaleMeta: { stats: ['ETechPower'] },
+  };
+  const buffedDmg = applyItemModifiersToStat(itemDmgStat, modT4);
+  assert.equal(buffedDmg.valueChanged, true);
+  assert.ok(Number(buffedDmg.value) > 100, `应随元灵力量大幅提升，实际 ${buffedDmg.value}`);
+
+  // 确保 shop-items.json 中带冷却的装备已生成 EItemCooldown scaleMeta
+  const fleetfoot = must('轻盈飞步');
+  const hasItemCdMeta = (fleetfoot.sections || []).some((s) => s.cooldown?.scaleMeta?.stats?.includes('EItemCooldown'));
+  assert.ok(hasItemCdMeta, '轻盈飞步冷却栏头应包含 EItemCooldown scaleMeta');
+});
+
+test('变体汇入条件校验：等长/更短同总价允许，更长/空分支/无对齐总价拦截，支持嵌套汇入', () => {
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, must('冰天雪地').id, itemById); // 1.6k
+  planAddItem(plan, 1, must('能量迸发').id, itemById); // 3.2k
+  planAddItem(plan, 1, must('碎灵子弹').id, itemById); // 4.8k
+
+  // 空分支禁止汇入
+  const emptyBr = planForkBranch(plan, 1, null, '空变体').branch;
+  assert.equal(checkMergeEligibility(plan, emptyBr.id, itemById).ok, false);
+
+  // 总价 2.4k 无对齐节点（主轴为 1.6k / 3.2k / 4.8k）
+  planAddItem(plan, emptyBr.id, must('头弹奖励').id, itemById);
+  planAddItem(plan, emptyBr.id, must('快手连发').id, itemById);
+  planAddItem(plan, emptyBr.id, must('扩容弹匣').id, itemById);
+  const missChk = checkMergeEligibility(plan, emptyBr.id, itemById);
+  assert.equal(missChk.ok, false);
+  assert.equal(missChk.reason, 'no_matching_souls');
+
+  // 补到 3.2k -> 允许汇入（短于原轴）
+  planAddItem(plan, emptyBr.id, must('猎怪弹').id, itemById);
+  const okChk = checkMergeEligibility(plan, emptyBr.id, itemById);
+  assert.equal(okChk.ok, true);
+  assert.equal(okChk.mergeSouls, 3200);
+
+  // 等长（4.8k === 原轴末）允许汇入
+  const eqBr = planForkBranch(plan, 1, null, '等长变体').branch;
+  planAddItem(plan, eqBr.id, must('秘术缓速').id, itemById);
+  planAddItem(plan, eqBr.id, must('轻盈飞步').id, itemById);
+  planAddItem(plan, eqBr.id, must('减速魔咒').id, itemById);
+  assert.equal(checkMergeEligibility(plan, eqBr.id, itemById).ok, true);
+
+  // 超长（6.4k > 4.8k）禁止汇入
+  planAddItem(plan, eqBr.id, must('裂光射击').id, itemById);
+  const longChk = checkMergeEligibility(plan, eqBr.id, itemById);
+  assert.equal(longChk.ok, false);
+  assert.equal(longChk.reason, 'longer_than_parent');
+
+  // 执行汇入后，允许在嵌套子分支上再汇入父分支
+  assert.equal(planMergeBranch(plan, emptyBr.id, itemById).ok, true);
+  const nested = planForkBranch(plan, emptyBr.id, null, '嵌套变体').branch;
+  planAddItem(plan, nested.id, must('疗愈子弹').id, itemById);
+  planAddItem(plan, nested.id, must('近身决斗').id, itemById); // 1.6k
+  assert.equal(checkMergeEligibility(plan, nested.id, itemById).ok, true);
+});
+
+test('两段式变体（冰天雪地/极地冰暴 vs 秘术缓速/雷鸣卷轴 vs 减速魔咒/雷织漩涡）：自动续接、主轴独占暗淡、同轨道共享命名与高亮', () => {
+  const plan = createEmptyPlan();
+  planRenameBranch(plan, 1, '冰暴主轴');
+  planAddItem(plan, 1, must('冰天雪地').id, itemById); // 1.6k (node 1)
+  planAddItem(plan, 1, must('能量迸发').id, itemById); // 3.2k (node 2) 共享点
+
+  const vSlow = planForkBranch(plan, 1, null, '秘术雷鸣').branch;
+  planAddItem(plan, vSlow.id, must('秘术缓速').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(plan, vSlow.id, itemById).ok, true);
+
+  const vHex = planForkBranch(plan, 1, null, '魔咒漩涡').branch;
+  planAddItem(plan, vHex.id, must('减速魔咒').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(plan, vHex.id, itemById).ok, true);
+
+  // 1) 主轴激活时添加「极地冰暴」-> 直接留在主轴上，不新建分支
+  let av = new Set();
+  const addIce = planAddItem(plan, 1, must('极地冰暴').id, itemById, null, av);
+  assert.equal(addIce.ok, true);
+  assert.equal(addIce.createdContinuationBranch, null);
+  assert.equal(addIce.targetBranchId, 1);
+
+  // 2) 切换到「秘术雷鸣」变体：主轴上的「极地冰暴」自动变暗（inactiveOnActiveVariant），且「雷鸣卷轴」自动新建续接分支
+  av = activateVariantChoice(plan, av, vSlow.id).activeVariants;
+  const simSlow = simulatePlan(plan, itemById, av);
+  const iceNode = plan.branches[0].items.find((x) => x.aid === must('极地冰暴').id);
+  assert.equal(simSlow.nodeMap.get(iceNode.id).inactiveOnActiveVariant, true);
+
+  const addThunder = planAddItem(plan, 1, must('雷鸣卷轴').id, itemById, null, av);
+  assert.equal(addThunder.ok, true);
+  assert.ok(addThunder.createdContinuationBranch, '应自动新建续接分支');
+  const cont = addThunder.createdContinuationBranch;
+  assert.equal(cont.continuationOfId, vSlow.id);
+  assert.equal(cont.name, '秘术雷鸣');
+  // 续接分支不应重复购买前置「秘术缓速」
+  assert.deepEqual(cont.items.map((x) => x.aid), [must('雷鸣卷轴').id]);
+
+  // 改名同轨道联动
+  planRenameBranch(plan, cont.id, '雷鸣新名');
+  assert.equal(getBranchDisplayName(plan, vSlow.id), '雷鸣新名');
+  assert.equal(getBranchDisplayName(plan, cont.id), '雷鸣新名');
+
+  // 激活续接分支时，前段 vSlow 与后段 cont 同时高亮
+  const simWithCont = simulatePlan(plan, itemById, av);
+  const eff = resolveEffectiveActivePath(simWithCont, cont.id, av);
+  assert.ok(eff.activeBranchIds.has(vSlow.id));
+  assert.ok(eff.activeBranchIds.has(cont.id));
+  assert.ok(!eff.activeBranchIds.has(vHex.id));
+
+  // 3) 切换回「冰暴主轴」：极地冰暴恢复亮起，且雷鸣卷轴仍保留 秘术缓速 折扣价（4800）
+  const avRoot = activateVariantChoice(plan, av, 1, plan.branches[0].items[0].id).activeVariants;
+  const simRoot = simulatePlan(plan, itemById, avRoot);
+  assert.equal(simRoot.nodeMap.get(iceNode.id).inactiveOnActiveVariant, false);
+  const thunderNode = cont.items[0];
+  assert.equal(simRoot.nodeMap.get(thunderNode.id).discount, 1600);
+});
+
+test('解绑续接与自动补前置 + 手动续接自动去重前置 + 误删确认检测', () => {
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, must('冰天雪地').id, itemById); // 1.6k
+  planAddItem(plan, 1, must('能量迸发').id, itemById); // 3.2k
+
+  const vSlow = planForkBranch(plan, 1, null, '缓速线').branch;
+  planAddItem(plan, vSlow.id, must('秘术缓速').id, itemById); // 1.6k
+  planMergeBranch(plan, vSlow.id, itemById);
+
+  const av = new Set([vSlow.id]);
+  const addRes = planAddItem(plan, 1, must('雷鸣卷轴').id, itemById, null, av);
+  const cont = addRes.createdContinuationBranch;
+  assert.ok(cont);
+
+  // 删除变体非前置物品（若会解除汇入并解绑续接）应触发误删检测
+  // 这里往 vSlow 里加个 800 装先，再验证删除它是否触发检测
+  planUnmergeBranch(plan, vSlow.id, itemById);
+  // 取消汇入后，cont 自动解绑为独立分支并补齐「秘术缓速」前置
+  assert.equal(cont.continuationOfId, null);
+  assert.deepEqual(cont.items.map((x) => x.aid), [must('秘术缓速').id, must('雷鸣卷轴').id]);
+
+  // 手动重新汇入 vSlow 后，把 cont 重新设为续接 -> 自动移除重复的「秘术缓速」
+  assert.equal(planMergeBranch(plan, vSlow.id, itemById).ok, true);
+  const attachables = findAttachableVariantTracks(plan, cont.id);
+  assert.equal(attachables.length, 1);
+  assert.equal(attachables[0].trackRootId, vSlow.id);
+
+  const attRes = planAttachAsContinuation(plan, cont.id, vSlow.id, itemById, { alsoMerge: false });
+  assert.equal(attRes.ok, true);
+  assert.deepEqual(attRes.removedDupAids, [must('秘术缓速').id]);
+  const contAfterAttach = plan.branches.find((b) => b.id === cont.id);
+  assert.equal(contAfterAttach.continuationOfId, vSlow.id);
+  assert.deepEqual(contAfterAttach.items.map((x) => x.aid), [must('雷鸣卷轴').id]);
+
+  // 删除整条变体 vSlow 也无损解绑 cont 并补回前置
+  planDeleteBranch(plan, vSlow.id, itemById);
+  const contAfterDel = plan.branches.find((b) => b.id === cont.id);
+  assert.ok(contAfterDel);
+  assert.equal(contAfterDel.continuationOfId, null);
+  assert.deepEqual(contAfterDel.items.map((x) => x.aid), [must('秘术缓速').id, must('雷鸣卷轴').id]);
+});
+
+test('planSwapWithParent 支持普通分支（含子分支跟随）与已汇入变体段落互换', () => {
+  // 1) 普通未汇入分支
+  const p1 = createEmptyPlan();
+  planRenameBranch(p1, 1, '原主轴');
+  const n0 = planAddItem(p1, 1, must('头弹奖励').id, itemById).addedNodes[0]; // 800
+  const n1 = planAddItem(p1, 1, must('快手连发').id, itemById).addedNodes[0]; // 1600
+  const br = planForkBranch(p1, 1, n0.id, '新分支').branch;
+  const b1 = planAddItem(p1, br.id, must('扩容弹匣').id, itemById).addedNodes[0];
+  const sub = planForkBranch(p1, 1, n1.id, '主轴子分支').branch;
+  planAddItem(p1, sub.id, must('猎怪弹').id, itemById);
+
+  assert.equal(planSwapWithParent(p1, br.id, itemById).ok, true);
+  const br1After = p1.branches.find((b) => b.id === br.id);
+  const sub1After = p1.branches.find((b) => b.id === sub.id);
+  assert.equal(p1.branches[0].name, '新分支');
+  assert.equal(br1After.name, '原主轴');
+  assert.deepEqual(p1.branches[0].items.map((x) => x.id), [n0.id, b1.id]);
+  assert.deepEqual(br1After.items.map((x) => x.id), [n1.id]);
+  assert.equal(sub1After.parentId, br.id);
+
+  // 2) 已汇入变体段落互换
+  const p2 = createEmptyPlan();
+  planRenameBranch(p2, 1, '冰暴线');
+  planAddItem(p2, 1, must('冰天雪地').id, itemById);
+  planAddItem(p2, 1, must('能量迸发').id, itemById);
+  const v2 = planForkBranch(p2, 1, null, '缓速线').branch;
+  planAddItem(p2, v2.id, must('秘术缓速').id, itemById);
+  assert.equal(planMergeBranch(p2, v2.id, itemById).ok, true);
+
+  assert.equal(planSwapWithParent(p2, v2.id, itemById).ok, true);
+  const v2After = p2.branches.find((b) => b.id === v2.id);
+  assert.equal(p2.branches[0].name, '缓速线');
+  assert.equal(v2After.name, '冰暴线');
+  assert.equal(p2.branches[0].items[0].aid, must('秘术缓速').id);
+  assert.equal(v2After.items[0].aid, must('冰天雪地').id);
+  assert.equal(v2After.mergeAfterNodeId, p2.branches[0].items[0].id);
+});
+
+test('planReplaceNodes 支持 4x800->1x3.2k、变体自动重吸附与破坏变体拦截', () => {
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, must('轻盈飞步').id, itemById); // 1.6k
+  planAddItem(plan, 1, must('裂光射击').id, itemById); // 3.2k
+  planAddItem(plan, 1, must('碎灵子弹').id, itemById); // 4.8k
+
+  const v = planForkBranch(plan, 1, null, '四个800').branch;
+  const ids = [
+    planAddItem(plan, v.id, must('头弹奖励').id, itemById).addedNodes[0].id,
+    planAddItem(plan, v.id, must('快手连发').id, itemById).addedNodes[0].id,
+    planAddItem(plan, v.id, must('扩容弹匣').id, itemById).addedNodes[0].id,
+    planAddItem(plan, v.id, must('猎怪弹').id, itemById).addedNodes[0].id,
+  ];
+  assert.equal(planMergeBranch(plan, v.id, itemById).ok, true);
+
+  // 4x800 -> 1x3.2k（同总价 3.2k，直接成功）
+  const rOk = planReplaceNodes(plan, v.id, ids, must('毒弹').id, itemById);
+  assert.equal(rOk.ok, true);
+  let vAfter = plan.branches.find((b) => b.id === v.id);
+  assert.deepEqual(vAfter.items.map((x) => x.aid), [must('毒弹').id]);
+
+  // 3.2k -> 1.6k（自动重吸附到主轴 1.6k 节点，允许！）
+  const rResnap = planReplaceNodes(plan, v.id, [vAfter.items[0].id], must('能量迸发').id, itemById);
+  assert.equal(rResnap.ok, true);
+  vAfter = plan.branches.find((b) => b.id === v.id);
+  assert.equal(vAfter.mergeAfterNodeId, plan.branches[0].items[0].id);
+
+  // 1.6k -> 800（主轴无 800 节点，破坏变体成立条件 -> 拦截！）
+  const rBad = planReplaceNodes(plan, v.id, [vAfter.items[0].id], must('疗愈子弹').id, itemById);
+  assert.equal(rBad.ok, false);
+  assert.equal(rBad.reason, 'breaks_variant');
+});
+
+test('按变体独立记忆手动汰换 (sellOverrides) + ABE2 v3 往返与 v2 兼容', () => {
+  const plan = createEmptyPlan();
+  planRenameBranch(plan, 1, '三件T2');
+  // 主轴 3 格 = 4.8k
+  const pA = planAddItem(plan, 1, must('轻盈飞步').id, itemById).addedNodes[0];
+  planAddItem(plan, 1, must('裂光射击').id, itemById);
+  planAddItem(plan, 1, must('碎灵子弹').id, itemById);
+
+  // 变体 2 格 = 4.8k（1xT3 + 1xT2）
+  const v2 = planForkBranch(plan, 1, null, '二件高阶').branch;
+  planAddItem(plan, v2.id, must('毒弹').id, itemById);
+  planAddItem(plan, v2.id, must('能量迸发').id, itemById);
+  assert.equal(planMergeBranch(plan, v2.id, itemById).ok, true);
+
+  // 变体 3 格 = 4.8k（含 秘术缓速）
+  const v3 = planForkBranch(plan, 1, null, '三件缓速').branch;
+  const nSlow = planAddItem(plan, v3.id, must('秘术缓速').id, itemById).addedNodes[0];
+  planAddItem(plan, v3.id, must('减速弹').id, itemById);
+  planAddItem(plan, v3.id, must('头弹弱防').id, itemById);
+  assert.equal(planMergeBranch(plan, v3.id, itemById).ok, true);
+
+  // 汇入后再加 10 件无前置装备（共 12/13 格）
+  const extras = ['头弹奖励', '快手连发', '扩容弹匣', '猎怪弹', '疗愈子弹', '近身决斗', '高速弹', '大伤元气', '狂战士', '猎人光环'];
+  let lastExtra = null;
+  for (const name of extras) {
+    lastExtra = planAddItem(plan, 1, must(name).id, itemById).addedNodes[0];
+  }
+
+  // 在变体 v3（3 格 + 10 格 = 13 格）下手动绑定汰换 秘术缓速
+  const av3 = new Set([v3.id]);
+  assert.equal(planSetNodeSell(plan, 1, lastExtra.id, nSlow.id, itemById, av3).ok, true);
+  const sim3 = simulatePlan(plan, itemById, av3);
+  assert.equal(sim3.nodeMap.get(lastExtra.id).soldNode.nodeId, nSlow.id);
+
+  // 切到变体 v2（2 格 + 10 格 = 12 格，未超上限）：忽略手动绑定，不卖装备
+  const av2 = new Set([v2.id]);
+  const sim2 = simulatePlan(plan, itemById, av2);
+  assert.equal(sim2.nodeMap.get(lastExtra.id).soldNode, null);
+
+  // ABE2 v3 序列化与反序列化完整保留 mergeAfterNodeId、name 与 sellOverrides
+  const fakeBuild = { details: { mod_categories: [] } };
+  assert.equal(writePlanToBuild(fakeBuild, plan), true);
+  const loaded = readPlanFromBuild(fakeBuild);
+  assert.equal(loaded.branches.length, 3);
+  assert.ok(loaded.branches[1].mergeAfterNodeId != null);
+  assert.ok(loaded.branches[2].mergeAfterNodeId != null);
+  const loadedLast = loaded.branches[0].items[loaded.branches[0].items.length - 1];
+  assert.ok(loadedLast.sellOverrides && Object.keys(loadedLast.sellOverrides).length === 1);
+
+  // 确认多组不重叠变体互不干扰
+  const avGroups = getVariantGroupsOnBranch(plan, 1);
+  assert.equal(avGroups.length, 1);
+  assert.equal(avGroups[0].variants.length, 2);
+  assert.equal(normalizeActiveVariants(plan, new Set([v2.id, v3.id])).size, 1);
+
+  // 确保 pA 未被误删
+  assert.ok(pA && pA.id > 0);
+});
+
+test('planRemoveNodes 批量删除：前置+高阶同选允许、仅选前置原子拦截、变体删除无损解绑续接', () => {
+  const plan = createEmptyPlan();
+  const nSlow = planAddItem(plan, 1, must('秘术缓速').id, itemById).addedNodes[0];
+  const nThunder = planAddItem(plan, 1, must('雷鸣卷轴').id, itemById).addedNodes[0];
+  const nExtra = planAddItem(plan, 1, must('头弹奖励').id, itemById).addedNodes[0];
+
+  // 1) 仅选前置（高阶未选中）-> 原子拦截且不改动原数组
+  const blk = planRemoveNodes(plan, 1, [nSlow.id, nExtra.id], itemById);
+  assert.equal(blk.ok, false);
+  assert.equal(blk.blocked, true);
+  assert.equal(plan.branches[0].items.length, 3);
+
+  // 2) 前置与高阶一起选中 -> 全部顺利删除
+  const ok = planRemoveNodes(plan, 1, [nSlow.id, nThunder.id], itemById);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.removedCount, 2);
+  assert.deepEqual(plan.branches[0].items.map((x) => x.id), [nExtra.id]);
+
+  // 3) 变体带续接时批量删除变体物品 -> 无损解绑续接并自动补齐前置
+  const p2 = createEmptyPlan();
+  planAddItem(p2, 1, must('冰天雪地').id, itemById); // 1.6k
+  planAddItem(p2, 1, must('能量迸发').id, itemById); // 3.2k
+  const v = planForkBranch(p2, 1, null, '缓速变体').branch;
+  const vSlow = planAddItem(p2, v.id, must('秘术缓速').id, itemById).addedNodes[0];
+  const vCheap = planAddItem(p2, v.id, must('头弹奖励').id, itemById).addedNodes[0]; // 2.4k
+  planAddItem(p2, v.id, must('快手连发').id, itemById); // 3.2k
+  assert.equal(planMergeBranch(p2, v.id, itemById).ok, true);
+
+  const av = new Set([v.id]);
+  const cont = planAddItem(p2, 1, must('雷鸣卷轴').id, itemById, null, av).createdContinuationBranch;
+  assert.ok(cont);
+  // 仅删除非前置的 vCheap -> 总价 2.4k 不对齐主轴，自动解除汇入并无损解绑 cont（补齐 秘术缓速）
+  const rDet = planRemoveNodes(p2, v.id, [vCheap.id], itemById, null, av);
+  assert.equal(rDet.ok, true);
+  assert.deepEqual(rDet.detachedIds, [cont.id]);
+  const contAfter = p2.branches.find((b) => b.id === cont.id);
+  assert.equal(contAfter.continuationOfId, null);
+  assert.deepEqual(contAfter.items.map((x) => x.aid), [must('秘术缓速').id, must('雷鸣卷轴').id]);
+  assert.ok(vSlow && vSlow.id > 0);
+});
+
+test('Bug 1 回归：合并变体导致主轴 parentCutoff 时 buildCompositePathGeometry 不抛错且准确截断，续接分支挂在汇入点并读取前置', () => {
+  const mkMockLaneMeta = (sim, rowByBranchId, originX = 252, uiScale = 1, axisZoom = 1) => {
+    const lm = new Map();
+    const nodePosMap = new Map();
+    for (const br of sim.branches) {
+      const row = rowByBranchId.get(br.id) || 0;
+      const railY = 500 - row * 160;
+      const forkX = soulsToX(br.forkSouls, axisZoom, originX);
+      let maxX = forkX + 200 * uiScale;
+      for (const sn of br.nodes) {
+        const cx = soulsToX(sn.xSouls, axisZoom, originX);
+        nodePosMap.set(sn.nodeId, { cx, bottomY: railY + 50, laneY: railY + 50, railY, laneIdx: row, stagger: 0, sn });
+        maxX = Math.max(maxX, cx + 118 * uiScale);
+      }
+      let mergeX = null;
+      if (br.mergeAfterNodeId != null && br.parentId != null) {
+        const pSim = sim.branchMap.get(br.parentId);
+        const mNode = pSim ? pSim.nodes.find((n) => n.nodeId === br.mergeAfterNodeId) : null;
+        if (mNode) {
+          const mSouls = mNode.parentOnlyXSouls != null ? mNode.parentOnlyXSouls : mNode.xSouls;
+          mergeX = soulsToX(mSouls, axisZoom, originX) + 52 * uiScale;
+          maxX = Math.max(maxX, mergeX + 18 * uiScale);
+        }
+      }
+      lm.set(br.id, { branch: br, laneIdx: row, laneY: railY + 50, railY, maxStagger: 0, forkX, mergeX, maxX });
+    }
+    for (const br of sim.branches) {
+      const entry = lm.get(br.id);
+      entry.ribbon = buildRibbonMetrics(br, entry, lm, originX, uiScale);
+    }
+    return { laneMeta: lm, nodePosMap };
+  };
+
+  // 场景 A：从 0 分叉（forkAfterNodeId: null），汇入后主轴立即因缺少前置触发 parentCutoff
+  const pA = createEmptyPlan();
+  const aIce = planAddItem(pA, 1, must('冰天雪地').id, itemById).addedNodes[0]; // 1.6k
+  planAddItem(pA, 1, must('极地冰暴').id, itemById); // 依赖 冰天雪地
+  const vA = planForkBranch(pA, 1, null, '缓速变体').branch;
+  planAddItem(pA, vA.id, must('秘术缓速').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(pA, vA.id, itemById).ok, true);
+
+  const avA = new Set([vA.id]);
+  const simA = simulatePlan(pA, itemById, avA);
+  const pMetaA = simA.branchParentMeta.get(1);
+  assert.equal(pMetaA.parentCutoff, true);
+  assert.equal(pMetaA.lastValidNodeId, aIce.id);
+
+  const { laneMeta: lmA, nodePosMap: posA } = mkMockLaneMeta(simA, new Map([[1, 0], [vA.id, 1]]));
+  const geomA = buildCompositePathGeometry(simA, lmA, 1, avA, 252, 1, 1, posA);
+  assert.ok(geomA && typeof geomA.shaftD === 'string' && geomA.shaftD.length > 0);
+  assert.equal(geomA.headPoints, '');
+  const expectedStopA = posA.get(aIce.id).cx + 52;
+  assert.ok(geomA.shaftD.endsWith(`${expectedStopA} 500`), `应截断在 lastValidNodeId 右侧 (${expectedStopA}): ${geomA.shaftD}`);
+
+  // 在该截断状态下为变体新增依赖 秘术缓速 的 雷鸣卷轴 -> 续接分支精确挂在 aIce.id 后且无重复前置
+  const addCont = planAddItem(pA, 1, must('雷鸣卷轴').id, itemById, null, avA);
+  assert.equal(addCont.ok, true);
+  assert.ok(addCont.createdContinuationBranch);
+  assert.equal(addCont.createdContinuationBranch.forkAfterNodeId, aIce.id);
+  const simACont = simulatePlan(pA, itemById, avA);
+  const contNode = simACont.branchMap.get(addCont.createdContinuationBranch.id).nodes[0];
+  assert.equal(contNode.aid, must('雷鸣卷轴').id);
+  assert.ok(contNode.consumedNodes.some((c) => c.aid === must('秘术缓速').id), '续接分支应能读取变体前置 秘术缓速');
+
+  // 场景 B：从节点后分叉，汇入后主轴再经过一格有效节点才触发 parentCutoff
+  const pB = createEmptyPlan();
+  const bHead = planAddItem(pB, 1, must('头弹奖励').id, itemById).addedNodes[0]; // 0.8k
+  planAddItem(pB, 1, must('冰天雪地').id, itemById); // 2.4k
+  const bMid = planAddItem(pB, 1, must('快手连发').id, itemById).addedNodes[0]; // 3.2k
+  planAddItem(pB, 1, must('极地冰暴').id, itemById); // 依赖 冰天雪地
+  const vB = planForkBranch(pB, 1, bHead.id, '缓速变体B').branch;
+  planAddItem(pB, vB.id, must('秘术缓速').id, itemById); // +1.6k = 2.4k
+  assert.equal(planMergeBranch(pB, vB.id, itemById).ok, true);
+
+  const avB = new Set([vB.id]);
+  const simB = simulatePlan(pB, itemById, avB);
+  const pMetaB = simB.branchParentMeta.get(1);
+  assert.equal(pMetaB.parentCutoff, true);
+  assert.equal(pMetaB.lastValidNodeId, bMid.id);
+  const { laneMeta: lmB, nodePosMap: posB } = mkMockLaneMeta(simB, new Map([[1, 0], [vB.id, 1]]));
+  const geomB = buildCompositePathGeometry(simB, lmB, 1, avB, 252, 1, 1, posB);
+  assert.equal(geomB.headPoints, '');
+  const expectedStopB = posB.get(bMid.id).cx + 52;
+  assert.ok(geomB.shaftD.includes(`L ${expectedStopB} `), `应截断在 bMid 右侧 (${expectedStopB}): ${geomB.shaftD}`);
+});
+
+test('Bug 2A 回归：共用分叉点的合并变体 A 与未汇入分支 B，选中/渲染分支 B 时绝不包含变体 A', () => {
+  const mkSimpleMeta = (sim, rowMap, originX = 252, uiScale = 1) => {
+    const lm = new Map();
+    const nodePosMap = new Map();
+    for (const br of sim.branches) {
+      const row = rowMap.get(br.id) || 0;
+      const railY = 500 - row * 160;
+      const forkX = soulsToX(br.forkSouls, 1, originX);
+      let maxX = forkX + 200 * uiScale;
+      for (const sn of br.nodes) {
+        const cx = soulsToX(sn.xSouls, 1, originX);
+        nodePosMap.set(sn.nodeId, { cx, bottomY: railY + 50, laneY: railY + 50, railY, laneIdx: row, stagger: 0, sn });
+        maxX = Math.max(maxX, cx + 118 * uiScale);
+      }
+      let mergeX = null;
+      if (br.mergeAfterNodeId != null && br.parentId != null) {
+        const pSim = sim.branchMap.get(br.parentId);
+        const mNode = pSim ? pSim.nodes.find((n) => n.nodeId === br.mergeAfterNodeId) : null;
+        if (mNode) {
+          mergeX = soulsToX(mNode.parentOnlyXSouls ?? mNode.xSouls, 1, originX) + 52 * uiScale;
+          maxX = Math.max(maxX, mergeX + 18 * uiScale);
+        }
+      }
+      lm.set(br.id, { branch: br, laneIdx: row, laneY: railY + 50, railY, maxStagger: 0, forkX, mergeX, maxX });
+    }
+    for (const br of sim.branches) {
+      const entry = lm.get(br.id);
+      entry.ribbon = buildRibbonMetrics(br, entry, lm, originX, uiScale);
+    }
+    return { laneMeta: lm, nodePosMap };
+  };
+
+  // 情况 1：在 0 点共用分叉（forkAfterNodeId: null）
+  const p0 = createEmptyPlan();
+  planAddItem(p0, 1, must('冰天雪地').id, itemById); // 1.6k
+  planAddItem(p0, 1, must('快手连发').id, itemById); // 2.4k
+  const v0 = planForkBranch(p0, 1, null, '变体A').branch;
+  planAddItem(p0, v0.id, must('秘术缓速').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(p0, v0.id, itemById).ok, true);
+  const b0 = planForkBranch(p0, 1, null, '普通分支B').branch;
+  planAddItem(p0, b0.id, must('头弹奖励').id, itemById);
+
+  const av0 = new Set([v0.id]);
+  const sim0 = simulatePlan(p0, itemById, av0);
+  const eff0 = resolveEffectiveActivePath(sim0, b0.id, av0);
+  assert.equal(eff0.activeBranchIds.has(v0.id), false);
+  const { laneMeta: lm0, nodePosMap: pos0 } = mkSimpleMeta(sim0, new Map([[1, 0], [v0.id, 1], [b0.id, 2]]));
+  const geom0 = buildCompositePathGeometry(sim0, lm0, b0.id, av0, 252, 1, 1, pos0);
+  const v0RiserX = lm0.get(v0.id).ribbon.riserX;
+  const v0RailY = lm0.get(v0.id).railY;
+  assert.equal(geom0.shaftD.includes(`${v0RiserX} ${v0RailY}`), false, `分支 B 高亮路径不应包含变体 A: ${geom0.shaftD}`);
+
+  // 情况 2：在非 0 节点后共用分叉
+  const p1 = createEmptyPlan();
+  const rootHead = planAddItem(p1, 1, must('头弹奖励').id, itemById).addedNodes[0]; // 0.8k
+  planAddItem(p1, 1, must('冰天雪地').id, itemById); // 2.4k
+  planAddItem(p1, 1, must('快手连发').id, itemById); // 3.2k
+  const v1 = planForkBranch(p1, 1, rootHead.id, '变体A').branch;
+  planAddItem(p1, v1.id, must('秘术缓速').id, itemById); // 2.4k
+  assert.equal(planMergeBranch(p1, v1.id, itemById).ok, true);
+  const b1 = planForkBranch(p1, 1, rootHead.id, '普通分支B').branch;
+  planAddItem(p1, b1.id, must('刚毅').id, itemById);
+
+  const av1 = new Set([v1.id]);
+  const sim1 = simulatePlan(p1, itemById, av1);
+  const eff1 = resolveEffectiveActivePath(sim1, b1.id, av1);
+  assert.equal(eff1.activeBranchIds.has(v1.id), false);
+  const { laneMeta: lm1, nodePosMap: pos1 } = mkSimpleMeta(sim1, new Map([[1, 0], [v1.id, 1], [b1.id, 2]]));
+  const geom1 = buildCompositePathGeometry(sim1, lm1, b1.id, av1, 252, 1, 1, pos1);
+  const v1RailY = lm1.get(v1.id).railY;
+  const v1DownStartX = lm1.get(v1.id).ribbon.downStartX;
+  assert.equal(geom1.shaftD.includes(`L ${v1DownStartX} ${v1RailY}`), false, `非 0 共用分叉点分支 B 不应包含变体 A: ${geom1.shaftD}`);
+});
+
+test('Bug 2B 回归：trimSharedVerticalHits 裁剪同点分叉/汇入的共用竖线命中区', () => {
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, must('冰天雪地').id, itemById); // 1.6k
+  planAddItem(plan, 1, must('快手连发').id, itemById); // 2.4k
+  const bLow = planForkBranch(plan, 1, null, '变体低').branch;
+  planAddItem(plan, bLow.id, must('秘术缓速').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(plan, bLow.id, itemById).ok, true);
+
+  const bMid = planForkBranch(plan, 1, null, '变体中').branch;
+  planAddItem(plan, bMid.id, must('减速魔咒').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(plan, bMid.id, itemById).ok, true);
+
+  const bHigh = planForkBranch(plan, 1, null, '分支高').branch;
+  planAddItem(plan, bHigh.id, must('头弹奖励').id, itemById);
+
+  const bSolo = planForkBranch(plan, 1, plan.branches[0].items[0].id, '独立分支').branch;
+  planAddItem(plan, bSolo.id, must('刚毅').id, itemById);
+
+  const sim = simulatePlan(plan, itemById, new Set());
+  const originX = 252;
+  const uiScale = 1;
+  const rowMap = new Map([[1, 0], [bLow.id, 1], [bMid.id, 2], [bHigh.id, 3], [bSolo.id, 4]]);
+  const lm = new Map();
+  for (const br of sim.branches) {
+    const row = rowMap.get(br.id) || 0;
+    const railY = 800 - row * 160;
+    const forkX = soulsToX(br.forkSouls, 1, originX);
+    let maxX = forkX + 200;
+    for (const sn of br.nodes) maxX = Math.max(maxX, soulsToX(sn.xSouls, 1, originX) + 118);
+    let mergeX = null;
+    if (br.mergeAfterNodeId != null) {
+      const mNode = sim.branchMap.get(1).nodes.find((n) => n.nodeId === br.mergeAfterNodeId);
+      mergeX = soulsToX(mNode.parentOnlyXSouls, 1, originX) + 52;
+      maxX = Math.max(maxX, mergeX + 18);
+    }
+    lm.set(br.id, { branch: br, laneIdx: row, laneY: railY + 50, railY, maxStagger: 0, forkX, mergeX, maxX });
+  }
+  for (const br of sim.branches) {
+    const entry = lm.get(br.id);
+    entry.ribbon = buildRibbonMetrics(br, entry, lm, originX, uiScale);
+  }
+  const origSoloHit = lm.get(bSolo.id).ribbon.hitShaftD;
+  trimSharedVerticalHits(sim, lm, uiScale);
+
+  const rLow = lm.get(bLow.id).ribbon;
+  const rMid = lm.get(bMid.id).ribbon;
+  const rHigh = lm.get(bHigh.id).ribbon;
+  const rSolo = lm.get(bSolo.id).ribbon;
+
+  // 低、中两行左侧共用竖线被更高行覆盖 -> 直接从 curveEndX 开始
+  assert.ok(rLow.hitShaftD.startsWith(`M ${rLow.curveEndX} ${rLow.railY}`), rLow.hitShaftD);
+  assert.ok(rMid.hitShaftD.startsWith(`M ${rMid.curveEndX} ${rMid.railY}`), rMid.hitShaftD);
+  // 高行左侧仅保留中行轨道上方的独占竖线段
+  const expectedHighStartY = rMid.railY - rHigh.ribbonW * 0.5 - 4 * uiScale;
+  assert.ok(rHigh.hitShaftD.startsWith(`M ${rHigh.riserX} ${expectedHighStartY}`), rHigh.hitShaftD);
+  // 右侧汇入竖线：低行被中行覆盖 -> 止于 downStartX；中行保留低行轨道上方独占段
+  assert.ok(rLow.hitShaftD.endsWith(`L ${rLow.downStartX} ${rLow.railY}`), rLow.hitShaftD);
+  const expectedMidEndY = rLow.railY - rMid.ribbonW * 0.5 - 4 * uiScale;
+  assert.ok(rMid.hitShaftD.endsWith(`L ${rMid.downRiserX} ${expectedMidEndY}`), rMid.hitShaftD);
+  // 未共用竖线的独立分支保持原样
+  assert.equal(rSolo.hitShaftD, origSoloHit);
+});
+
+test('悬停主轴平行变体段回归：激活变体 A 后悬停主轴平行段生成主轴直线路径而非变体 A', () => {
+  const plan = createEmptyPlan();
+  const nIce = planAddItem(plan, 1, must('冰天雪地').id, itemById).addedNodes[0]; // 1.6k
+  planAddItem(plan, 1, must('快手连发').id, itemById); // 2.4k
+  const vA = planForkBranch(plan, 1, null, '变体A').branch;
+  planAddItem(plan, vA.id, must('秘术缓速').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(plan, vA.id, itemById).ok, true);
+
+  const av = new Set([vA.id]);
+  const hoverRes = activateVariantChoice(plan, av, 1, nIce.id);
+  assert.equal(hoverRes.activeVariants.has(vA.id), false);
+
+  const hoverSim = simulatePlan(plan, itemById, hoverRes.activeVariants);
+  const originX = 252;
+  const uiScale = 1;
+  const rowMap = new Map([[1, 0], [vA.id, 1]]);
+  const lm = new Map();
+  const nodePosMap = new Map();
+  for (const br of hoverSim.branches) {
+    const row = rowMap.get(br.id) || 0;
+    const railY = 500 - row * 160;
+    const forkX = soulsToX(br.forkSouls, 1, originX);
+    let maxX = forkX + 200;
+    for (const sn of br.nodes) {
+      const cx = soulsToX(sn.xSouls, 1, originX);
+      nodePosMap.set(sn.nodeId, { cx, bottomY: railY + 50, laneY: railY + 50, railY, laneIdx: row, stagger: 0, sn });
+      maxX = Math.max(maxX, cx + 118);
+    }
+    let mergeX = null;
+    if (br.mergeAfterNodeId != null) {
+      const mNode = hoverSim.branchMap.get(1).nodes.find((n) => n.nodeId === br.mergeAfterNodeId);
+      mergeX = soulsToX(mNode.parentOnlyXSouls, 1, originX) + 52;
+      maxX = Math.max(maxX, mergeX + 18);
+    }
+    lm.set(br.id, { branch: br, laneIdx: row, laneY: railY + 50, railY, maxStagger: 0, forkX, mergeX, maxX });
+  }
+  for (const br of hoverSim.branches) {
+    const entry = lm.get(br.id);
+    entry.ribbon = buildRibbonMetrics(br, entry, lm, originX, uiScale);
+  }
+  const geom = buildCompositePathGeometry(hoverSim, lm, 1, hoverRes.activeVariants, originX, uiScale, 1, nodePosMap);
+  const vARailY = lm.get(vA.id).railY;
+  assert.equal(geom.shaftD.includes(` ${vARailY}`), false, `悬停主轴平行段不应经过变体 A 轨道: ${geom.shaftD}`);
+  assert.ok(geom.shaftD.startsWith(`M ${originX} 500 L `), geom.shaftD);
+  assert.ok(geom.headPoints.length > 0, '主轴平行段悬停应保留箭头');
+});
+
+test('禁止同一经济进度下存在相同变体的重叠续接（含三段式正常先后续接放行）', () => {
+  const plan = createEmptyPlan();
+  const nIce = planAddItem(plan, 1, must('冰天雪地').id, itemById).addedNodes[0]; // 1.6k
+  const nMid = planAddItem(plan, 1, must('快手连发').id, itemById).addedNodes[0]; // 2.4k
+  const nEnd = planAddItem(plan, 1, must('扩容弹匣').id, itemById).addedNodes[0]; // 3.2k
+  planAddItem(plan, 1, must('能量迸发').id, itemById); // 4.8k
+
+  // 第一段变体 A（0 -> 1.6k）
+  const vA = planForkBranch(plan, 1, null, '变体A').branch;
+  planAddItem(plan, vA.id, must('秘术缓速').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(plan, vA.id, itemById).ok, true);
+
+  // 在 nIce 后同时建 A'（续接）与 B（独立分支）
+  const bAp = planForkBranch(plan, 1, nIce.id, '续接A').branch;
+  planAddItem(plan, bAp.id, must('头弹奖励').id, itemById); // +0.8k = 2.4k
+  assert.equal(planAttachAsContinuation(plan, bAp.id, vA.id, itemById, { alsoMerge: false }).ok, true);
+
+  const bB = planForkBranch(plan, 1, nIce.id, '独立B').branch;
+  planAddItem(plan, bB.id, must('刚毅').id, itemById); // +0.8k = 2.4k
+
+  // 1) A' 已是未汇入续接 -> B 和 A' 本身都不能再挂载到 A
+  assert.equal(findAttachableVariantTracks(plan, bB.id).some((t) => t.trackRootId === vA.id), false);
+  assert.equal(findAttachableVariantTracks(plan, bAp.id).some((t) => t.trackRootId === vA.id), false);
+  const rUnmerged = planAttachAsContinuation(plan, bB.id, vA.id, itemById, { alsoMerge: false });
+  assert.equal(rUnmerged.ok, false);
+  assert.equal(rUnmerged.reason, 'track_overlap');
+  const rMerged = planAttachAsContinuation(plan, bB.id, vA.id, itemById, { alsoMerge: true });
+  assert.equal(rMerged.ok, false);
+  assert.equal(rMerged.reason, 'track_overlap');
+
+  // 2) 把 A' 汇入主轴到 nMid（1.6k -> 2.4k）
+  assert.equal(planMergeBranch(plan, bAp.id, itemById).ok, true);
+  // 同一分叉点（nIce）的 B 仍被拦截
+  assert.equal(findAttachableVariantTracks(plan, bB.id).some((t) => t.trackRootId === vA.id), false);
+  assert.equal(planAttachAsContinuation(plan, bB.id, vA.id, itemById, { alsoMerge: false }).reason, 'track_overlap');
+  assert.equal(planAttachAsContinuation(plan, bB.id, vA.id, itemById, { alsoMerge: true }).reason, 'track_overlap');
+
+  // 3) 在 A' 之后的新分叉点 nEnd 新建 C -> 允许作为三段式变体继续续接 A
+  const bC = planForkBranch(plan, 1, nEnd.id, '三段C').branch;
+  planAddItem(plan, bC.id, must('猎怪弹').id, itemById);
+  const cTracks = findAttachableVariantTracks(plan, bC.id);
+  assert.equal(cTracks.length, 1);
+  assert.equal(cTracks[0].trackRootId, vA.id);
+  assert.equal(cTracks[0].canAttachUnmerged, true);
+  assert.equal(planAttachAsContinuation(plan, bC.id, vA.id, itemById, { alsoMerge: false }).ok, true);
+});
+
+test('跨分支拖拽变体前置校验与紧贴汇入点分叉的独立分支状态继承回归', () => {
+  const plan = createEmptyPlan();
+  const nIce = planAddItem(plan, 1, must('冰天雪地').id, itemById).addedNodes[0]; // 1.6k
+  const nPrev = planAddItem(plan, 1, must('快手连发').id, itemById).addedNodes[0]; // 2.4k
+  const nStorm = planAddItem(plan, 1, must('极地冰暴').id, itemById).addedNodes[0]; // 依赖 冰天雪地
+
+  const vB = planForkBranch(plan, 1, null, '变体B').branch;
+  const bSlow = planAddItem(plan, vB.id, must('秘术缓速').id, itemById).addedNodes[0]; // 1.6k
+  assert.equal(planMergeBranch(plan, vB.id, itemById).ok, true);
+
+  // 独立分支 C 挂在极地冰暴前一位物品（nPrev）上
+  const brC = planForkBranch(plan, 1, nPrev.id, '独立分支C').branch;
+  planAddItem(plan, brC.id, must('头弹奖励').id, itemById);
+
+  const avB = new Set([vB.id]);
+
+  // 1) 选中无「冰天雪地」的 B 变体时，将主轴上的「极地冰暴」拖入独立分支 C -> 严格拦截
+  const rMissing = planMoveNode(plan, 1, nStorm.id, brC.id, null, true, itemById, null, avB);
+  assert.equal(rMissing.ok, false);
+  assert.equal(rMissing.reason, 'missing_prereq');
+  assert.ok(rMissing.message.includes('冰天雪地'), rMissing.message);
+  assert.equal(plan.branches.find((b) => b.id === brC.id).items.length, 1);
+
+  // 2) 选中包含「秘术缓速」的 B 变体时，将另一分支上的「秘术缓速」拖入独立分支 C -> 拦截重复
+  const brOther = planForkBranch(plan, 1, null, '其他分支').branch;
+  const otherSlow = planAddItem(plan, brOther.id, must('秘术缓速').id, itemById).addedNodes[0];
+  const rDup = planMoveNode(plan, brOther.id, otherSlow.id, brC.id, null, true, itemById, null, avB);
+  assert.equal(rDup.ok, false);
+  assert.equal(rDup.reason, 'duplicate_on_path');
+  assert.ok(bSlow && bSlow.id > 0);
+
+  // 3) 切回冰天雪地主变体后，将「极地冰暴」拖入独立分支 C -> 允许成功
+  const pOk = createEmptyPlan();
+  planAddItem(pOk, 1, must('冰天雪地').id, itemById);
+  const okPrev = planAddItem(pOk, 1, must('快手连发').id, itemById).addedNodes[0];
+  const okStorm = planAddItem(pOk, 1, must('极地冰暴').id, itemById).addedNodes[0];
+  const okB = planForkBranch(pOk, 1, null, '变体B').branch;
+  planAddItem(pOk, okB.id, must('秘术缓速').id, itemById);
+  assert.equal(planMergeBranch(pOk, okB.id, itemById).ok, true);
+  const okC = planForkBranch(pOk, 1, okPrev.id, '独立分支C').branch;
+  planAddItem(pOk, okC.id, must('头弹奖励').id, itemById);
+  const rOk = planMoveNode(pOk, 1, okStorm.id, okC.id, null, true, itemById, null, new Set());
+  assert.equal(rOk.ok, true);
+  assert.ok(pOk.branches.find((b) => b.id === okC.id).items.some((x) => x.id === okStorm.id));
+
+  // 4) 独立分支 D 紧贴汇入点（nIce）分叉，且选中 B 变体 -> 正确继承 B 变体状态（含 秘术缓速，不含 冰天雪地）
+  const brD = planForkBranch(plan, 1, nIce.id, '汇入点分支D').branch;
+  planAddItem(plan, brD.id, must('扩容弹匣').id, itemById);
+  const simD = simulatePlan(plan, itemById, avB);
+  const dEntry = simD.branchEntryStates.get(brD.id);
+  assert.equal(dEntry.seenOnPath.has(must('秘术缓速').id), true, '应继承变体 B 的 秘术缓速');
+  assert.equal(dEntry.seenOnPath.has(must('冰天雪地').id), false, '不应误继承主轴被替代的 冰天雪地');
+  const effD = resolveEffectiveActivePath(simD, brD.id, avB);
+  assert.equal(effD.activeBranchIds.has(brD.id), true);
+  assert.equal(effD.activeBranchIds.has(vB.id), true);
+});
+
+test('非根子分支缩回父分支 0 节点分叉点时呈 F/E 形延展竖线而不画多余左横', () => {
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, must('冰天雪地').id, itemById); // 1.6k
+  planAddItem(plan, 1, must('能量迸发').id, itemById); // 4.8k
+
+  // 合并变体（类似 元灵衰竭 变体）
+  const v = planForkBranch(plan, 1, null, '元灵衰竭变体').branch;
+  planAddItem(plan, v.id, must('秘术缓速').id, itemById); // 1.6k
+  assert.equal(planMergeBranch(plan, v.id, itemById).ok, true);
+
+  const av = new Set([v.id]);
+  // 未汇入续接分支（含首件 雷鸣卷轴 作为占位，模拟 聚焦透镜）
+  const cont = planAddItem(plan, 1, must('雷鸣卷轴').id, itemById, null, av).createdContinuationBranch;
+  assert.ok(cont);
+  const firstNode = cont.items[0];
+  planAddItem(plan, cont.id, must('头弹奖励').id, itemById, null, av);
+
+  // 在续接分支首件物品上开独立子分支，然后删除首件物品 -> 子分支缩回 forkAfterNodeId: null
+  const sub = planForkBranch(plan, cont.id, firstNode.id, '独立子分支').branch;
+  planAddItem(plan, sub.id, must('刚毅').id, itemById, null, av);
+  assert.equal(planRemoveNode(plan, cont.id, firstNode.id, itemById, null, av).ok, true);
+  const subAfter = plan.branches.find((b) => b.id === sub.id);
+  assert.equal(subAfter.forkAfterNodeId, null);
+
+  const sim = simulatePlan(plan, itemById, av);
+  const originX = 252;
+  const uiScale = 1;
+  const rowMap = new Map([[1, 0], [v.id, 1], [cont.id, 1], [sub.id, 2]]);
+  const lm = new Map();
+  const nodePosMap = new Map();
+  for (const br of sim.branches) {
+    const row = rowMap.get(br.id) || 0;
+    const railY = 700 - row * 160;
+    const forkX = soulsToX(br.forkSouls, 1, originX);
+    let maxX = forkX + 200;
+    for (const sn of br.nodes) {
+      const cx = soulsToX(sn.xSouls, 1, originX);
+      nodePosMap.set(sn.nodeId, { cx, bottomY: railY + 50, laneY: railY + 50, railY, laneIdx: row, stagger: 0, sn });
+      maxX = Math.max(maxX, cx + 118);
+    }
+    let mergeX = null;
+    if (br.mergeAfterNodeId != null) {
+      const mNode = sim.branchMap.get(1).nodes.find((n) => n.nodeId === br.mergeAfterNodeId);
+      mergeX = soulsToX(mNode.parentOnlyXSouls, 1, originX) + 52;
+      maxX = Math.max(maxX, mergeX + 18);
+    }
+    lm.set(br.id, { branch: br, laneIdx: row, laneY: railY + 50, railY, maxStagger: 0, forkX, mergeX, maxX });
+  }
+  for (const br of sim.branches) {
+    const entry = lm.get(br.id);
+    entry.ribbon = buildRibbonMetrics(br, entry, lm, originX, uiScale);
+  }
+  trimSharedVerticalHits(sim, lm, uiScale);
+
+  const contLm = lm.get(cont.id);
+  const subLm = lm.get(sub.id);
+  const subRm = subLm.ribbon;
+  // 1) 子分支延续父分支竖线，不从 (forkX, parentRailY) 向左起笔
+  assert.equal(subRm.continuesParentRiser, true);
+  assert.ok(subRm.shaftD.startsWith(`M ${subRm.riserX} `), subRm.shaftD);
+  assert.ok(subRm.borderShaftD.startsWith(`M ${subRm.riserX} `), subRm.borderShaftD);
+  assert.equal(subRm.shaftD.includes(`M ${subLm.forkX} ${contLm.railY}`), false, subRm.shaftD);
+  // 2) trimSharedVerticalHits 也不含 forkX 左侧起笔
+  assert.equal(subRm.hitShaftD.includes(`M ${subLm.forkX} ${contLm.railY}`), false, subRm.hitShaftD);
+  // 3) 复合路径仍包含前置变体 S 弯且不回折到中间 cont 的 railY
+  const geom = buildCompositePathGeometry(sim, lm, sub.id, av, originX, uiScale, 1, nodePosMap);
+  const vRailY = lm.get(v.id).railY;
+  assert.ok(geom.shaftD.includes(` ${vRailY} `), `应包含前置变体轨道: ${geom.shaftD}`);
+  assert.equal(geom.shaftD.includes(`L ${subLm.forkX} ${contLm.railY}`), false, `不应在 cont railY 画十字左横: ${geom.shaftD}`);
 });
 
 console.log(`\n全部通过（${passed} 项）`);

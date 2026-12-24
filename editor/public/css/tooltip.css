@@ -884,7 +884,10 @@
 .ab-prom-val.is-upgraded,
 .ab-basic-val.is-upgraded,
 .ab-scale-badge.is-upgraded,
-.ab-basic-scale.is-upgraded {
+.ab-basic-scale.is-upgraded,
+.tt-imp-val.is-buffed,
+.tt-stat-val.is-buffed,
+.tt-cd-pill.is-buffed {
   color: #A8FFC9 !important;
   text-shadow: 0 0 8px rgba(105, 231, 153, 0.35);
 }

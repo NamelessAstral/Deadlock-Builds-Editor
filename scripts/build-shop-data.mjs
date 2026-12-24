@@ -445,10 +445,12 @@ for (const entry of apiZhRaw) {
   if (entry.id != null) apiById.set(Number(entry.id), entry);
 }
 
-// 计算每个英雄的「每次射击的累积量」缩放系数（EBuildUpRate）
+// 计算每个英雄的「每次射击的累积量」缩放系数（EBuildUpRate）与基础成长表
 // 拟合自游戏实测 6 个典型英雄（单发/连发/多弹丸霰弹）：
 //   rate = (100 / (1.65 * shots_per_second + 1.60)) * proc_build_up_rate_scale
 const heroBuildupRates = {};
+const heroStatGrowth = {};
+let costBonuses = null;
 for (const h of apiHeroesRaw) {
   if (!h || h.id == null) continue;
   const wClass = h.items && h.items.weapon_primary;
@@ -459,6 +461,170 @@ for (const h of apiHeroesRaw) {
     const rate = (100 / (1.65 * wi.shots_per_second + 1.60)) * procScale;
     heroBuildupRates[String(h.id)] = Math.round(rate * 10000) / 10000;
   }
+  const lu = h.standard_level_up_upgrades || {};
+  const ss = h.starting_stats || {};
+  const lightMeleeBase = Number(ss.light_melee_damage?.value ?? ss.melee?.value ?? 50);
+  const heavyMeleeBase = Number(ss.heavy_melee_damage?.value ?? Math.round(lightMeleeBase * 2.32));
+  heroStatGrowth[String(h.id)] = {
+    spiritPerBoon: Number(lu.MODIFIER_VALUE_TECH_POWER) || 0,
+    lightMeleeBase: Number.isFinite(lightMeleeBase) ? lightMeleeBase : 50,
+    heavyMeleeBase: Number.isFinite(heavyMeleeBase) ? heavyMeleeBase : 116,
+    meleePerBoon: Number(lu.MODIFIER_VALUE_BASE_MELEE_DAMAGE_FROM_LEVEL) || 0,
+  };
+  if (!costBonuses && h.development_state === 'release' && h.cost_bonuses) {
+    const normList = (arr) => (Array.isArray(arr) ? arr.map((x) => ({
+      goldThreshold: Number(x.gold_threshold) || 0,
+      bonus: Number(x.bonus) || 0,
+    })) : []);
+    costBonuses = {
+      weapon: normList(h.cost_bonuses.weapon),
+      vitality: normList(h.cost_bonuses.vitality),
+      spirit: normList(h.cost_bonuses.spirit),
+    };
+  }
+}
+
+const STAT_MOD_SKIP_KEY_RE = /(?:Reduction|Penalty)$/i;
+function resolveScaleMeta(prop) {
+  const sf = prop && prop.scale_function;
+  if (!sf) return null;
+  const stats = new Set();
+  if (Array.isArray(sf.scaling_stats)) {
+    for (const s of sf.scaling_stats) {
+      if (s) stats.add(String(s));
+    }
+  }
+  if (sf.specific_stat_scale_type) {
+    stats.add(String(sf.specific_stat_scale_type));
+  }
+  const cls = String(sf.class_name || '');
+  let rounded = false;
+  if (cls === 'scale_function_tech_duration') {
+    stats.add('ETechDuration');
+  } else if (cls === 'scale_function_tech_range') {
+    stats.add('ETechRange');
+  } else if (cls === 'scale_function_tech_range_rounded') {
+    stats.add('ETechRange');
+    rounded = true;
+  } else if (cls === 'scale_function_ability_charges') {
+    stats.add('EMaxChargesIncrease');
+  } else if (cls === 'scale_function_ability_recharge_time') {
+    stats.add('ETechCooldownBetweenChargeUses');
+  } else if (cls === 'scale_function_healing_spirit_scale') {
+    stats.add('ETechPower');
+    stats.add('EHealingOutput');
+  } else if (cls === 'scale_function_healing_boon_scale') {
+    stats.add('ELevelUpBoons');
+    stats.add('EHealingOutput');
+  } else if (cls === 'scale_function_tech_damage' && !sf.specific_stat_scale_type) {
+    stats.add('ETechPower');
+  }
+  const statList = Array.from(stats);
+  const hasStatScale = sf.stat_scale != null && Number.isFinite(Number(sf.stat_scale));
+  if (!statList.length && !hasStatScale && !rounded) return null;
+  const meta = { stats: statList };
+  if (hasStatScale) meta.statScale = Number(sf.stat_scale);
+  if (rounded) meta.rounded = true;
+  return meta;
+}
+
+function extractItemStatMods(raw, meta) {
+  const props = raw.properties || {};
+  const nonInnateKeys = new Set();
+  for (const sec of (raw.tooltip_sections || [])) {
+    if (sec.section_type === 'innate') continue;
+    for (const attr of (sec.section_attributes || [])) {
+      for (const k of [
+        ...(attr.important_properties || []),
+        ...(attr.elevated_properties || []),
+        ...(attr.properties || []),
+      ]) {
+        if (k) nonInnateKeys.add(k);
+      }
+    }
+  }
+  const global = {};
+  const imbue = {};
+  const addMod = (bucket, field, val) => {
+    if (!Number.isFinite(val) || val === 0) return;
+    bucket[field] = (bucket[field] || 0) + val;
+  };
+  for (const [k, pv] of Object.entries(props)) {
+    if (!pv || !pv.provided_property_type) continue;
+    const flags = Array.isArray(pv.usage_flags) ? pv.usage_flags : [];
+    if (flags.includes('ConditionallyApplied') || flags.includes('IntrinsicallyProvidedInAbility')) continue;
+    const numVal = Number.parseFloat(String(pv.value == null ? '' : pv.value));
+    if (!Number.isFinite(numVal) || numVal === 0) continue;
+    const t = pv.provided_property_type;
+    if (t === 'MODIFIER_VALUE_TECH_POWER' && /Reduction|Penalty/i.test(k)) continue;
+    if (t === 'MODIFIER_VALUE_HEAL_AMP_CAST_PERCENT' && STAT_MOD_SKIP_KEY_RE.test(k)) continue;
+
+    const isImbueScope = !!(
+      meta.imbue
+      && (nonInnateKeys.has(k) || t === 'MODIFIER_VALUE_TECH_RADIUS_PERCENT')
+    );
+    const bucket = isImbueScope ? imbue : global;
+    switch (t) {
+      case 'MODIFIER_VALUE_TECH_POWER':
+        if (k === 'BonusSpiritForChargedAbilities') {
+          if (numVal > 0) addMod(bucket, 'chargedSpiritPower', numVal);
+        } else if (numVal > 0) {
+          addMod(bucket, 'spiritPower', numVal);
+        }
+        break;
+      case 'MODIFIER_VALUE_TECH_POWER_PERCENT':
+        addMod(bucket, 'spiritPowerPct', numVal);
+        break;
+      case 'MODIFIER_VALUE_COOLDOWN_REDUCTION_PERCENTAGE':
+        if (k === 'CooldownReductionOnChargedAbilities') {
+          if (numVal > 0) addMod(bucket, 'chargedCdr', numVal);
+        } else if (numVal > 0) {
+          addMod(bucket, 'cdr', numVal);
+        }
+        break;
+      case 'MODIFIER_VALUE_ULTIMATE_COOLDOWN_REDUCTION_PERCENTAGE':
+        if (numVal > 0) addMod(bucket, 'ultCdr', numVal);
+        break;
+      case 'MODIFIER_VALUE_ITEM_COOLDOWN_REDUCTION_PERCENTAGE':
+        if (numVal > 0) addMod(bucket, 'itemCdr', numVal);
+        break;
+      case 'MODIFIER_VALUE_COOLDOWN_BETWEEN_CHARGE_REDUCTION_PERCENTAGE':
+        if (numVal > 0) addMod(bucket, 'chargeCdReduction', numVal);
+        break;
+      case 'MODIFIER_VALUE_BONUS_ABILITY_CHARGES':
+        if (numVal > 0) addMod(bucket, 'bonusCharges', numVal);
+        break;
+      case 'MODIFIER_VALUE_TECH_RANGE_PERCENT':
+        addMod(bucket, 'rangePct', numVal);
+        break;
+      case 'MODIFIER_VALUE_TECH_RADIUS_PERCENT':
+        addMod(bucket, 'radiusPct', numVal);
+        break;
+      case 'MODIFIER_VALUE_BONUS_ABILITY_DURATION_PERCENTAGE':
+        addMod(bucket, 'durationPct', numVal);
+        break;
+      case 'MODIFIER_VALUE_HEAL_AMP_CAST_PERCENT':
+        addMod(bucket, 'healAmpCastPct', numVal);
+        break;
+      case 'MODIFIER_VALUE_MELEE_DAMAGE_INCREASE':
+        addMod(bucket, 'meleeDamagePct', numVal);
+        break;
+      case 'MODIFIER_VALUE_WEAPON_POWER':
+        if (numVal > 0 && !/CloseRange|LongRange|Stack|Bonus/i.test(k)) {
+          addMod(bucket, 'weaponPowerPct', numVal);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  const hasGlobal = Object.keys(global).length > 0;
+  const hasImbue = Object.keys(imbue).length > 0;
+  if (!hasGlobal && !hasImbue) return null;
+  const res = {};
+  if (hasGlobal) res.global = global;
+  if (hasImbue) res.imbue = imbue;
+  return res;
 }
 
 // ---------------- 解析单条属性图标 ----------------
@@ -779,7 +945,13 @@ for (const meta of itemsData) {
 
         // 提取冷却/充能栏头（非 innate 区块中的 AbilityCooldown / AbilityChargeUpTime）
         if (sec.section_type !== 'innate' && k === 'AbilityCooldown' && !cooldown && val && val !== '0') {
-          cooldown = { value: val, postfix: pv.postfix || 's', label: pv.label || '冷却' };
+          const cdMeta = resolveScaleMeta(pv);
+          cooldown = {
+            value: val,
+            postfix: pv.postfix || 's',
+            label: pv.label || '冷却',
+            ...(cdMeta ? { scaleMeta: cdMeta } : {}),
+          };
           return null;
         }
         if (sec.section_type !== 'innate' && k === 'AbilityChargeUpTime' && !chargeUp && val && val !== '0') {
@@ -795,6 +967,7 @@ for (const meta of itemsData) {
           postfix = postfix || '%';
         }
         const isBuildupScale = !!(pv.scale_function && pv.scale_function.specific_stat_scale_type === 'EBuildUpRate');
+        const scaleMeta = resolveScaleMeta(pv);
         return {
           key: k,
           value: val,
@@ -811,6 +984,7 @@ for (const meta of itemsData) {
           negative: !!pv.negative_attribute,
           conditional: !!pv.conditional || (pv.usage_flags || []).includes('ConditionallyApplied'),
           scaling: resolveScaling(pv),
+          ...(scaleMeta ? { scaleMeta } : {}),
           ...(isBuildupScale ? { buildupScale: true } : {}),
         };
       };
@@ -847,6 +1021,7 @@ for (const meta of itemsData) {
   const fallbackDesc = sanitizeDescHtml((raw.description && (raw.description.desc || raw.description.active || raw.description.passive)) || '');
 
   const filters = deriveFilters(raw, meta, vdataStates.get(meta.devName), existingStateFilters.get(meta.devName));
+  const statMods = extractItemStatMods(raw, meta);
   const itemObj = {
     id: meta.abilityId,
     devName: meta.devName,
@@ -868,6 +1043,7 @@ for (const meta of itemsData) {
     componentKeys: (raw.component_items || []).slice(),
     upgradesInto: [],
     filters,
+    ...(statMods ? { statMods } : {}),
     sections,
     fallbackDesc,
   };
@@ -917,6 +1093,8 @@ const outJson = {
   generatedAt: new Date().toISOString(),
   itemCount: builtItems.length,
   heroBuildupRates,
+  heroStatGrowth,
+  costBonuses,
   filterGroups: FILTER_GROUPS,
   filterMeta: FILTER_META,
   items: builtItems,

@@ -1,6 +1,6 @@
 {
   "name": "deadlock-builds-editor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Offline Deadlock hero builds editor (cached_hero_builds.kv3) with replicated shop UI and advanced timeline route editor.",

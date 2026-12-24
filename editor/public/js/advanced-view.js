@@ -19,6 +19,7 @@ import {
   simulatePlan,
   planAddItem,
   planRemoveNode,
+  planRemoveNodes,
   planRemoveAidEverywhere,
   planForkBranch,
   planRenameBranch,
@@ -26,9 +27,31 @@ import {
   planSetNodeSell,
   planClearItems,
   planMoveNode,
+  planMergeBranch,
+  planUnmergeBranch,
+  checkMergeEligibility,
+  findAttachableVariantTracks,
+  planAttachAsContinuation,
+  planSwapWithParent,
+  planReplaceNodes,
+  willRemoveNodeDetachContinuations,
+  getTrackRootId,
+  getTrackBranchIds,
+  getBranchDisplayName,
+  getMergedVariantSpan,
+  getVariantGroupsOnBranch,
+  normalizeActiveVariants,
+  activateVariantChoice,
+  resolveEffectiveActivePath,
   findOccupyingUpgradeForNode,
   findItemOnBranchPath,
   getSkillStateAtLevel,
+  getBranchNodeChain,
+  getBranchSnapshotAtSouls,
+  resolveItemHoverSnapshot,
+  computeAbilityModifiersAtSnapshot,
+  computeItemModifiersAtSnapshot,
+  soulsToBoonLevel,
   computeRemainingSkillPoints,
   collectBranchAncestorIds,
   collectActiveBranchItemIds,
@@ -81,6 +104,7 @@ const PART_SCALE_KEYS = [
   'starScale',
   'priceDeltaScale',
   'hoverSoulScale',
+  'cursorSoulScale',
 ];
 const SCALE_CHANNELS = [
   { key: 'uiScale', label: '整体', min: 50, max: 160, isMaster: true },
@@ -94,6 +118,7 @@ const SCALE_CHANNELS = [
   { key: 'starScale', label: '4.8k 标记', min: 50, max: 200 },
   { key: 'priceDeltaScale', label: '价格增量', min: 50, max: 200 },
   { key: 'hoverSoulScale', label: '物品卡与技能点对应魂魄', min: 50, max: 200 },
+  { key: 'cursorSoulScale', label: '游标魂魄数值', min: 50, max: 200 },
 ];
 const BOON_MODES = ['remaining', 'points', 'level'];
 const BOON_MODE_LABELS = {
@@ -176,7 +201,7 @@ function makeStarSvg(cat, kind) {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function buildRibbonMetrics(br, lm, laneMeta, originX, uiScale) {
+export function buildRibbonMetrics(br, lm, laneMeta, originX, uiScale) {
   const ribbonW = 40 * uiScale;
   const borderW = 2.6 * uiScale;
   const headLen = 36 * uiScale;
@@ -185,45 +210,88 @@ function buildRibbonMetrics(br, lm, laneMeta, originX, uiScale) {
   let r = 0;
   let curveEndX = originX;
   let parentRailY = lm.railY;
+  let riserX = null;
+  let downRiserX = null;
+  let downStartX = null;
+  let dirY = 0;
+  let continuesParentRiser = false;
   let neckX;
+  let tipX;
   let shaftD;
   let borderShaftD;
   let hitShaftD;
+  let headPoints = '';
+  const isMerged = br.parentId != null && br.mergeAfterNodeId != null;
 
   if (br.parentId == null) {
     neckX = Math.max(originX + 48 * uiScale, lm.maxX - headLen);
+    tipX = neckX + headLen;
     shaftD = `M ${originX} ${lm.railY} L ${neckX + 2} ${lm.railY}`;
     borderShaftD = `M ${originX - borderW} ${lm.railY} L ${neckX + 1} ${lm.railY}`;
     hitShaftD = `M ${originX} ${lm.railY} L ${neckX} ${lm.railY}`;
+    headPoints = `${neckX},${lm.railY - headHalfH} ${tipX},${lm.railY} ${neckX},${lm.railY + headHalfH}`;
   } else {
     const pm = laneMeta.get(br.parentId) || laneMeta.get(1);
     parentRailY = pm ? pm.railY : (lm.railY + BASE_LANE_H * uiScale);
     const dy = Math.abs(parentRailY - lm.railY);
-    const dirY = lm.railY < parentRailY ? -1 : 1;
+    dirY = lm.railY < parentRailY ? -1 : 1;
     r = Math.min(30 * uiScale, Math.max(10 * uiScale, dy * 0.42));
-    const riserX = lm.forkX + r;
+    riserX = lm.forkX + r;
     curveEndX = lm.forkX + 2 * r;
-    neckX = Math.max(curveEndX + 16 * uiScale, lm.maxX - headLen);
-    const curveSegs = `Q ${riserX} ${parentRailY} ${riserX} ${parentRailY + dirY * r} L ${riserX} ${lm.railY - dirY * r} Q ${riserX} ${lm.railY} ${curveEndX} ${lm.railY}`;
-    const curvePrefix = `M ${lm.forkX} ${parentRailY} ${curveSegs}`;
-    const atRootOrigin = br.forkAfterNodeId == null && Math.abs(lm.forkX - originX) < 0.5;
+    continuesParentRiser = !!(
+      pm
+      && pm.branch
+      && pm.branch.parentId != null
+      && br.forkAfterNodeId == null
+      && Math.abs(lm.forkX - pm.forkX) < 1
+    );
+    const curveSegs = continuesParentRiser
+      ? `L ${riserX} ${lm.railY - dirY * r} Q ${riserX} ${lm.railY} ${curveEndX} ${lm.railY}`
+      : `Q ${riserX} ${parentRailY} ${riserX} ${parentRailY + dirY * r} L ${riserX} ${lm.railY - dirY * r} Q ${riserX} ${lm.railY} ${curveEndX} ${lm.railY}`;
+    const curvePrefix = continuesParentRiser
+      ? `M ${riserX} ${parentRailY - dirY * r} ${curveSegs}`
+      : `M ${lm.forkX} ${parentRailY} ${curveSegs}`;
+    const atRootOrigin = !continuesParentRiser && br.forkAfterNodeId == null && Math.abs(lm.forkX - originX) < 0.5;
     const borderPrefix = atRootOrigin
       ? `M ${lm.forkX - borderW} ${parentRailY} L ${lm.forkX} ${parentRailY} ${curveSegs}`
       : curvePrefix;
-    shaftD = `${curvePrefix} L ${neckX + 2} ${lm.railY}`;
-    borderShaftD = `${borderPrefix} L ${neckX + 1} ${lm.railY}`;
-    hitShaftD = `${curvePrefix} L ${neckX} ${lm.railY}`;
+
+    if (isMerged) {
+      const mergeTargetX = lm.mergeX != null ? lm.mergeX : lm.maxX;
+      const minJoinX = curveEndX + 2 * r + 12 * uiScale;
+      const joinX = Math.max(minJoinX, mergeTargetX);
+      downRiserX = joinX - r;
+      downStartX = joinX - 2 * r;
+      const downCurve = `Q ${downRiserX} ${lm.railY} ${downRiserX} ${lm.railY - dirY * r} L ${downRiserX} ${parentRailY + dirY * r} Q ${downRiserX} ${parentRailY} ${joinX} ${parentRailY}`;
+      neckX = joinX;
+      tipX = joinX;
+      shaftD = `${curvePrefix} L ${downStartX} ${lm.railY} ${downCurve}`;
+      borderShaftD = `${borderPrefix} L ${downStartX} ${lm.railY} ${downCurve}`;
+      hitShaftD = shaftD;
+      headPoints = '';
+    } else {
+      neckX = Math.max(curveEndX + 16 * uiScale, lm.maxX - headLen);
+      tipX = neckX + headLen;
+      shaftD = `${curvePrefix} L ${neckX + 2} ${lm.railY}`;
+      borderShaftD = `${borderPrefix} L ${neckX + 1} ${lm.railY}`;
+      hitShaftD = `${curvePrefix} L ${neckX} ${lm.railY}`;
+      headPoints = `${neckX},${lm.railY - headHalfH} ${tipX},${lm.railY} ${neckX},${lm.railY + headHalfH}`;
+    }
   }
 
-  const tipX = neckX + headLen;
-  const headPoints = `${neckX},${lm.railY - headHalfH} ${tipX},${lm.railY} ${neckX},${lm.railY + headHalfH}`;
   return {
+    isMerged,
+    continuesParentRiser,
     ribbonW,
     borderW,
     headLen,
     headHalfH,
     r,
     curveEndX,
+    riserX,
+    downRiserX,
+    downStartX,
+    dirY,
     neckX,
     tipX,
     railY: lm.railY,
@@ -233,6 +301,93 @@ function buildRibbonMetrics(br, lm, laneMeta, originX, uiScale) {
     hitShaftD,
     headPoints,
   };
+}
+
+export function trimSharedVerticalHits(sim, laneMeta, uiScale) {
+  if (!sim || !Array.isArray(sim.branches) || !laneMeta) return;
+  const nonRoots = [];
+  for (const br of sim.branches) {
+    if (br.parentId == null) continue;
+    const lm = laneMeta.get(br.id);
+    if (!lm || !lm.ribbon) continue;
+    nonRoots.push({ br, lm, rm: lm.ribbon });
+  }
+  const yOverlaps = (a, b) => {
+    const aMin = Math.min(a.railY, a.parentRailY);
+    const aMax = Math.max(a.railY, a.parentRailY);
+    const bMin = Math.min(b.railY, b.parentRailY);
+    const bMax = Math.max(b.railY, b.parentRailY);
+    return Math.min(aMax, bMax) - Math.max(aMin, bMin) > 2;
+  };
+
+  for (const cur of nonRoots) {
+    const { lm, rm } = cur;
+    const r = rm.r;
+    const dirY = rm.dirY || -1;
+    let startPart;
+
+    if (rm.riserX != null) {
+      const sharingLeft = nonRoots.filter((o) => (
+        o !== cur
+        && o.rm.riserX != null
+        && Math.abs(o.rm.riserX - rm.riserX) <= 2
+        && yOverlaps(o.rm, rm)
+      ));
+      const hasHigherLeft = sharingLeft.some((o) => o.rm.railY < lm.railY);
+      const lowerLeft = sharingLeft.filter((o) => lm.railY < o.rm.railY && o.rm.railY < rm.parentRailY);
+      if (hasHigherLeft) {
+        startPart = `M ${rm.curveEndX} ${lm.railY}`;
+      } else if (lowerLeft.length) {
+        const highestLowerRailY = Math.min(...lowerLeft.map((o) => o.rm.railY));
+        const yStart = highestLowerRailY - rm.ribbonW * 0.5 - 4 * uiScale;
+        if (yStart > lm.railY + r) {
+          startPart = `M ${rm.riserX} ${yStart} L ${rm.riserX} ${lm.railY + r} Q ${rm.riserX} ${lm.railY} ${rm.curveEndX} ${lm.railY}`;
+        } else {
+          startPart = `M ${rm.curveEndX} ${lm.railY}`;
+        }
+      } else if (rm.continuesParentRiser) {
+        const yStart = rm.parentRailY + dirY * (rm.ribbonW * 0.5 + 4 * uiScale);
+        if (yStart > lm.railY + r) {
+          startPart = `M ${rm.riserX} ${yStart} L ${rm.riserX} ${lm.railY + r} Q ${rm.riserX} ${lm.railY} ${rm.curveEndX} ${lm.railY}`;
+        } else {
+          startPart = `M ${rm.curveEndX} ${lm.railY}`;
+        }
+      } else {
+        startPart = `M ${lm.forkX} ${rm.parentRailY} Q ${rm.riserX} ${rm.parentRailY} ${rm.riserX} ${rm.parentRailY + dirY * r} L ${rm.riserX} ${lm.railY - dirY * r} Q ${rm.riserX} ${lm.railY} ${rm.curveEndX} ${lm.railY}`;
+      }
+    } else {
+      startPart = `M ${rm.curveEndX} ${lm.railY}`;
+    }
+
+    if (rm.isMerged && rm.downRiserX != null && rm.downStartX != null) {
+      const sharingRight = nonRoots.filter((o) => (
+        o !== cur
+        && o.rm.isMerged
+        && o.rm.downRiserX != null
+        && Math.abs(o.rm.downRiserX - rm.downRiserX) <= 2
+        && yOverlaps(o.rm, rm)
+      ));
+      const hasHigherRight = sharingRight.some((o) => o.rm.railY < lm.railY);
+      const lowerRight = sharingRight.filter((o) => lm.railY < o.rm.railY && o.rm.railY < rm.parentRailY);
+      let endPart;
+      if (hasHigherRight) {
+        endPart = `L ${rm.downStartX} ${lm.railY}`;
+      } else if (lowerRight.length) {
+        const highestLowerRailY = Math.min(...lowerRight.map((o) => o.rm.railY));
+        const yEnd = highestLowerRailY - rm.ribbonW * 0.5 - 4 * uiScale;
+        if (yEnd > lm.railY + r) {
+          endPart = `L ${rm.downStartX} ${lm.railY} Q ${rm.downRiserX} ${lm.railY} ${rm.downRiserX} ${lm.railY + r} L ${rm.downRiserX} ${yEnd}`;
+        } else {
+          endPart = `L ${rm.downStartX} ${lm.railY}`;
+        }
+      } else {
+        endPart = `L ${rm.downStartX} ${lm.railY} Q ${rm.downRiserX} ${lm.railY} ${rm.downRiserX} ${lm.railY - dirY * r} L ${rm.downRiserX} ${rm.parentRailY + dirY * r} Q ${rm.downRiserX} ${rm.parentRailY} ${rm.tipX} ${rm.parentRailY}`;
+      }
+      rm.hitShaftD = `${startPart} ${endPart}`;
+    } else {
+      rm.hitShaftD = `${startPart} L ${rm.neckX} ${lm.railY}`;
+    }
+  }
 }
 
 function getBranchChain(plan, targetBranchId) {
@@ -248,7 +403,155 @@ function getBranchChain(plan, targetBranchId) {
   return chain;
 }
 
-function buildHoverPathGeometry(plan, laneMeta, targetBranchId, originX, uiScale) {
+export function buildCompositePathGeometry(sim, laneMeta, targetBranchId, activeVariants, originX, uiScale, axisZoom = 1, nodePosMap = null) {
+  if (!sim || !sim.plan) return null;
+  const plan = sim.plan;
+  const activeSet = normalizeActiveVariants(plan, activeVariants);
+  const byId = new Map(plan.branches.map((b) => [b.id, b]));
+  let tailBr = byId.get(Number(targetBranchId)) || byId.get(1);
+  if (!tailBr) return null;
+  if (tailBr.mergeAfterNodeId != null && byId.has(tailBr.parentId)) {
+    tailBr = byId.get(tailBr.parentId);
+  }
+  const chain = getBranchChain(plan, tailBr.id);
+  if (!chain.length) return null;
+  const firstLm = laneMeta.get(chain[0].id);
+  const tailLm = laneMeta.get(chain[chain.length - 1].id);
+  if (!firstLm || !firstLm.ribbon || !tailLm || !tailLm.ribbon) return null;
+
+  const effSteps = [{ br: chain[0], exitAfterNodeId: null }];
+  for (let i = 1; i < chain.length; i++) {
+    const cur = chain[i];
+    const top = effSteps[effSteps.length - 1];
+    const curLm = laneMeta.get(cur.id);
+    const topLm = laneMeta.get(top.br.id);
+    if (
+      effSteps.length >= 2
+      && cur.forkAfterNodeId == null
+      && curLm
+      && topLm
+      && Math.abs(curLm.forkX - topLm.forkX) < 1
+    ) {
+      // 沿同一竖线直上，保留最底层脱离前驱轨道时的 exitAfterNodeId（确保前驱上的已激活合并变体仍被完整包含）
+      top.br = cur;
+    } else {
+      effSteps.push({ br: cur, exitAfterNodeId: cur.forkAfterNodeId });
+    }
+  }
+
+  const { ribbonW, borderW } = tailLm.ribbon;
+  const borderParts = [`M ${originX - borderW} ${firstLm.railY}`];
+  const fillParts = [`M ${originX} ${firstLm.railY}`];
+  let curX = originX;
+  let lastY = firstLm.railY;
+
+  for (let i = 0; i < effSteps.length; i++) {
+    const br = effSteps[i].br;
+    const lm = laneMeta.get(br.id);
+    if (!lm || !lm.ribbon) continue;
+    const nextStep = effSteps[i + 1] || null;
+    const nextBr = nextStep ? nextStep.br : null;
+    const nextLm = nextBr ? laneMeta.get(nextBr.id) : null;
+    const stopX = nextLm ? nextLm.forkX : lm.ribbon.neckX;
+
+    if (i > 0) {
+      const prevLm = laneMeta.get(effSteps[i - 1].br.id);
+      if (prevLm && prevLm.ribbon) {
+        const fx = lm.forkX;
+        const r = lm.ribbon.r;
+        const riserX = fx + r;
+        const dirY = lm.railY < prevLm.railY ? -1 : 1;
+        const cEnd = fx + 2 * r;
+        const pre = `L ${fx} ${prevLm.railY}`;
+        const curve = `Q ${riserX} ${prevLm.railY} ${riserX} ${prevLm.railY + dirY * r} L ${riserX} ${lm.railY - dirY * r} Q ${riserX} ${lm.railY} ${cEnd} ${lm.railY}`;
+        borderParts.push(pre, curve);
+        fillParts.push(pre, curve);
+        curX = cEnd;
+        lastY = lm.railY;
+      }
+    }
+
+    // 沿本分支按结构索引精确筛选已激活的合并变体 S 弯绕行路段（避免同分叉点误拼）
+    let activeMerged;
+    if (nextStep != null && nextStep.exitAfterNodeId == null) {
+      activeMerged = [];
+    } else {
+      const stopIdx = nextStep != null
+        ? br.items.findIndex((it) => it.id === nextStep.exitAfterNodeId)
+        : Infinity;
+      activeMerged = plan.branches
+        .filter((c) => c.parentId === br.id && c.mergeAfterNodeId != null && activeSet.has(c.id))
+        .map((c) => ({ c, sp: getMergedVariantSpan(plan, c), cm: laneMeta.get(c.id) }))
+        .filter((x) => x.sp && x.cm && x.cm.ribbon && x.sp.endIdx <= stopIdx)
+        .sort((a, b) => a.sp.startIdx - b.sp.startIdx);
+    }
+
+    for (const { cm } of activeMerged) {
+      const rm = cm.ribbon;
+      const segPre = cm.forkX >= curX ? `L ${cm.forkX} ${lm.railY}` : `M ${cm.forkX} ${lm.railY}`;
+      // 使用变体自己的 shaftD（去掉开头的 M fx py，接在当前路径后）
+      const subD = rm.shaftD.replace(/^M\s+[^\s]+\s+[^\s]+\s+/, '');
+      borderParts.push(segPre, subD);
+      fillParts.push(segPre, subD);
+      curX = rm.tipX;
+      lastY = lm.railY;
+    }
+
+    if (nextBr) {
+      if (stopX >= curX) {
+        borderParts.push(`L ${stopX} ${lm.railY}`);
+        fillParts.push(`L ${stopX} ${lm.railY}`);
+        curX = stopX;
+      }
+    } else {
+      const pMeta = sim.branchParentMeta && sim.branchParentMeta.get(br.id);
+      if (pMeta && pMeta.parentCutoff) {
+        const lastValidPos = pMeta.lastValidNodeId != null && nodePosMap
+          ? nodePosMap.get(pMeta.lastValidNodeId)
+          : null;
+        const lastValidSn = pMeta.lastValidNodeId != null ? sim.nodeMap.get(pMeta.lastValidNodeId) : null;
+        const lastValidX = lastValidPos
+          ? lastValidPos.cx + 52 * uiScale
+          : (lastValidSn ? soulsToX(lastValidSn.xSouls, axisZoom, originX) + 52 * uiScale : curX);
+        const stopValidX = Math.max(curX, lastValidX);
+        if (stopValidX > curX) {
+          borderParts.push(`L ${stopValidX} ${lm.railY}`);
+          fillParts.push(`L ${stopValidX} ${lm.railY}`);
+        }
+        return {
+          borderShaftD: borderParts.join(' '),
+          shaftD: fillParts.join(' '),
+          headPoints: '',
+          ribbonW,
+          borderW,
+        };
+      }
+      borderParts.push(`L ${lm.ribbon.neckX + 1} ${lm.railY}`);
+      fillParts.push(`L ${lm.ribbon.neckX + 2} ${lm.railY}`);
+      lastY = lm.railY;
+    }
+  }
+  void lastY;
+  return {
+    borderShaftD: borderParts.join(' '),
+    shaftD: fillParts.join(' '),
+    headPoints: tailLm.ribbon.headPoints,
+    ribbonW,
+    borderW,
+  };
+}
+
+function buildHoverPathGeometry(plan, laneMeta, targetBranchId, originX, uiScale, activeVariants = null, sim = null, axisZoom = 1, nodePosMap = null) {
+  const byId = new Map(plan.branches.map((b) => [b.id, b]));
+  const targetBr = byId.get(Number(targetBranchId));
+  if (sim && targetBr && (targetBr.mergeAfterNodeId != null || targetBr.continuationOfId != null)) {
+    const hoverAv = activateVariantChoice(plan, activeVariants, targetBr.id).activeVariants;
+    const parentId = targetBr.mergeAfterNodeId != null ? targetBr.parentId : targetBr.id;
+    return buildCompositePathGeometry(sim, laneMeta, parentId, hoverAv, originX, uiScale, axisZoom, nodePosMap);
+  }
+  if (sim && targetBr && targetBr.mergeAfterNodeId == null) {
+    return buildCompositePathGeometry(sim, laneMeta, targetBr.id, activeVariants, originX, uiScale, axisZoom, nodePosMap);
+  }
   const chain = getBranchChain(plan, targetBranchId);
   if (!chain.length) return null;
   const targetLm = laneMeta.get(chain[chain.length - 1].id);
@@ -274,10 +577,29 @@ function buildHoverPathGeometry(plan, laneMeta, targetBranchId, originX, uiScale
   borderParts.push(`M ${originX - borderW} ${firstLm.railY}`);
   fillParts.push(`M ${originX} ${firstLm.railY}`);
 
-  let curX = originX;
+  const effChain = [chain[0]];
   for (let i = 1; i < chain.length; i++) {
-    const prevLm = laneMeta.get(chain[i - 1].id);
-    const curLm = laneMeta.get(chain[i].id);
+    const cur = chain[i];
+    const top = effChain[effChain.length - 1];
+    const curLm = laneMeta.get(cur.id);
+    const topLm = laneMeta.get(top.id);
+    if (
+      effChain.length >= 2
+      && cur.forkAfterNodeId == null
+      && curLm
+      && topLm
+      && Math.abs(curLm.forkX - topLm.forkX) < 1
+    ) {
+      effChain[effChain.length - 1] = cur;
+    } else {
+      effChain.push(cur);
+    }
+  }
+
+  let curX = originX;
+  for (let i = 1; i < effChain.length; i++) {
+    const prevLm = laneMeta.get(effChain[i - 1].id);
+    const curLm = laneMeta.get(effChain[i].id);
     if (!prevLm || !curLm || !curLm.ribbon) continue;
     const rm = curLm.ribbon;
     const fx = curLm.forkX;
@@ -328,10 +650,12 @@ function renderSvgHoverRibbon(layerEl, geom, uiScale) {
     d: geom.borderShaftD,
     'stroke-width': geom.ribbonW + geom.borderW * 2,
   }));
-  shadowG.appendChild(mk('polygon', {
-    points: geom.headPoints,
-    'stroke-width': geom.borderW * 2,
-  }));
+  if (geom.headPoints) {
+    shadowG.appendChild(mk('polygon', {
+      points: geom.headPoints,
+      'stroke-width': geom.borderW * 2,
+    }));
+  }
   layerEl.appendChild(shadowG);
 
   layerEl.appendChild(mk('path', {
@@ -339,31 +663,38 @@ function renderSvgHoverRibbon(layerEl, geom, uiScale) {
     d: geom.borderShaftD,
     'stroke-width': geom.ribbonW + geom.borderW * 2,
   }));
-  layerEl.appendChild(mk('polygon', {
-    class: 'adv-ribbon-head-border',
-    points: geom.headPoints,
-    'stroke-width': geom.borderW * 2,
-  }));
+  if (geom.headPoints) {
+    layerEl.appendChild(mk('polygon', {
+      class: 'adv-ribbon-head-border',
+      points: geom.headPoints,
+      'stroke-width': geom.borderW * 2,
+    }));
+  }
   layerEl.appendChild(mk('path', {
     class: 'adv-ribbon-fill',
     d: geom.shaftD,
     'stroke-width': geom.ribbonW,
   }));
-  layerEl.appendChild(mk('polygon', {
-    class: 'adv-ribbon-head-fill',
-    points: geom.headPoints,
-  }));
+  if (geom.headPoints) {
+    layerEl.appendChild(mk('polygon', {
+      class: 'adv-ribbon-head-fill',
+      points: geom.headPoints,
+    }));
+  }
 }
 
 export function createAdvancedController({
   store,
   itemById,
+  shopMeta = null,
   skillDetailsMap,
   tooltip,
   abilityTooltip,
   audio,
   showToast,
   askConfirm,
+  openCustomContextMenu,
+  closeContextMenu,
   syncDockSpacer,
   onToggleEditMode,
   onCancelEditMode,
@@ -390,6 +721,7 @@ export function createAdvancedController({
     starScale: DEFAULT_PART_SCALE,
     priceDeltaScale: DEFAULT_PART_SCALE,
     hoverSoulScale: DEFAULT_PART_SCALE,
+    cursorSoulScale: DEFAULT_PART_SCALE,
     panX: 0,
     panY: 0,
     curSkillTop: 0,
@@ -404,11 +736,15 @@ export function createAdvancedController({
     showAxisSkills: false,
     showPriceDelta: true,
     activeBranchId: 1,
+    activeVariants: new Set(),
+    selectedNodes: { branchId: null, nodeIds: [], anchorNodeId: null },
     editingBranchId: null,
     pickingSellForNodeId: null,
     hoveredNodeId: null,
     hoveredBranchId: null,
+    hoveredParentNodeId: null,
     draggingSkill: null,
+    progressCursor: null, // null | { itemSouls, soulSouls, separated }
   };
 
   function getPersistedConfig() {
@@ -426,6 +762,7 @@ export function createAdvancedController({
       starScale: Math.round(viewState.starScale * 1000) / 1000,
       priceDeltaScale: Math.round(viewState.priceDeltaScale * 1000) / 1000,
       hoverSoulScale: Math.round(viewState.hoverSoulScale * 1000) / 1000,
+      cursorSoulScale: Math.round(viewState.cursorSoulScale * 1000) / 1000,
       tickScaleIdx: viewState.tickScaleIdx,
       boonMode: viewState.boonMode,
       showPriceTicks: !!viewState.showPriceTicks,
@@ -453,6 +790,9 @@ export function createAdvancedController({
     worldEl.style.setProperty('--adv-cat-spend-scale', String(round3(ui * viewState.catSpendScale)));
     if (fixedSoulPill) {
       fixedSoulPill.style.setProperty('--adv-hover-soul-scale', String(round3(ui * viewState.hoverSoulScale)));
+    }
+    if (shellEls && shellEls.cursorOverlay) {
+      shellEls.cursorOverlay.style.setProperty('--adv-cursor-soul-scale', String(round3(ui * viewState.cursorSoulScale)));
     }
     if (shellEls && shellEls.skillsSticky) {
       shellEls.skillsSticky.style.setProperty('--adv-ui-scale', String(ui));
@@ -544,6 +884,241 @@ export function createAdvancedController({
     return soulsToX(souls, viewState.axisZoom, originX);
   }
 
+  function xToSouls(wx, originX = viewState.curOriginX) {
+    const pxPerSoul = BASE_PX_PER_SOUL * viewState.axisZoom;
+    if (!Number.isFinite(pxPerSoul) || pxPerSoul <= 0) return 0;
+    const raw = (wx - originX) / pxPerSoul;
+    return Math.max(0, Math.min(MAX_SOULS_AXIS, Math.round(raw)));
+  }
+
+  function snapItemCursorSouls(wx) {
+    if (!lastRenderCtx || !lastRenderCtx.sim || !lastRenderCtx.layout) return xToSouls(wx);
+    const { sim, layout } = lastRenderCtx;
+    const rawSouls = xToSouls(wx, layout.originX);
+    const bid = viewState.activeBranchId || 1;
+    const chain = getBranchNodeChain(sim, bid, viewState.activeVariants);
+    if (!chain.length) return rawSouls;
+    // 若落在某张卡的前后之间，把 itemSouls 精确夹取至对应前驱与后继间，保证归属直觉准确
+    for (let i = 0; i < chain.length; i++) {
+      const sn = chain[i];
+      const pos = layout.nodePosMap.get(sn.nodeId);
+      if (!pos) continue;
+      if (wx < pos.cx) {
+        const prevSouls = i > 0 ? chain[i - 1].xSouls : 0;
+        if (sn.xSouls <= prevSouls) return Math.max(0, prevSouls - 1);
+        return Math.max(prevSouls, Math.min(sn.xSouls - 1, rawSouls));
+      }
+    }
+    const last = chain[chain.length - 1];
+    return Math.max(last.xSouls, rawSouls);
+  }
+
+  function isPointOutsideAllBranches(clientX, clientY) {
+    if (!shellEls || !shellEls.viewport || !lastRenderCtx || !lastRenderCtx.layout) return true;
+    const vpRect = shellEls.viewport.getBoundingClientRect();
+    if (
+      clientX < vpRect.left
+      || clientX > vpRect.right
+      || clientY < vpRect.top
+      || clientY > vpRect.bottom
+    ) {
+      return true;
+    }
+    const wx = clientX - vpRect.left - viewState.panX;
+    const { layout } = lastRenderCtx;
+    if (wx < layout.originX - 48) return true;
+    const effItemScale = viewState.uiScale * viewState.itemScale;
+    let minTop = Infinity;
+    for (const lm of layout.laneMeta.values()) {
+      const top = lm.laneY - (lm.maxStagger || 0) * (BASE_STAGGER_STEP_Y * effItemScale) - 122 * effItemScale;
+      if (top < minTop) minTop = top;
+    }
+    const wy = clientY - vpRect.top - viewState.panY;
+    if (Number.isFinite(minTop) && wy < minTop - 28) return true;
+    return false;
+  }
+
+  function clearSelectedNodes() {
+    viewState.selectedNodes = { branchId: null, nodeIds: [], anchorNodeId: null };
+    window.removeEventListener('keydown', onSelectKeyDown);
+  }
+
+  const onSelectKeyDown = (ev) => {
+    if (!viewState.selectedNodes.nodeIds.length) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      clearSelectedNodes();
+      render(store.currentEntry());
+      return;
+    }
+    if (ev.key === 'Delete' && store.state.editMode) {
+      const tgt = ev.target;
+      if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) {
+        return;
+      }
+      const entry = store.currentEntry();
+      if (!entry || !entry.parsed || !entry.build) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const plan = ensureActivePlanForEntry(entry);
+      const sel = viewState.selectedNodes;
+      const sellPrioMap = buildSellPriorityMap(entry.build);
+      const res = planRemoveNodes(plan, sel.branchId, sel.nodeIds, itemById, sellPrioMap, viewState.activeVariants);
+      if (!res.ok) {
+        showToast(res.message || '无法删除选中物品', 'err', 3600);
+        return;
+      }
+      clearNodeHover();
+      clearSelectedNodes();
+      setPickingSellNode(null);
+      if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
+        viewState.activeBranchId = 1;
+      }
+      viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+      audio?.playQuickbuyRemove();
+      commitPlanChange(entry, { rerenderCanvas: true });
+      if (res.detachedIds && res.detachedIds.length) {
+        showToast(`已删除 ${res.removedCount} 件物品，并将 ${res.detachedIds.length} 条续接分支解绑为独立分支（已自动补齐前置）`, 'info', 4200);
+      } else if (res.unmergedIds && res.unmergedIds.length) {
+        showToast(`已删除 ${res.removedCount} 件物品，相关变体因总价不再对齐已自动解除汇入`, 'info', 3600);
+      } else if (res.resnappedIds && res.resnappedIds.length) {
+        showToast(`已删除 ${res.removedCount} 件物品，并自动重新吸附变体汇入点`, 'info', 3000);
+      } else {
+        showToast(`已移出 ${res.removedCount} 件物品`, 'info', 2200);
+      }
+    }
+  };
+
+  function setSelectedNodes(branchId, nodeIds, anchorNodeId = null) {
+    const cleanIds = [...new Set((nodeIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+    if (!cleanIds.length) {
+      clearSelectedNodes();
+      return;
+    }
+    viewState.selectedNodes = {
+      branchId: Number(branchId),
+      nodeIds: cleanIds,
+      anchorNodeId: anchorNodeId != null ? Number(anchorNodeId) : cleanIds[cleanIds.length - 1],
+    };
+    window.removeEventListener('keydown', onSelectKeyDown);
+    window.addEventListener('keydown', onSelectKeyDown);
+  }
+
+  function updateReplaceBanner(sim = lastRenderCtx && lastRenderCtx.sim) {
+    if (!shellEls || !shellEls.replaceBanner) return;
+    const sel = viewState.selectedNodes;
+    if (!store.state.editMode || !sel.nodeIds.length || !sim) {
+      shellEls.replaceBanner.hidden = true;
+      shellEls.replaceBanner.innerHTML = '';
+      return;
+    }
+    let totalCost = 0;
+    for (const nid of sel.nodeIds) {
+      const sn = sim.nodeMap.get(nid);
+      if (sn && sn.item) totalCost += Number(sn.item.cost) || 0;
+    }
+    shellEls.replaceBanner.innerHTML = `
+      <span class="adv-replace-text">已选中 ${sel.nodeIds.length} 件（总价 ${esc(formatSouls(totalCost))}）· 右键商店/出装替换 · Delete 删除</span>
+      <button type="button" class="adv-chip-btn" data-adv-replace-cancel="1">取消</button>`;
+    shellEls.replaceBanner.hidden = false;
+  }
+
+  function getProgressCursorKey() {
+    const c = viewState.progressCursor;
+    if (!c) return 'none';
+    return `${c.separated ? 1 : 0}:${c.itemSouls}:${c.soulSouls}`;
+  }
+
+  function buildProgressCursorOverlay() {
+    if (!shellEls || !shellEls.cursorOverlay) return;
+    const ov = shellEls.cursorOverlay;
+    const c = viewState.progressCursor;
+    if (!c) {
+      ov.innerHTML = '';
+      ov.hidden = true;
+      return;
+    }
+    ov.hidden = false;
+    const mkCursorEl = (kind, souls, title) => `
+      <div class="adv-prog-cursor is-${kind}" data-cursor-kind="${kind}" title="${esc(title)}">
+        <div class="adv-pc-line"></div>
+        <div class="adv-pc-handle">
+          <span class="adv-pc-glyph"></span>
+          <span class="adv-pc-label">${esc(formatSouls(souls))}</span>
+        </div>
+      </div>`;
+    if (!c.separated) {
+      ov.innerHTML = mkCursorEl(
+        'linked',
+        c.itemSouls,
+        `进度游标（${formatSouls(c.itemSouls)}）· 拖动移动，右键分离/删除`,
+      );
+    } else {
+      ov.innerHTML = mkCursorEl(
+        'item',
+        c.itemSouls,
+        `物品进度游标（${formatSouls(c.itemSouls)}）· 拖动移动，右键合并/删除`,
+      ) + mkCursorEl(
+        'soul',
+        c.soulSouls,
+        `魂魄进度游标（${formatSouls(c.soulSouls)} · 恩赐 ${soulsToBoonLevel(c.soulSouls)}）· 拖动移动，右键合并/删除`,
+      );
+    }
+    syncProgressCursorPositions();
+  }
+
+  function syncProgressCursorPositions(layout = lastRenderCtx && lastRenderCtx.layout) {
+    if (!shellEls || !shellEls.cursorOverlay || !shellEls.viewport) return;
+    const c = viewState.progressCursor;
+    const ov = shellEls.cursorOverlay;
+    if (!c || !layout) {
+      ov.hidden = true;
+      return;
+    }
+    if (c.separated && c.soulSouls < c.itemSouls) {
+      c.soulSouls = c.itemSouls;
+    }
+    ov.style.setProperty('--adv-cursor-soul-scale', String(Math.round(viewState.uiScale * viewState.cursorSoulScale * 1000) / 1000));
+    const vpW = shellEls.viewport.clientWidth;
+    const vpH = shellEls.viewport.clientHeight;
+    if (vpW <= 0 || vpH <= 0) return;
+    ov.hidden = false;
+
+    const rawAxisScreenY = Math.round(viewState.panY + layout.axisY);
+    const splitY = Math.max(36, Math.min(vpH - 36, rawAxisScreenY));
+
+    const placeOne = (el, souls, topPx, heightPx, labelPrefix) => {
+      if (!el) return;
+      const sxScreen = viewState.panX + sx(souls, layout.originX);
+      const oobLeft = sxScreen < 0;
+      const oobRight = sxScreen > vpW;
+      el.classList.toggle('is-oob-left', oobLeft);
+      el.classList.toggle('is-oob-right', oobRight);
+      el.style.top = `${Math.round(topPx)}px`;
+      el.style.height = `${Math.max(28, Math.round(heightPx))}px`;
+      if (oobLeft) {
+        el.style.left = '0px';
+        el.style.right = 'auto';
+      } else if (oobRight) {
+        el.style.left = `${vpW}px`;
+        el.style.right = 'auto';
+      } else {
+        el.style.left = `${Math.round(sxScreen)}px`;
+        el.style.right = 'auto';
+      }
+      const lbl = el.querySelector('.adv-pc-label');
+      if (lbl) lbl.textContent = labelPrefix ? `${labelPrefix}${formatSouls(souls)}` : formatSouls(souls);
+    };
+
+    if (!c.separated) {
+      placeOne(ov.querySelector('[data-cursor-kind="linked"]'), c.itemSouls, 0, vpH, '');
+    } else {
+      placeOne(ov.querySelector('[data-cursor-kind="item"]'), c.itemSouls, 0, splitY, '');
+      placeOne(ov.querySelector('[data-cursor-kind="soul"]'), c.soulSouls, splitY, vpH - splitY, '');
+    }
+  }
+
   function clampDockHeight(h) {
     const maxH = Math.max(360, Math.round(window.innerHeight * 0.86));
     return Math.max(MIN_DOCK_H, Math.min(maxH, Math.round(h)));
@@ -571,6 +1146,20 @@ export function createAdvancedController({
     return map;
   }
 
+  function buildImbueTargetMap(build) {
+    const map = new Map();
+    if (!build) return map;
+    for (const cat of store.catsOf(build)) {
+      for (const m of store.modsOf(cat)) {
+        const tgt = Number(m && m.imbue_target_ability_id);
+        if (Number.isFinite(tgt) && tgt > 0) {
+          map.set(Number(m.ability_id), tgt);
+        }
+      }
+    }
+    return map;
+  }
+
   function syncPlanFromEntry(entry) {
     curEntryKey = entry ? entry.key : null;
     curPlan = (entry && entry.parsed && entry.build)
@@ -579,10 +1168,18 @@ export function createAdvancedController({
     if (!curPlan.branches.some((b) => b.id === viewState.activeBranchId)) {
       viewState.activeBranchId = 1;
     }
+    viewState.activeVariants = new Set();
+    clearSelectedNodes();
     viewState.editingBranchId = null;
     setPickingSellNode(null);
     viewState.hoveredNodeId = null;
     viewState.hoveredBranchId = null;
+    viewState.hoveredParentNodeId = null;
+    viewState.progressCursor = null;
+    if (shellEls && shellEls.cursorOverlay) {
+      shellEls.cursorOverlay.innerHTML = '';
+      shellEls.cursorOverlay.hidden = true;
+    }
   }
 
   function ensureActivePlanForEntry(entry) {
@@ -653,6 +1250,7 @@ export function createAdvancedController({
     if (fixedSoulPill && !fixedSoulPill.hidden) {
       syncFixedSoulPillPosition();
     }
+    syncProgressCursorPositions(layout);
   }
 
   function scheduleTransform() {
@@ -753,12 +1351,14 @@ export function createAdvancedController({
     const branches = sim.branches;
     const laneCount = Math.max(1, branches.length);
 
-    // 先按当前横轴比例尺与元素缩放估算每条轨道的防重叠错层数与自身需求高度
+    // 先按当前横轴比例尺与元素缩放估算每条轨道的防重叠错层数、横向区间与自身需求高度
+    const prelimById = new Map();
     const prelim = branches.map((br, laneIdx) => {
       const tierRightEdge = [-Infinity, -Infinity, -Infinity, -Infinity];
       let maxStagger = 0;
       const placements = [];
-      let maxX = sx(br.forkSouls, originX) + (laneIdx === 0 ? 240 : 190) * Math.max(uiScale, effItemScale);
+      const forkX = sx(br.forkSouls, originX);
+      let maxX = forkX + (laneIdx === 0 ? 240 : (br.mergeAfterNodeId != null ? 140 : 190)) * Math.max(uiScale, effItemScale);
 
       for (const sn of br.nodes) {
         const cx = sx(sn.xSouls, originX);
@@ -776,12 +1376,98 @@ export function createAdvancedController({
         maxX = Math.max(maxX, cx + 118 * effItemScale);
       }
 
+      let mergeX = null;
+      if (br.mergeAfterNodeId != null && br.parentId != null) {
+        const pSim = sim.branchMap.get(br.parentId);
+        const mNode = pSim ? pSim.nodes.find((n) => n.nodeId === br.mergeAfterNodeId) : null;
+        if (mNode) {
+          const mSouls = mNode.parentOnlyXSouls != null ? mNode.parentOnlyXSouls : mNode.xSouls;
+          mergeX = sx(mSouls, originX) + 52 * Math.max(uiScale, effItemScale);
+          maxX = Math.max(maxX, mergeX + 18 * uiScale);
+        }
+      }
+
       const stepH = laneBaseH + maxStagger * staggerStepY;
-      return { br, laneIdx, maxStagger, stepH, placements, maxX };
+      const obj = { br, laneIdx, forkX, mergeX, maxStagger, stepH, placements, maxX };
+      prelimById.set(br.id, obj);
+      return obj;
     });
 
+    // 行分配（轨道原子性贪心装箱）：
+    // - 主轴固定 Row 0
+    // - 同一轨道（根变体 + 其续接分支）作为不可分割整体共用同一行
+    // - 按 (父分支深度升序, 最早分叉点 forkX 升序, trackRootId 升序) 排序
+    // - 任意不重叠轨道可共享同一行；若任意段重叠，最早分叉点靠左的保留低行，另一整组上移
+    const rowPad = 24 * uiScale;
+    const assignedRow = new Map();
+    const rowOccupants = new Map(); // row -> prelim[]
+    const ensureRowArr = (r) => {
+      if (!rowOccupants.has(r)) rowOccupants.set(r, []);
+      return rowOccupants.get(r);
+    };
+    const overlaps = (a, b) => !(a.maxX + rowPad <= b.forkX || b.maxX + rowPad <= a.forkX);
+    const branchById = new Map(sim.plan.branches.map((b) => [b.id, b]));
+    const depthOfBranch = (bid) => {
+      let d = 0;
+      let cur = branchById.get(Number(bid));
+      const seen = new Set();
+      while (cur && cur.parentId != null && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        d++;
+        cur = branchById.get(cur.parentId);
+      }
+      return d;
+    };
+
+    if (prelim.length) {
+      assignedRow.set(prelim[0].br.id, 0);
+      ensureRowArr(0).push(prelim[0]);
+    }
+
+    const trackMap = new Map();
+    for (const p of prelim) {
+      if (p.br.parentId == null) continue;
+      const rootId = getTrackRootId(sim.plan, p.br.id);
+      if (!trackMap.has(rootId)) {
+        trackMap.set(rootId, { rootId, segments: [], earliestForkX: Infinity, parentId: p.br.parentId, depth: depthOfBranch(rootId) });
+      }
+      const tr = trackMap.get(rootId);
+      tr.segments.push(p);
+      if (p.forkX < tr.earliestForkX) tr.earliestForkX = p.forkX;
+      if (p.br.id === rootId) tr.parentId = p.br.parentId;
+    }
+
+    const tracks = [...trackMap.values()].sort((a, b) => (
+      (a.depth - b.depth)
+      || (a.earliestForkX - b.earliestForkX)
+      || (a.rootId - b.rootId)
+    ));
+
+    for (const tr of tracks) {
+      const minRow = (assignedRow.get(tr.parentId) ?? 0) + 1;
+      let chosenRow = minRow;
+      while (chosenRow < 200) {
+        const occ = rowOccupants.get(chosenRow) || [];
+        const hit = tr.segments.some((seg) => occ.some((o) => overlaps(o, seg)));
+        if (!hit) break;
+        chosenRow++;
+      }
+      const occ = ensureRowArr(chosenRow);
+      for (const seg of tr.segments) {
+        assignedRow.set(seg.br.id, chosenRow);
+        occ.push(seg);
+      }
+    }
+
+    const maxRow = Math.max(0, ...[...assignedRow.values()]);
+    const rowStepH = new Array(maxRow + 1).fill(laneBaseH);
+    for (const p of prelim) {
+      const r = assignedRow.get(p.br.id) || 0;
+      rowStepH[r] = Math.max(rowStepH[r], p.stepH);
+    }
+
     let totalLanesH = 0;
-    for (const p of prelim) totalLanesH += p.stepH;
+    for (let r = 0; r <= maxRow; r++) totalLanesH += rowStepH[r];
 
     const axisY = Math.round(topPad + totalLanesH + axisToLane0Gap);
     const skillTop = Math.round(axisY + skillAreaOffset);
@@ -790,12 +1476,19 @@ export function createAdvancedController({
     const vpW = (shellEls && shellEls.viewport && shellEls.viewport.clientWidth) || 0;
     const worldW = Math.ceil(Math.max(vpW, sx(MAX_SOULS_AXIS, originX) + Math.round(220 * Math.max(uiScale, effItemScale))));
 
+    const rowLaneY = new Array(maxRow + 1);
+    let curLaneY = axisY - axisToLane0Gap;
+    for (let r = 0; r <= maxRow; r++) {
+      rowLaneY[r] = curLaneY;
+      curLaneY -= rowStepH[r];
+    }
+
     const laneMeta = new Map();
     const nodePosMap = new Map();
 
-    let curLaneY = axisY - axisToLane0Gap;
     for (const p of prelim) {
-      const laneY = curLaneY;
+      const rowIdx = assignedRow.get(p.br.id) || 0;
+      const laneY = rowLaneY[rowIdx];
       const railY = laneY - 60 * effItemScale;
       for (const item of p.placements) {
         const bottomY = laneY - item.stagger * staggerStepY;
@@ -804,21 +1497,21 @@ export function createAdvancedController({
           bottomY,
           laneY,
           railY,
-          laneIdx: p.laneIdx,
+          laneIdx: rowIdx,
           stagger: item.stagger,
           sn: item.sn,
         });
       }
       laneMeta.set(p.br.id, {
         branch: p.br,
-        laneIdx: p.laneIdx,
+        laneIdx: rowIdx,
         laneY,
         railY,
         maxStagger: p.maxStagger,
-        forkX: sx(p.br.forkSouls, originX),
+        forkX: p.forkX,
+        mergeX: p.mergeX,
         maxX: p.maxX,
       });
-      curLaneY -= p.stepH;
     }
 
     void laneCount;
@@ -858,12 +1551,56 @@ export function createAdvancedController({
     return ceilingY;
   }
 
+  function computeFixedSkillModifierMeta(entry, detail) {
+    if (!lastRenderCtx || !entry || !entry.build || !detail) return null;
+    const heroId = entry.build.hero_id;
+    const activeBid = viewState.activeBranchId || 1;
+    const imbueTargetMap = buildImbueTargetMap(entry.build);
+    const c = viewState.progressCursor;
+    let snapItems;
+    let boonLevel;
+    if (c && Number.isFinite(c.itemSouls)) {
+      snapItems = getBranchSnapshotAtSouls(lastRenderCtx.sim, activeBid, c.itemSouls, viewState.activeVariants);
+      boonLevel = soulsToBoonLevel(c.separated ? c.soulSouls : c.itemSouls);
+    } else {
+      const chain = getBranchNodeChain(lastRenderCtx.sim, activeBid, viewState.activeVariants);
+      const lastSn = chain.length ? chain[chain.length - 1] : null;
+      const endSt = lastSn
+        ? (lastRenderCtx.sim.afterNodeStates && lastRenderCtx.sim.afterNodeStates.get(lastSn.nodeId))
+        : (lastRenderCtx.sim.branchEndStates && lastRenderCtx.sim.branchEndStates.get(activeBid));
+      snapItems = endSt || { activeOwned: [], catSpend: { Weapon: 0, Vitality: 0, Spirit: 0 } };
+      boonLevel = soulsToBoonLevel(lastSn ? lastSn.xSouls : 0);
+    }
+    const ownedKey = (snapItems.activeOwned || []).map((x) => x.aid).sort((a, b) => a - b).join(',');
+    const spend = snapItems.catSpend || { Weapon: 0, Vitality: 0, Spirit: 0 };
+    const spendKey = `${spend.Weapon},${spend.Spirit},${spend.Vitality}`;
+    const imbueKey = Array.from(imbueTargetMap.entries()).sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}:${v}`).join(',');
+    return {
+      modifierKey: `btn|${heroId}|${activeBid}|${boonLevel}|${getProgressCursorKey()}|${ownedKey}|${spendKey}|${imbueKey}`,
+      computeModifiers: ({ isCharged }) => computeAbilityModifiersAtSnapshot({
+        heroId,
+        boonLevel,
+        activeOwned: snapItems.activeOwned || [],
+        catSpend: spend,
+        abilityId: detail.id,
+        parentAbilityId: detail.parentAbilityId,
+        isUltimate: !!detail.isUltimate,
+        isCharged,
+        imbueTargetMap,
+        costBonuses: shopMeta && shopMeta.costBonuses,
+        heroStatGrowth: shopMeta && shopMeta.heroStatGrowth,
+      }),
+    };
+  }
+
   function refreshSkillBtnTooltip(entry, baseAid, displayAid) {
     if (!abilityTooltip || !entry || !shellEls || !shellEls.skillsSticky) return;
     const nextBtn = shellEls.skillsSticky.querySelector(`.skill-btn[data-skill="${baseAid}"]`);
     const detail = skillDetailsMap && skillDetailsMap[String(displayAid)];
     if (detail && nextBtn) {
       const st = store.getSkillAllocatedState(entry, baseAid);
+      const modMeta = computeFixedSkillModifierMeta(entry, detail);
+      if (modMeta) Object.assign(st, modMeta);
       abilityTooltip.show(detail, nextBtn, null, st, {
         placement: 'above',
         ceilingY: getSkillTooltipCeilingY(nextBtn),
@@ -934,7 +1671,24 @@ export function createAdvancedController({
       const avoidRect = (shellEls.crosshairPill && !shellEls.crosshairPill.hidden)
         ? shellEls.crosshairPill.getBoundingClientRect()
         : null;
-      tooltip.show(simNode.item, cardAnchor, buildMeta, { alignTop: true, avoidRect });
+      const heroId = entry && entry.build ? entry.build.hero_id : null;
+      const snap = resolveItemHoverSnapshot(lastRenderCtx.sim, simNode, viewState.activeBranchId || 1, viewState.progressCursor, viewState.activeVariants);
+      const modifierCtx = computeItemModifiersAtSnapshot({
+        heroId,
+        boonLevel: snap.boonLevel,
+        activeOwned: snap.activeOwned,
+        catSpend: snap.catSpend,
+        costBonuses: shopMeta && shopMeta.costBonuses,
+        heroStatGrowth: shopMeta && shopMeta.heroStatGrowth,
+      });
+      const ownedKey = snap.activeOwned.map((x) => x.aid).sort((a, b) => a - b).join(',');
+      const modifierKey = `${heroId}|${snap.targetBranchId}|${snap.boonLevel}|${getProgressCursorKey()}|${ownedKey}|${snap.catSpend.Weapon},${snap.catSpend.Spirit},${snap.catSpend.Vitality}`;
+      tooltip.show(simNode.item, cardAnchor, buildMeta, {
+        alignTop: true,
+        avoidRect,
+        modifierCtx,
+        modifierKey,
+      });
       audio?.playCardHover(simNode.item.category, audio?.panFromElement(cardAnchor, shellEls.viewport));
     }
     if (onSourceHighlightPulse) onSourceHighlightPulse(simNode.aid);
@@ -968,8 +1722,53 @@ export function createAdvancedController({
     return Object.keys(out).length ? out : null;
   }
 
-  function applyBranchHover(branchId) {
+  function resolveParentVariantNodeAtX(plan, branchId, clientX) {
+    if (!shellEls || !shellEls.viewport || !lastRenderCtx || !lastRenderCtx.layout || !plan) return null;
+    const bid = Number(branchId);
+    const pBr = (plan.branches || []).find((b) => b.id === bid);
+    if (!pBr || pBr.mergeAfterNodeId != null || pBr.continuationOfId != null) return null;
+    const groups = getVariantGroupsOnBranch(plan, bid);
+    if (!groups.length) return null;
+    const vpRect = shellEls.viewport.getBoundingClientRect();
+    const wx = clientX - vpRect.left - viewState.panX;
+    const { laneMeta, nodePosMap } = lastRenderCtx.layout;
+    for (const g of groups) {
+      const startNode = pBr.items[g.startIdx];
+      const endNode = pBr.items[g.endIdx];
+      if (!startNode) continue;
+      const sp = nodePosMap.get(startNode.id);
+      const ep = endNode ? nodePosMap.get(endNode.id) : null;
+      let lx = sp ? sp.cx - 48 * viewState.uiScale : Infinity;
+      let rx = ep ? ep.cx + 48 * viewState.uiScale : -Infinity;
+      for (const v of g.variants) {
+        const vm = laneMeta.get(v.id);
+        if (vm && vm.ribbon) {
+          if (vm.ribbon.riserX != null) lx = Math.min(lx, vm.ribbon.riserX);
+          if (vm.ribbon.downRiserX != null) rx = Math.max(rx, vm.ribbon.downRiserX);
+        }
+      }
+      if (wx >= lx && wx <= rx) {
+        return startNode.id;
+      }
+    }
+    if (lastRenderCtx.sim) {
+      const pMeta = lastRenderCtx.sim.branchParentMeta && lastRenderCtx.sim.branchParentMeta.get(bid);
+      if (pMeta && pMeta.parentCutoff) {
+        const lastValidPos = pMeta.lastValidNodeId != null ? nodePosMap.get(pMeta.lastValidNodeId) : null;
+        if (!lastValidPos || wx >= lastValidPos.cx + 48 * viewState.uiScale) {
+          const activeGroup = groups.find((g) => g.variants.some((v) => viewState.activeVariants.has(v.id)));
+          if (activeGroup && pBr.items[activeGroup.startIdx]) {
+            return pBr.items[activeGroup.startIdx].id;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function applyBranchHover(branchId, hoverParentNodeId = null) {
     viewState.hoveredBranchId = branchId;
+    viewState.hoveredParentNodeId = branchId == null ? null : hoverParentNodeId;
     if (!shellEls || !shellEls.viewport || !lastRenderCtx) return;
     const hoverLayer = shellEls.world.querySelector('.adv-hover-ribbon-layer');
     if (branchId == null) {
@@ -980,37 +1779,43 @@ export function createAdvancedController({
       renderSvgHoverRibbon(hoverLayer, null, viewState.uiScale);
       return;
     }
-    const ancestors = collectBranchAncestorIds(lastRenderCtx.sim.plan, branchId);
-    const chain = getBranchChain(lastRenderCtx.sim.plan, branchId);
-    const chipHighlightSet = new Set(ancestors);
-    if (chain.length >= 2 && chain[1].forkAfterNodeId == null) {
-      chipHighlightSet.delete(chain[0].id);
+    const plan = lastRenderCtx.sim.plan;
+    const byId = new Map(plan.branches.map((b) => [b.id, b]));
+    const targetBr = byId.get(Number(branchId));
+    const chain = getBranchChain(plan, branchId);
+    const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+    let hoverAv = viewState.activeVariants;
+    let hoverTargetId = Number(branchId);
+    let hoverSim = lastRenderCtx.sim;
+    if (targetBr && (targetBr.mergeAfterNodeId != null || targetBr.continuationOfId != null)) {
+      const actRes = activateVariantChoice(plan, viewState.activeVariants, targetBr.id);
+      hoverAv = actRes.activeVariants;
+      hoverTargetId = targetBr.mergeAfterNodeId != null ? targetBr.parentId : targetBr.id;
+    } else if (targetBr && hoverParentNodeId != null) {
+      const actRes = activateVariantChoice(plan, viewState.activeVariants, targetBr.id, hoverParentNodeId);
+      hoverAv = actRes.activeVariants;
     }
-
-    // 需要的是这条路径上精确的 nodeId 集合
-    const pathNodeIds = new Set();
-    let cur = lastRenderCtx.sim.plan.branches.find((b) => b.id === Number(branchId));
-    let stopAfterId = Infinity;
-    while (cur) {
-      if (stopAfterId === Infinity) {
-        for (const it of cur.items) pathNodeIds.add(it.id);
-      } else if (stopAfterId != null) {
-        for (const it of cur.items) {
-          pathNodeIds.add(it.id);
-          if (it.id === stopAfterId) break;
-        }
-      }
-      stopAfterId = cur.forkAfterNodeId;
-      cur = cur.parentId != null ? lastRenderCtx.sim.plan.branches.find((b) => b.id === cur.parentId) : null;
+    if (!sameSet(hoverAv, viewState.activeVariants)) {
+      hoverSim = simulatePlan(plan, itemById, hoverAv);
+    }
+    const hoverEff = resolveEffectiveActivePath(hoverSim, hoverTargetId, hoverAv);
+    const pathNodeIds = hoverEff.activeNodeIds;
+    const chipHighlightSet = new Set(hoverEff.activeBranchIds);
+    if (chain.length >= 2 && chain[1].forkAfterNodeId == null && !chain[0].items.some((it) => pathNodeIds.has(it.id))) {
+      chipHighlightSet.delete(chain[0].id);
     }
 
     shellEls.viewport.classList.add('is-hovering-branch');
     const hoverGeom = buildHoverPathGeometry(
-      lastRenderCtx.sim.plan,
+      plan,
       lastRenderCtx.layout.laneMeta,
       branchId,
       lastRenderCtx.layout.originX,
       viewState.uiScale,
+      hoverAv,
+      hoverSim,
+      viewState.axisZoom,
+      lastRenderCtx.layout.nodePosMap,
     );
     renderSvgHoverRibbon(hoverLayer, hoverGeom, viewState.uiScale);
     for (const chip of shellEls.world.querySelectorAll('.adv-branch-chip')) {
@@ -1033,7 +1838,9 @@ export function createAdvancedController({
         <div class="adv-toolbar" id="advToolbar"></div>
         <div class="adv-viewport" id="advViewport">
           <div class="adv-world" id="advWorld"></div>
+          <div class="adv-cursor-overlay" id="advCursorOverlay" hidden></div>
           <div class="adv-sell-pick-banner" id="advSellPickBanner" hidden></div>
+          <div class="adv-replace-banner" id="advReplaceBanner" hidden></div>
         </div>
       </div>`;
 
@@ -1041,7 +1848,9 @@ export function createAdvancedController({
     const toolbar = panelEl.querySelector('#advToolbar');
     const viewport = panelEl.querySelector('#advViewport');
     const world = panelEl.querySelector('#advWorld');
+    const cursorOverlay = panelEl.querySelector('#advCursorOverlay');
     const sellPickBanner = panelEl.querySelector('#advSellPickBanner');
+    const replaceBanner = panelEl.querySelector('#advReplaceBanner');
 
     if (shellEls && shellEls.vpResizeObs) {
       shellEls.vpResizeObs.disconnect();
@@ -1052,7 +1861,9 @@ export function createAdvancedController({
       toolbar,
       viewport,
       world,
+      cursorOverlay,
       sellPickBanner,
+      replaceBanner,
       crosshair: null,
       crosshairPill: null,
       skillsSticky: null,
@@ -1099,6 +1910,8 @@ export function createAdvancedController({
         if (!ok) return;
         planClearItems(curPlan);
         viewState.activeBranchId = 1;
+        viewState.activeVariants = new Set();
+        clearSelectedNodes();
         setPickingSellNode(null);
         viewState.editingBranchId = null;
         audio?.playQuickbuyRemove();
@@ -1128,19 +1941,23 @@ export function createAdvancedController({
   function wireShellEvents() {
     const { panel, resizer, toolbar, viewport } = shellEls;
 
-    // 1. 顶部边缘拖拽拉高
+    // 1. 顶部边缘拖拽拉高（反向补偿 panY，保持视口内元素在屏幕上的绝对 Y 坐标不动）
     resizer.addEventListener('mousedown', (ev) => {
       if (ev.button !== 0) return;
       ev.preventDefault();
       ev.stopPropagation();
       const startY = ev.clientY;
       const startH = panel.offsetHeight || viewState.dockHeightPx;
+      const startVpTop = viewport.getBoundingClientRect().top;
+      const startPanY = viewState.panY;
       resizer.classList.add('dragging');
 
       const onMove = (mv) => {
         const dy = startY - mv.clientY;
         viewState.dockHeightPx = clampDockHeight(startH + dy);
         applyPanelHeight(panel);
+        const curVpTop = viewport.getBoundingClientRect().top;
+        viewState.panY = startPanY + (startVpTop - curVpTop);
         applyWorldTransform();
       };
       const onUp = () => {
@@ -1498,14 +2315,18 @@ export function createAdvancedController({
       const g = shellEls.world.querySelector(`.adv-lane-ribbon[data-branch-id="${branchId}"]`);
       if (g) {
         g.querySelector('.adv-ribbon-shadow path')?.setAttribute('d', rm.borderShaftD);
-        g.querySelector('.adv-ribbon-shadow polygon')?.setAttribute('points', rm.headPoints);
+        if (rm.headPoints) {
+          g.querySelector('.adv-ribbon-shadow polygon')?.setAttribute('points', rm.headPoints);
+          g.querySelector('.adv-ribbon-head-border')?.setAttribute('points', rm.headPoints);
+          g.querySelector('.adv-ribbon-head-fill')?.setAttribute('points', rm.headPoints);
+        }
         g.querySelector('.adv-ribbon-border')?.setAttribute('d', rm.borderShaftD);
-        g.querySelector('.adv-ribbon-head-border')?.setAttribute('points', rm.headPoints);
         g.querySelector('.adv-ribbon-fill')?.setAttribute('d', rm.shaftD);
-        g.querySelector('.adv-ribbon-head-fill')?.setAttribute('points', rm.headPoints);
       }
       shellEls.world.querySelector(`path.adv-lane-hit[data-branch-id="${branchId}"]`)?.setAttribute('d', rm.hitShaftD);
-      shellEls.world.querySelector(`polygon.adv-lane-hit-head[data-branch-id="${branchId}"]`)?.setAttribute('points', rm.headPoints);
+      if (rm.headPoints) {
+        shellEls.world.querySelector(`polygon.adv-lane-hit-head[data-branch-id="${branchId}"]`)?.setAttribute('points', rm.headPoints);
+      }
     };
 
     // 仅原地更新受影响的分支节点、垂线与丝带长度，冻结子分支丝带及其余分支以节省性能开销
@@ -1662,7 +2483,7 @@ export function createAdvancedController({
       nodeDrag.previewKey = key;
 
       if (cand.kind === 'remove') {
-        const occ = findOccupyingUpgradeForNode(nodeDrag.origPlan, nodeDrag.fromBranchId, nodeDrag.nodeId, itemById);
+        const occ = findOccupyingUpgradeForNode(nodeDrag.origPlan, nodeDrag.fromBranchId, nodeDrag.nodeId, itemById, viewState.activeVariants);
         clearRibbonDropHighlight();
         if (occ.blocked) {
           const msg = `此物品已被「${occ.byName}」占用`;
@@ -1691,9 +2512,10 @@ export function createAdvancedController({
         cand.insertAfter,
         itemById,
         sellPrioMap,
+        viewState.activeVariants,
       );
       if (res.ok) {
-        const candSim = simulatePlan(candPlan, itemById);
+        const candSim = simulatePlan(candPlan, itemById, viewState.activeVariants, sellPrioMap);
         nodeDrag.dropState = { kind: 'move', plan: candPlan, toBranchId: res.toBranchId };
         nodeDrag.lastValidMove = cand;
         setGhostState(nodeDrag.ghostEl, 'normal', '');
@@ -1813,6 +2635,8 @@ export function createAdvancedController({
             curPlan.nextBranchId = ds.plan.nextBranchId;
             curPlan.nextNodeId = ds.plan.nextNodeId;
             viewState.activeBranchId = ds.toBranchId;
+            viewState.activeVariants = normalizeActiveVariants(curPlan, viewState.activeVariants);
+            clearSelectedNodes();
             audio?.playQuickbuyAdd();
             commitPlanChange(entry, { rerenderCanvas: true });
             return;
@@ -1820,19 +2644,37 @@ export function createAdvancedController({
           if (ds.kind === 'remove') {
             const plan = ensureActivePlanForEntry(entry);
             const sellPrioMap = buildSellPriorityMap(entry.build);
-            const remRes = planRemoveNode(plan, finished.fromBranchId, finished.nodeId, itemById, sellPrioMap);
-            if (!remRes.ok) {
-              if (remRes.blocked) showToast(remRes.message, 'err', 3600);
-              render(entry);
+            const doRemove = () => {
+              const remRes = planRemoveNode(plan, finished.fromBranchId, finished.nodeId, itemById, sellPrioMap, viewState.activeVariants);
+              if (!remRes.ok) {
+                if (remRes.blocked) showToast(remRes.message, 'err', 3600);
+                render(entry);
+                return;
+              }
+              tooltip.hide();
+              clearSelectedNodes();
+              setPickingSellNode(null);
+              if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
+                viewState.activeBranchId = 1;
+              }
+              viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+              audio?.playQuickbuyRemove();
+              commitPlanChange(entry, { rerenderCanvas: true });
+              if (remRes.detachedIds && remRes.detachedIds.length) {
+                showToast(`已解除变体汇入，并将 ${remRes.detachedIds.length} 条续接分支解绑为独立分支（已自动补齐前置）`, 'info', 4200);
+              }
+            };
+            if (willRemoveNodeDetachContinuations(plan, finished.fromBranchId, finished.nodeId, itemById, viewState.activeVariants)) {
+              askConfirm(
+                '移除此物品会使当前变体无法对齐原轴并解除汇入，其后方的续接分支将被解绑为独立分支（自动补齐缺失前置）。\n\n如果只是想换装，可取消后左键选中物品，再右键商店/出装装备替换。确定继续移除？',
+                '移除变体物品',
+              ).then((ok) => {
+                if (ok) doRemove();
+                else render(entry);
+              });
               return;
             }
-            tooltip.hide();
-            setPickingSellNode(null);
-            if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
-              viewState.activeBranchId = 1;
-            }
-            audio?.playQuickbuyRemove();
-            commitPlanChange(entry, { rerenderCanvas: true });
+            doRemove();
             return;
           }
           if (ds.kind === 'invalid' || ds.kind === 'remove-blocked') {
@@ -2575,11 +3417,19 @@ export function createAdvancedController({
         if (panDrag && !panDrag.moved && panDrag.laneBranchId != null) {
           clearNodeHover();
           applyBranchHover(null);
-          if (viewState.activeBranchId !== panDrag.laneBranchId) {
-            viewState.activeBranchId = panDrag.laneBranchId;
-            if (onPlanCommitted) onPlanCommitted(store.currentEntry(), { rerenderCanvas: false });
-            render(store.currentEntry());
-          }
+          clearSelectedNodes();
+          const entry = store.currentEntry();
+          const plan = ensureActivePlanForEntry(entry);
+          const clickedBid = panDrag.laneBranchId;
+          const clickedParentNodeId = resolveParentVariantNodeAtX(plan, clickedBid, panDrag.startX);
+          const res = activateVariantChoice(plan, viewState.activeVariants, clickedBid, clickedParentNodeId);
+          viewState.activeVariants = res.activeVariants;
+          viewState.activeBranchId = res.suggestedBranchId;
+          if (onPlanCommitted) onPlanCommitted(entry, { rerenderCanvas: false });
+          render(entry);
+        } else if (panDrag && !panDrag.moved && viewState.selectedNodes.nodeIds.length > 0) {
+          clearSelectedNodes();
+          render(store.currentEntry());
         }
         panDrag = null;
       };
@@ -2612,7 +3462,7 @@ export function createAdvancedController({
           render(entry);
           return;
         }
-        const res = planSetNodeSell(plan, buyerSim.branchId, buyerSim.nodeId, null, itemById);
+        const res = planSetNodeSell(plan, buyerSim.branchId, buyerSim.nodeId, null, itemById, viewState.activeVariants);
         if (!res.ok) {
           showToast(res.message || '无法取消汰换', 'err');
           return;
@@ -2623,7 +3473,14 @@ export function createAdvancedController({
         return;
       }
 
-      if (ev.target.closest('.adv-sell-pick-banner')) return;
+      if (ev.target.closest('[data-adv-replace-cancel]')) {
+        ev.stopPropagation();
+        clearSelectedNodes();
+        render(entry);
+        return;
+      }
+
+      if (ev.target.closest('.adv-sell-pick-banner, .adv-replace-banner')) return;
 
       // 卡片角落「选择汰换」或底部汰换图标 -> 进入/退出轴上直接点选模式
       const sellTrigger = ev.target.closest('[data-adv-sell-trigger]');
@@ -2659,7 +3516,7 @@ export function createAdvancedController({
               render(entry);
               return;
             }
-            const res = planSetNodeSell(plan, buyerSim.branchId, buyerSim.nodeId, clickedNid, itemById);
+            const res = planSetNodeSell(plan, buyerSim.branchId, buyerSim.nodeId, clickedNid, itemById, viewState.activeVariants);
             if (!res.ok) {
               showToast(res.message || '无法绑定汰换目标', 'err');
               return;
@@ -2695,7 +3552,7 @@ export function createAdvancedController({
         return;
       }
 
-      // 分支删除按钮
+      // 分支删除按钮（若有续接分支则自动解绑并补齐前置，不连带误删）
       const delBrBtn = ev.target.closest('[data-adv-del-branch]');
       if (delBrBtn) {
         ev.stopPropagation();
@@ -2703,13 +3560,20 @@ export function createAdvancedController({
         applyBranchHover(null);
         if (!editMode || !entry) return;
         const bid = Number(delBrBtn.dataset.advDelBranch);
-        if (planDeleteBranch(plan, bid)) {
+        const hasConts = plan.branches.some((c) => c.continuationOfId === bid);
+        const sellPrioMap = buildSellPriorityMap(entry.build);
+        if (planDeleteBranch(plan, bid, itemById, sellPrioMap, viewState.activeVariants)) {
           if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
             viewState.activeBranchId = 1;
           }
+          viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+          clearSelectedNodes();
           viewState.editingBranchId = null;
           setPickingSellNode(null);
           commitPlanChange(entry, { rerenderCanvas: true });
+          if (hasConts) {
+            showToast('已删除该变体，其后方续接分支已解绑为独立分支并自动补齐前置', 'info', 4000);
+          }
         }
         return;
       }
@@ -2729,17 +3593,18 @@ export function createAdvancedController({
         return;
       }
 
-      // 点击分支胶囊切换到该分支
+      // 点击分支胶囊切换到该分支/变体
       const chip = ev.target.closest('.adv-branch-chip');
       if (chip && !ev.target.closest('input')) {
         clearNodeHover();
         applyBranchHover(null);
+        clearSelectedNodes();
         const bid = Number(chip.dataset.branchId);
-        if (viewState.activeBranchId !== bid) {
-          viewState.activeBranchId = bid;
-          if (onPlanCommitted) onPlanCommitted(entry, { rerenderCanvas: false });
-          render(entry);
-        }
+        const res = activateVariantChoice(plan, viewState.activeVariants, bid);
+        viewState.activeVariants = res.activeVariants;
+        viewState.activeBranchId = res.suggestedBranchId;
+        if (onPlanCommitted) onPlanCommitted(entry, { rerenderCanvas: false });
+        render(entry);
         return;
       }
 
@@ -2766,19 +3631,177 @@ export function createAdvancedController({
         return;
       }
 
-      // 点击同一条节点卡片若在其他分支则可便捷把该分支设为激活
+      // 点击节点卡片：未激活变体/分支 -> 切换激活；激活路径编辑态 -> 单选 / Ctrl多选 / Shift区间选（用于右键替换）
       const nodeEl = ev.target.closest('.adv-node[data-branch-id]');
-      if (nodeEl) {
+      if (nodeEl && lastRenderCtx) {
+        const nid = Number(nodeEl.dataset.nodeId);
         const bid = Number(nodeEl.dataset.branchId);
-        if (viewState.activeBranchId !== bid) {
-          viewState.activeBranchId = bid;
+        const eff = resolveEffectiveActivePath(lastRenderCtx.sim, viewState.activeBranchId, viewState.activeVariants);
+        const isActiveNode = eff.activeNodeIds.has(nid);
+        if (!isActiveNode) {
+          const clickedBr = plan.branches.find((b) => b.id === bid);
+          const isParentAxis = !!(clickedBr && clickedBr.mergeAfterNodeId == null && clickedBr.continuationOfId == null);
+          let nextAv = viewState.activeVariants;
+          let nextBid = viewState.activeBranchId;
+          if (isParentAxis) {
+            const pIdx = clickedBr.items.findIndex((it) => it.id === nid);
+            const groups = getVariantGroupsOnBranch(plan, bid);
+            const inGroup = pIdx >= 0 && groups.some((g) => pIdx >= g.startIdx && pIdx <= g.endIdx);
+            if (!inGroup && pIdx >= 0) {
+              const activeGroupsBefore = groups.filter((g) => g.endIdx < pIdx && g.variants.some((v) => nextAv.has(v.id)));
+              if (activeGroupsBefore.length) {
+                for (const g of activeGroupsBefore) {
+                  const startNode = clickedBr.items[g.startIdx];
+                  if (startNode) {
+                    const stepRes = activateVariantChoice(plan, nextAv, bid, startNode.id);
+                    nextAv = stepRes.activeVariants;
+                    nextBid = stepRes.suggestedBranchId;
+                  }
+                }
+              } else {
+                const res = activateVariantChoice(plan, nextAv, bid, nid);
+                nextAv = res.activeVariants;
+                nextBid = res.suggestedBranchId;
+              }
+            } else {
+              const res = activateVariantChoice(plan, nextAv, bid, nid);
+              nextAv = res.activeVariants;
+              nextBid = res.suggestedBranchId;
+            }
+          } else {
+            const res = activateVariantChoice(plan, nextAv, bid, null);
+            nextAv = res.activeVariants;
+            nextBid = res.suggestedBranchId;
+          }
+          viewState.activeVariants = nextAv;
+          viewState.activeBranchId = nextBid;
+          if (editMode) {
+            setSelectedNodes(bid, [nid], nid);
+          } else {
+            clearSelectedNodes();
+          }
           if (onPlanCommitted) onPlanCommitted(entry, { rerenderCanvas: false });
+          render(entry);
+          return;
+        }
+        if (editMode) {
+          const curSel = viewState.selectedNodes;
+          const sameSeg = curSel.branchId === bid;
+          if (ev.shiftKey && sameSeg && curSel.anchorNodeId != null) {
+            const br = plan.branches.find((b) => b.id === bid);
+            if (br) {
+              const aIdx = br.items.findIndex((it) => it.id === curSel.anchorNodeId);
+              const bIdx = br.items.findIndex((it) => it.id === nid);
+              if (aIdx >= 0 && bIdx >= 0) {
+                const lo = Math.min(aIdx, bIdx);
+                const hi = Math.max(aIdx, bIdx);
+                setSelectedNodes(bid, br.items.slice(lo, hi + 1).map((it) => it.id), curSel.anchorNodeId);
+                render(entry);
+                return;
+              }
+            }
+          }
+          if ((ev.ctrlKey || ev.metaKey) && sameSeg) {
+            const nextIds = curSel.nodeIds.includes(nid)
+              ? curSel.nodeIds.filter((x) => x !== nid)
+              : curSel.nodeIds.concat(nid);
+            setSelectedNodes(bid, nextIds, nid);
+            render(entry);
+            return;
+          }
+          if (sameSeg && curSel.nodeIds.length === 1 && curSel.nodeIds[0] === nid) {
+            clearSelectedNodes();
+          } else {
+            setSelectedNodes(bid, [nid], nid);
+          }
           render(entry);
         }
       }
     });
 
-    // 6. 右键交互：点选汰换态优先退出 / 技能按钮退点 / 轴上物品移除（仅移轴，不动 cache）
+    // 2.9 进度游标拖拽（左键拖动移动，拖出所有分支/视口外松手删除，Esc 取消）
+    let cursorDrag = null;
+    if (shellEls.cursorOverlay) {
+      shellEls.cursorOverlay.addEventListener('mousedown', (ev) => {
+        if (ev.button !== 0 || !viewState.progressCursor) return;
+        const pcEl = ev.target.closest('.adv-prog-cursor[data-cursor-kind]');
+        if (!pcEl) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeContextMenu?.();
+        const kind = pcEl.dataset.cursorKind;
+        const prevCursor = { ...viewState.progressCursor };
+        cursorDrag = { kind, prevCursor, removing: false };
+        pcEl.classList.add('is-dragging');
+        clearNodeHover();
+        abilityTooltip?.hide();
+
+        const onCursorMove = (mv) => {
+          if (!cursorDrag || !viewState.progressCursor) return;
+          const vpRect = viewport.getBoundingClientRect();
+          const wx = mv.clientX - vpRect.left - viewState.panX;
+          const removing = cursorDrag.kind === 'soul'
+            ? (mv.clientX < vpRect.left || mv.clientX > vpRect.right || mv.clientY < vpRect.top || mv.clientY > vpRect.bottom)
+            : isPointOutsideAllBranches(mv.clientX, mv.clientY);
+          cursorDrag.removing = removing;
+          pcEl.classList.toggle('is-removing', removing);
+          if (!removing) {
+            if (cursorDrag.kind === 'linked') {
+              const s = snapItemCursorSouls(wx);
+              viewState.progressCursor.itemSouls = s;
+              viewState.progressCursor.soulSouls = s;
+            } else if (cursorDrag.kind === 'item') {
+              const s = snapItemCursorSouls(wx);
+              viewState.progressCursor.itemSouls = s;
+              if (viewState.progressCursor.soulSouls < s) {
+                viewState.progressCursor.soulSouls = s;
+              }
+            } else if (cursorDrag.kind === 'soul') {
+              const s = xToSouls(wx);
+              viewState.progressCursor.soulSouls = s;
+              if (viewState.progressCursor.itemSouls > s) {
+                viewState.progressCursor.itemSouls = s;
+              }
+            }
+            syncProgressCursorPositions();
+          }
+        };
+
+        const finishCursorDrag = (cancel) => {
+          if (!cursorDrag) return;
+          const d = cursorDrag;
+          cursorDrag = null;
+          window.removeEventListener('mousemove', onCursorMove);
+          window.removeEventListener('mouseup', onCursorUp);
+          window.removeEventListener('keydown', onCursorKey);
+          if (cancel) {
+            viewState.progressCursor = d.prevCursor;
+            buildProgressCursorOverlay();
+            return;
+          }
+          if (d.removing) {
+            viewState.progressCursor = null;
+            audio?.playQuickbuyRemove();
+            buildProgressCursorOverlay();
+            return;
+          }
+          buildProgressCursorOverlay();
+        };
+
+        const onCursorUp = () => finishCursorDrag(false);
+        const onCursorKey = (ke) => {
+          if (ke.key === 'Escape' && cursorDrag) {
+            ke.preventDefault();
+            finishCursorDrag(true);
+          }
+        };
+        window.addEventListener('mousemove', onCursorMove);
+        window.addEventListener('mouseup', onCursorUp);
+        window.addEventListener('keydown', onCursorKey);
+      });
+    }
+
+    // 6. 右键交互：点选汰换态优先退出 / 游标菜单 / 技能按钮退点 / 轴上物品移除 / 物品轴与魂魄轴放置进度游标
     viewport.addEventListener('contextmenu', (ev) => {
       const entry = store.currentEntry();
       if (viewState.pickingSellForNodeId != null) {
@@ -2786,6 +3809,59 @@ export function createAdvancedController({
         ev.stopPropagation();
         setPickingSellNode(null);
         render(entry);
+        return;
+      }
+
+      // 游标本体右键菜单（预览与编辑态均可用）
+      const pcEl = ev.target.closest('.adv-prog-cursor[data-cursor-kind]');
+      if (pcEl && viewState.progressCursor && openCustomContextMenu) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const kind = pcEl.dataset.cursorKind;
+        const c = viewState.progressCursor;
+        const menuItems = [];
+        if (!c.separated) {
+          menuItems.push({
+            label: '分离魂魄游标',
+            onClick: () => {
+              if (!viewState.progressCursor) return;
+              viewState.progressCursor.separated = true;
+              viewState.progressCursor.soulSouls = viewState.progressCursor.itemSouls;
+              clearNodeHover();
+              abilityTooltip?.hide();
+              buildProgressCursorOverlay();
+            },
+          });
+        } else {
+          menuItems.push({
+            label: '合并魂魄游标',
+            onClick: () => {
+              if (!viewState.progressCursor) return;
+              const anchorSouls = kind === 'soul'
+                ? viewState.progressCursor.soulSouls
+                : viewState.progressCursor.itemSouls;
+              viewState.progressCursor.separated = false;
+              viewState.progressCursor.itemSouls = anchorSouls;
+              viewState.progressCursor.soulSouls = anchorSouls;
+              clearNodeHover();
+              abilityTooltip?.hide();
+              buildProgressCursorOverlay();
+            },
+          });
+        }
+        menuItems.push({ separator: true });
+        menuItems.push({
+          label: '删除游标',
+          danger: true,
+          onClick: () => {
+            viewState.progressCursor = null;
+            clearNodeHover();
+            abilityTooltip?.hide();
+            audio?.playQuickbuyRemove();
+            buildProgressCursorOverlay();
+          },
+        });
+        openCustomContextMenu(menuItems, ev.clientX, ev.clientY);
         return;
       }
 
@@ -2824,18 +3900,364 @@ export function createAdvancedController({
         const nid = Number(nodeEl.dataset.nodeId);
         const bid = Number(nodeEl.dataset.branchId);
         const sellPrioMap = buildSellPriorityMap(entry.build);
-        const res = planRemoveNode(plan, bid, nid, itemById, sellPrioMap);
-        if (!res.ok) {
-          if (res.blocked) showToast(res.message, 'err', 3600);
+        const doRemove = () => {
+          const res = planRemoveNode(plan, bid, nid, itemById, sellPrioMap, viewState.activeVariants);
+          if (!res.ok) {
+            if (res.blocked) showToast(res.message, 'err', 3600);
+            return;
+          }
+          tooltip.hide();
+          clearSelectedNodes();
+          setPickingSellNode(null);
+          if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
+            viewState.activeBranchId = 1;
+          }
+          viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+          audio?.playQuickbuyRemove();
+          commitPlanChange(entry, { rerenderCanvas: true });
+          if (res.detachedIds && res.detachedIds.length) {
+            showToast(`已解除变体汇入，并将 ${res.detachedIds.length} 条续接分支解绑为独立分支（已自动补齐前置）`, 'info', 4200);
+          } else if (res.unmergedIds && res.unmergedIds.length) {
+            showToast('总价不再对齐原轴，相关变体已自动解除汇入退回普通分支', 'info', 3600);
+          } else if (res.resnappedIds && res.resnappedIds.length) {
+            showToast('已自动将变体汇入点重新吸附到原轴同总价节点', 'info', 3000);
+          }
+        };
+        if (willRemoveNodeDetachContinuations(plan, bid, nid, itemById, viewState.activeVariants)) {
+          askConfirm(
+            '移除此物品会使当前变体无法对齐原轴并解除汇入，其后方的续接分支将被解绑为独立分支（自动补齐缺失前置）。\n\n如果只是想换装，可取消后左键选中物品，再右键商店/出装装备替换。确定继续移除？',
+            '移除变体物品',
+          ).then((ok) => {
+            if (ok) doRemove();
+          });
           return;
         }
-        tooltip.hide();
-        setPickingSellNode(null);
-        if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
-          viewState.activeBranchId = 1;
+        doRemove();
+        return;
+      }
+
+      // 分支/变体丝带或胶囊右键 -> 汇入/取消汇入/作为变体汇入/设为续接/替换原轴（+ 下方保留进度游标项）
+      const hitLaneOrChip = ev.target.closest('.adv-lane-hit[data-branch-id], .adv-branch-chip[data-branch-id]');
+      const hitBranchId = hitLaneOrChip ? Number(hitLaneOrChip.dataset.branchId) : null;
+      const isNonRootBranchMenu = !!(
+        store.state.editMode
+        && entry
+        && entry.parsed
+        && hitBranchId != null
+        && hitBranchId !== 1
+        && openCustomContextMenu
+      );
+
+      // 魂魄轴 / 物品轴空白处右键 -> 放置、分离或移动进度游标（预览/编辑态均可用）
+      if ((isNonRootBranchMenu || (lastRenderCtx && lastRenderCtx.layout)) && openCustomContextMenu && entry && entry.parsed) {
+        const vpRect = viewport.getBoundingClientRect();
+        const wx = ev.clientX - vpRect.left - viewState.panX;
+        const wy = ev.clientY - vpRect.top - viewState.panY;
+        const { axisY } = lastRenderCtx && lastRenderCtx.layout ? lastRenderCtx.layout : { axisY: Infinity };
+        const onSoulAxis = !!(
+          ev.target.closest('.adv-axis-lbl, .adv-boon-lbl, .adv-axis-skill')
+          || Math.abs(wy - axisY) <= 28 * viewState.uiScale
+        );
+        const onItemAxis = !onSoulAxis && wy < axisY - 28 * viewState.uiScale;
+        if (isNonRootBranchMenu || onSoulAxis || onItemAxis) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const menuItems = [];
+          if (isNonRootBranchMenu) {
+            const plan = ensureActivePlanForEntry(entry);
+            const br = plan.branches.find((b) => b.id === hitBranchId);
+            if (br && br.parentId != null) {
+              const parentName = getBranchDisplayName(plan, br.parentId);
+              const sellPrioMap = buildSellPriorityMap(entry.build);
+              if (br.mergeAfterNodeId == null) {
+                const chk = checkMergeEligibility(plan, br.id, itemById, viewState.activeVariants);
+                menuItems.push({
+                  label: `汇入 ${parentName}`,
+                  disabled: !chk.ok,
+                  title: chk.ok ? '将此分支汇入原轴同总价节点' : chk.message,
+                  onClick: () => {
+                    const res = planMergeBranch(plan, br.id, itemById, viewState.activeVariants, sellPrioMap);
+                    if (!res.ok) { showToast(res.message || '无法汇入', 'err', 3600); return; }
+                    const actRes = activateVariantChoice(plan, viewState.activeVariants, br.id);
+                    viewState.activeVariants = actRes.activeVariants;
+                    viewState.activeBranchId = actRes.suggestedBranchId;
+                    clearSelectedNodes();
+                    commitPlanChange(entry, { rerenderCanvas: true });
+                    showToast(`已汇入「${parentName}」（总价 ${formatSouls(res.mergeSouls)}）`, 'ok', 2800);
+                  },
+                });
+                const attachables = findAttachableVariantTracks(plan, br.id);
+                const unmergedAttachables = attachables.filter((t) => t.canAttachUnmerged !== false);
+                if (attachables.length === 1) {
+                  const t = attachables[0];
+                  const mChk = checkMergeEligibility(plan, br.id, itemById, viewState.activeVariants, t.trackRootId);
+                  menuItems.push({
+                    label: `作为 ${t.name} 汇入 ${parentName}`,
+                    disabled: !mChk.ok,
+                    title: mChk.ok ? '移除重复前置并作为该变体的后段汇入原轴' : mChk.message,
+                    onClick: () => {
+                      const res = planAttachAsContinuation(plan, br.id, t.trackRootId, itemById, {
+                        alsoMerge: true,
+                        activeVariants: viewState.activeVariants,
+                        sellPriorityByAid: sellPrioMap,
+                      });
+                      if (!res.ok) { showToast(res.message || '无法汇入', 'err', 3600); return; }
+                      const actRes = activateVariantChoice(plan, viewState.activeVariants, br.id);
+                      viewState.activeVariants = actRes.activeVariants;
+                      viewState.activeBranchId = actRes.suggestedBranchId;
+                      clearSelectedNodes();
+                      commitPlanChange(entry, { rerenderCanvas: true });
+                      showToast(res.removedDupAids.length ? `已移除 ${res.removedDupAids.length} 件重复前置并作为「${t.name}」汇入` : `已作为「${t.name}」汇入「${parentName}」`, 'ok', 3400);
+                    },
+                  });
+                } else if (attachables.length > 1) {
+                  menuItems.push({
+                    label: `作为已有变体汇入 ${parentName}`,
+                    children: attachables.map((t) => {
+                      const mChk = checkMergeEligibility(plan, br.id, itemById, viewState.activeVariants, t.trackRootId);
+                      return {
+                        label: t.name,
+                        disabled: !mChk.ok,
+                        title: mChk.ok ? '移除重复前置并作为该变体后段汇入' : mChk.message,
+                        onClick: () => {
+                          const res = planAttachAsContinuation(plan, br.id, t.trackRootId, itemById, {
+                            alsoMerge: true,
+                            activeVariants: viewState.activeVariants,
+                            sellPriorityByAid: sellPrioMap,
+                          });
+                          if (!res.ok) { showToast(res.message || '无法汇入', 'err', 3600); return; }
+                          const actRes = activateVariantChoice(plan, viewState.activeVariants, br.id);
+                          viewState.activeVariants = actRes.activeVariants;
+                          viewState.activeBranchId = actRes.suggestedBranchId;
+                          clearSelectedNodes();
+                          commitPlanChange(entry, { rerenderCanvas: true });
+                          showToast(`已作为「${t.name}」汇入「${parentName}」`, 'ok', 3200);
+                        },
+                      };
+                    }),
+                  });
+                }
+                if (unmergedAttachables.length === 1) {
+                  const t = unmergedAttachables[0];
+                  menuItems.push({
+                    label: `设为 ${t.name} 的续接`,
+                    onClick: () => {
+                      const res = planAttachAsContinuation(plan, br.id, t.trackRootId, itemById, {
+                        alsoMerge: false,
+                        activeVariants: viewState.activeVariants,
+                        sellPriorityByAid: sellPrioMap,
+                      });
+                      if (!res.ok) { showToast(res.message || '无法设为续接', 'err', 3600); return; }
+                      const actRes = activateVariantChoice(plan, viewState.activeVariants, br.id);
+                      viewState.activeVariants = actRes.activeVariants;
+                      viewState.activeBranchId = actRes.suggestedBranchId;
+                      clearSelectedNodes();
+                      commitPlanChange(entry, { rerenderCanvas: true });
+                      showToast(res.removedDupAids.length ? `已移除 ${res.removedDupAids.length} 件重复前置并设为「${t.name}」的续接` : `已设为「${t.name}」的续接`, 'ok', 3400);
+                    },
+                  });
+                } else if (unmergedAttachables.length > 1) {
+                  menuItems.push({
+                    label: '设为已有变体的续接',
+                    children: unmergedAttachables.map((t) => ({
+                      label: t.name,
+                      onClick: () => {
+                        const res = planAttachAsContinuation(plan, br.id, t.trackRootId, itemById, {
+                          alsoMerge: false,
+                          activeVariants: viewState.activeVariants,
+                          sellPriorityByAid: sellPrioMap,
+                        });
+                        if (!res.ok) { showToast(res.message || '无法设为续接', 'err', 3600); return; }
+                        const actRes = activateVariantChoice(plan, viewState.activeVariants, br.id);
+                        viewState.activeVariants = actRes.activeVariants;
+                        viewState.activeBranchId = actRes.suggestedBranchId;
+                        clearSelectedNodes();
+                        commitPlanChange(entry, { rerenderCanvas: true });
+                        showToast(`已设为「${t.name}」的续接`, 'ok', 3200);
+                      },
+                    })),
+                  });
+                }
+              } else {
+                menuItems.push({
+                  label: '取消汇入',
+                  onClick: () => {
+                    const res = planUnmergeBranch(plan, br.id, itemById, viewState.activeVariants, sellPrioMap);
+                    if (!res.ok) return;
+                    viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+                    viewState.activeBranchId = br.id;
+                    clearSelectedNodes();
+                    commitPlanChange(entry, { rerenderCanvas: true });
+                    if (res.detachedIds && res.detachedIds.length) {
+                      showToast(`已取消汇入，并将 ${res.detachedIds.length} 条续接分支解绑为独立分支（已自动补齐前置）`, 'info', 4000);
+                    } else {
+                      showToast('已取消汇入，恢复为普通分支', 'info', 2600);
+                    }
+                  },
+                });
+              }
+              menuItems.push({
+                label: `替换 ${parentName}`,
+                onClick: () => {
+                  const res = planSwapWithParent(plan, br.id, itemById, viewState.activeVariants, sellPrioMap);
+                  if (!res.ok) { showToast(res.message || '无法替换', 'err', 3200); return; }
+                  viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+                  clearSelectedNodes();
+                  commitPlanChange(entry, { rerenderCanvas: true });
+                  showToast(`已与「${parentName}」互换物品与名称`, 'ok', 3000);
+                },
+              });
+            }
+          }
+          if (menuItems.length && (onSoulAxis || onItemAxis)) {
+            menuItems.push({ separator: true });
+          }
+          if (onSoulAxis || onItemAxis) {
+            const c = viewState.progressCursor;
+            if (onSoulAxis) {
+            const targetSouls = xToSouls(wx);
+            if (!c) {
+              menuItems.push({
+                label: '放置进度游标',
+                onClick: () => {
+                  viewState.progressCursor = { itemSouls: targetSouls, soulSouls: targetSouls, separated: false };
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  buildProgressCursorOverlay();
+                },
+              });
+            } else if (!c.separated) {
+              if (targetSouls < c.itemSouls) {
+                menuItems.push({
+                  label: '移动进度游标至此',
+                  onClick: () => {
+                    if (!viewState.progressCursor) return;
+                    viewState.progressCursor.itemSouls = targetSouls;
+                    viewState.progressCursor.soulSouls = targetSouls;
+                    clearNodeHover();
+                    abilityTooltip?.hide();
+                    buildProgressCursorOverlay();
+                  },
+                });
+              } else {
+                menuItems.push({
+                  label: '分离魂魄游标至此',
+                  onClick: () => {
+                    if (!viewState.progressCursor) return;
+                    viewState.progressCursor.separated = true;
+                    viewState.progressCursor.soulSouls = targetSouls;
+                    clearNodeHover();
+                    abilityTooltip?.hide();
+                    buildProgressCursorOverlay();
+                  },
+                });
+              }
+              menuItems.push({ separator: true });
+              menuItems.push({
+                label: '删除游标',
+                danger: true,
+                onClick: () => {
+                  viewState.progressCursor = null;
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  audio?.playQuickbuyRemove();
+                  buildProgressCursorOverlay();
+                },
+              });
+            } else {
+              menuItems.push({
+                label: '移动魂魄游标至此',
+                onClick: () => {
+                  if (!viewState.progressCursor) return;
+                  viewState.progressCursor.soulSouls = targetSouls;
+                  if (viewState.progressCursor.itemSouls > targetSouls) {
+                    viewState.progressCursor.itemSouls = targetSouls;
+                  }
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  buildProgressCursorOverlay();
+                },
+              });
+              menuItems.push({ separator: true });
+              menuItems.push({
+                label: '删除游标',
+                danger: true,
+                onClick: () => {
+                  viewState.progressCursor = null;
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  audio?.playQuickbuyRemove();
+                  buildProgressCursorOverlay();
+                },
+              });
+            }
+          } else {
+            const targetSouls = snapItemCursorSouls(wx);
+            if (!c) {
+              menuItems.push({
+                label: '放置进度游标',
+                onClick: () => {
+                  viewState.progressCursor = { itemSouls: targetSouls, soulSouls: targetSouls, separated: false };
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  buildProgressCursorOverlay();
+                },
+              });
+            } else if (!c.separated) {
+              menuItems.push({
+                label: '移动进度游标至此',
+                onClick: () => {
+                  if (!viewState.progressCursor) return;
+                  viewState.progressCursor.itemSouls = targetSouls;
+                  viewState.progressCursor.soulSouls = targetSouls;
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  buildProgressCursorOverlay();
+                },
+              });
+              menuItems.push({ separator: true });
+              menuItems.push({
+                label: '删除游标',
+                danger: true,
+                onClick: () => {
+                  viewState.progressCursor = null;
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  audio?.playQuickbuyRemove();
+                  buildProgressCursorOverlay();
+                },
+              });
+            } else {
+              menuItems.push({
+                label: '移动物品游标至此',
+                onClick: () => {
+                  if (!viewState.progressCursor) return;
+                  viewState.progressCursor.itemSouls = targetSouls;
+                  if (viewState.progressCursor.soulSouls < targetSouls) {
+                    viewState.progressCursor.soulSouls = targetSouls;
+                  }
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  buildProgressCursorOverlay();
+                },
+              });
+              menuItems.push({ separator: true });
+              menuItems.push({
+                label: '删除游标',
+                danger: true,
+                onClick: () => {
+                  viewState.progressCursor = null;
+                  clearNodeHover();
+                  abilityTooltip?.hide();
+                  audio?.playQuickbuyRemove();
+                  buildProgressCursorOverlay();
+                },
+              });
+            }
+          }
+          }
+          if (menuItems.length) openCustomContextMenu(menuItems, ev.clientX, ev.clientY);
         }
-        audio?.playQuickbuyRemove();
-        commitPlanChange(entry, { rerenderCanvas: true });
       }
     });
 
@@ -2855,10 +4277,15 @@ export function createAdvancedController({
       const laneHit = ev.target.closest('.adv-lane-hit, .adv-branch-chip');
       if (laneHit) {
         const bid = Number(laneHit.dataset.branchId);
-        if (viewState.hoveredBranchId !== bid) applyBranchHover(bid);
+        const parentNid = (laneHit.classList.contains('adv-lane-hit') && lastRenderCtx)
+          ? resolveParentVariantNodeAtX(lastRenderCtx.sim.plan, bid, ev.clientX)
+          : null;
+        if (viewState.hoveredBranchId !== bid || viewState.hoveredParentNodeId !== parentNid) {
+          applyBranchHover(bid, parentNid);
+        }
       }
 
-      // 技能图标或下方技能格子悬停 -> 按该魂魄/恩赐节点当时等级计算快照卡！
+      // 技能图标或下方技能格子悬停 -> 按该魂魄/恩赐节点当时等级、已有物品与三系投资计算快照卡！
       const skNodeEl = ev.target.closest('[data-skill-node-aid]');
       if (skNodeEl && lastRenderCtx) {
         const baseAid = Number(skNodeEl.dataset.skillNodeAid);
@@ -2867,7 +4294,29 @@ export function createAdvancedController({
         showCrosshair(sx(souls), souls, null);
         const detail = skillDetailsMap && skillDetailsMap[String(baseAid)];
         if (detail && abilityTooltip) {
+          const entry = store.currentEntry();
+          const heroId = entry && entry.build ? entry.build.hero_id : null;
+          const imbueTargetMap = entry && entry.build ? buildImbueTargetMap(entry.build) : new Map();
+          const activeBid = viewState.activeBranchId || 1;
+          const snapItems = getBranchSnapshotAtSouls(lastRenderCtx.sim, activeBid, souls, viewState.activeVariants);
+          const ownedKey = snapItems.activeOwned.map((x) => x.aid).sort((a, b) => a - b).join(',');
+          const spendKey = `${snapItems.catSpend.Weapon},${snapItems.catSpend.Spirit},${snapItems.catSpend.Vitality}`;
+          const imbueKey = Array.from(imbueTargetMap.entries()).sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}:${v}`).join(',');
           const snapState = getSkillStateAtLevel(lastRenderCtx.places, baseAid, maxLevel);
+          snapState.modifierKey = `${heroId}|${activeBid}|${maxLevel}|${ownedKey}|${spendKey}|${imbueKey}`;
+          snapState.computeModifiers = ({ isCharged }) => computeAbilityModifiersAtSnapshot({
+            heroId,
+            boonLevel: maxLevel,
+            activeOwned: snapItems.activeOwned,
+            catSpend: snapItems.catSpend,
+            abilityId: detail.id,
+            parentAbilityId: detail.parentAbilityId,
+            isUltimate: !!detail.isUltimate,
+            isCharged,
+            imbueTargetMap,
+            costBonuses: shopMeta && shopMeta.costBonuses,
+            heroStatGrowth: shopMeta && shopMeta.heroStatGrowth,
+          });
           abilityTooltip.show(detail, skNodeEl, null, snapState, {
             placement: 'above',
             ceilingY: getSkillTooltipCeilingY(skNodeEl),
@@ -2877,7 +4326,7 @@ export function createAdvancedController({
         return;
       }
 
-      // 左侧固定技能按钮悬停 -> 当前配装最终加点态
+      // 左侧固定技能按钮悬停 -> 按游标进度（无游标则按当前活跃分支终态）联动实时数值
       const skBtn = ev.target.closest('.skill-btn[data-skill]');
       if (skBtn) {
         const entry = store.currentEntry();
@@ -2887,12 +4336,25 @@ export function createAdvancedController({
         const detail = skillDetailsMap && skillDetailsMap[String(displayAid)];
         if (entry && detail && abilityTooltip) {
           const st = store.getSkillAllocatedState(entry, baseAid);
+          const modMeta = computeFixedSkillModifierMeta(entry, detail);
+          if (modMeta) Object.assign(st, modMeta);
           abilityTooltip.show(detail, skBtn, null, st, {
             placement: 'above',
             ceilingY: getSkillTooltipCeilingY(skBtn),
             centerAnchor: false,
           });
         }
+      }
+    });
+
+    viewport.addEventListener('mousemove', (ev) => {
+      if ((nodeDrag && nodeDrag.active) || (skillDrag && skillDrag.active) || (skillRowDrag && skillRowDrag.active)) return;
+      if (viewState.hoveredBranchId == null || !lastRenderCtx) return;
+      const laneHit = ev.target.closest('.adv-lane-hit');
+      if (!laneHit || Number(laneHit.dataset.branchId) !== viewState.hoveredBranchId) return;
+      const parentNid = resolveParentVariantNodeAtX(lastRenderCtx.sim.plan, viewState.hoveredBranchId, ev.clientX);
+      if (parentNid !== viewState.hoveredParentNodeId) {
+        applyBranchHover(viewState.hoveredBranchId, parentNid);
       }
     });
 
@@ -2944,8 +4406,9 @@ export function createAdvancedController({
     const editMode = !!store.state.editMode;
     const ch = (entry && entry.parsed && entry.build) ? store.changesOf(entry.build) : [];
     const curScale = TICK_SCALES[viewState.tickScaleIdx] || TICK_SCALES[0];
-    const activeBranchSim = sim.branchMap.get(viewState.activeBranchId) || sim.branches[0];
-    const curSlots = activeBranchSim ? activeBranchSim.endSlots : 0;
+    const effPath = resolveEffectiveActivePath(sim, viewState.activeBranchId, viewState.activeVariants);
+    const lastActiveNode = effPath.effectiveChain.length ? effPath.effectiveChain[effPath.effectiveChain.length - 1] : null;
+    const curSlots = lastActiveNode ? lastActiveNode.slotCount : 0;
     const itemsEmpty = isPlanEmpty(curPlan);
 
     const buildCats = entry && entry.build ? store.catsOf(entry.build) : [];
@@ -3076,40 +4539,53 @@ export function createAdvancedController({
     // 主横轴
     svgParts.push(`<line class="adv-axis-line" x1="${originX}" y1="${axisY}" x2="${axisEndX}" y2="${axisY}"/>`);
 
+    // 计算当前生效复合路径（仅当有效激活路径实际经过已合并变体时启用复合高亮层；否则沿用原版单分支高亮，避免主轴与未选分支色差及同分叉点误高亮变体）
+    const effPath = resolveEffectiveActivePath(sim, viewState.activeBranchId, viewState.activeVariants);
+    const branchById = new Map(sim.plan.branches.map((b) => [b.id, b]));
+    const useCompositeActive = [...effPath.activeBranchIds].some((id) => {
+      const b = branchById.get(id);
+      return !!(b && b.mergeAfterNodeId != null);
+    });
+
     // 物品卡片垂线（置于丝带背后；根分支连到魂魄轴，子分支在错层高于横轴时连到所在轨道横线）
     for (const pos of nodePosMap.values()) {
-      const isAct = pos.sn.branchId === viewState.activeBranchId;
+      const isAct = effPath.activeNodeIds.has(pos.sn.nodeId);
       const y2 = pos.laneIdx === 0 ? axisY : pos.railY;
       const hideAttr = (pos.laneIdx > 0 && pos.bottomY >= pos.railY) ? ' style="display:none"' : '';
       svgParts.push(`<line class="adv-stem-line${isAct ? ' active-branch' : ''}" data-node-id="${pos.sn.nodeId}" x1="${pos.cx}" y1="${pos.bottomY}" x2="${pos.cx}" y2="${y2}"${hideAttr}/>`);
     }
 
-    // 分支宽丝带大箭头（先算几何，再按分支正序绘制使后开/上层分支丝带覆盖在主轴与已有分支之上）
+    // 分支宽丝带大箭头（先算几何并裁剪共用竖线命中区；未启用复合层时将激活分支移至最后绘制，防止低行蓝色竖线被高行灰色竖线盖住）
     for (const br of sim.branches) {
       const lm = laneMeta.get(br.id);
       lm.ribbon = buildRibbonMetrics(br, lm, laneMeta, originX, uiScale);
     }
+    trimSharedVerticalHits(sim, laneMeta, uiScale);
 
+    const orderedRibbons = !useCompositeActive
+      ? sim.branches.filter((b) => b.id !== viewState.activeBranchId).concat(sim.branches.filter((b) => b.id === viewState.activeBranchId))
+      : sim.branches;
     svgParts.push('<g class="adv-ribbons-layer">');
-    for (let i = 0; i < sim.branches.length; i++) {
-      const br = sim.branches[i];
+    for (let i = 0; i < orderedRibbons.length; i++) {
+      const br = orderedRibbons[i];
       const lm = laneMeta.get(br.id);
       const rm = lm.ribbon;
-      const isAct = br.id === viewState.activeBranchId;
+      const isAct = !useCompositeActive && br.id === viewState.activeBranchId;
       svgParts.push(
-        `<g class="adv-lane-line adv-lane-ribbon${isAct ? ' active' : ''}" data-branch-id="${br.id}">`
+        `<g class="adv-lane-line adv-lane-ribbon${isAct ? ' active' : ''}${rm.isMerged ? ' is-merged' : ''}" data-branch-id="${br.id}">`
         + `<g class="adv-ribbon-shadow" transform="translate(${-4 * uiScale}, ${4 * uiScale})">`
         + `<path d="${rm.borderShaftD}" stroke-width="${rm.ribbonW + rm.borderW * 2}"/>`
-        + `<polygon points="${rm.headPoints}" stroke-width="${rm.borderW * 2}"/>`
+        + (rm.headPoints ? `<polygon points="${rm.headPoints}" stroke-width="${rm.borderW * 2}"/>` : '')
         + `</g>`
         + `<path class="adv-ribbon-border" d="${rm.borderShaftD}" stroke-width="${rm.ribbonW + rm.borderW * 2}"/>`
-        + `<polygon class="adv-ribbon-head-border" points="${rm.headPoints}" stroke-width="${rm.borderW * 2}"/>`
+        + (rm.headPoints ? `<polygon class="adv-ribbon-head-border" points="${rm.headPoints}" stroke-width="${rm.borderW * 2}"/>` : '')
         + `<path class="adv-ribbon-fill" d="${rm.shaftD}" stroke-width="${rm.ribbonW}"/>`
-        + `<polygon class="adv-ribbon-head-fill" points="${rm.headPoints}"/>`
+        + (rm.headPoints ? `<polygon class="adv-ribbon-head-fill" points="${rm.headPoints}"/>` : '')
         + `</g>`
       );
     }
     svgParts.push('</g>');
+    svgParts.push('<g class="adv-active-ribbon-layer" id="advActiveRibbonLayer"></g>');
     svgParts.push('<g class="adv-hover-ribbon-layer" id="advHoverRibbonLayer"></g>');
 
     svgParts.push('<g class="adv-lane-hit-layer">');
@@ -3117,7 +4593,9 @@ export function createAdvancedController({
       const lm = laneMeta.get(br.id);
       const rm = lm.ribbon;
       svgParts.push(`<path class="adv-lane-hit" data-branch-id="${br.id}" d="${rm.hitShaftD}" stroke-width="${rm.ribbonW + 8 * uiScale}"/>`);
-      svgParts.push(`<polygon class="adv-lane-hit adv-lane-hit-head" data-branch-id="${br.id}" points="${rm.headPoints}"/>`);
+      if (rm.headPoints) {
+        svgParts.push(`<polygon class="adv-lane-hit adv-lane-hit-head" data-branch-id="${br.id}" points="${rm.headPoints}"/>`);
+      }
     }
     svgParts.push('</g>');
 
@@ -3309,26 +4787,27 @@ export function createAdvancedController({
       }
     }
 
-    // 分支名称胶囊（主轴居于原点左端紧贴横穿线，子分支居中分叉弯道后；单击命名）
+    // 分支起点标签胶囊（主轴居于原点左端紧贴横穿线，子分支居中分叉弯道后；单击命名）
     for (const br of sim.branches) {
       const lm = laneMeta.get(br.id);
-      const isAct = br.id === viewState.activeBranchId;
+      const isAct = effPath.activeBranchIds.has(br.id);
       const isRoot = br.parentId == null;
       const chipX = isRoot
         ? originX - 16 * uiScale
         : lm.forkX + (lm.ribbon ? lm.ribbon.r * 2 : 60 * uiScale) + 6 * uiScale;
       const chipY = isRoot ? lm.railY : lm.laneY + 14 * uiScale;
       const isEditing = viewState.editingBranchId === br.id;
-      const hasName = !!(br.name && br.name.trim());
+      const displayName = getBranchDisplayName(sim.plan, br.id);
+      const hasName = !!((br.name && br.name.trim()) || (br.continuationOfId != null && displayName !== '分支'));
       if (isEditing) {
         axisLayerParts.push(`
           <div class="adv-branch-chip${isRoot ? ' is-root' : ''}${isAct ? ' active' : ''}" data-branch-id="${br.id}" style="left:${chipX}px;top:${chipY}px">
-            <input class="adv-branch-input" data-branch-input="${br.id}" value="${esc(br.name || '')}" maxlength="32" placeholder="分支名称">
+            <input class="adv-branch-input" data-branch-input="${br.id}" value="${esc(br.name || displayName || '')}" maxlength="32" placeholder="分支名称">
           </div>`);
       } else {
         axisLayerParts.push(`
           <div class="adv-branch-chip${isRoot ? ' is-root' : ''}${isAct ? ' active' : ''}${hasName ? '' : ' unnamed'}" data-branch-id="${br.id}" style="left:${chipX}px;top:${chipY}px">
-            <span class="adv-branch-chip-name" ${editMode ? `data-adv-rename-branch="${br.id}"` : ''} title="点击切换或命名分支">${esc(hasName ? br.name : (br.id === 1 ? '主轴' : '分支'))}</span>
+            <span class="adv-branch-chip-name" ${editMode ? `data-adv-rename-branch="${br.id}"` : ''} title="点击切换或命名分支">${esc(displayName)}</span>
             ${editMode ? `<button type="button" class="adv-branch-mini-btn" data-adv-rename-branch="${br.id}" title="重命名分支">✎</button>` : ''}
             ${editMode && br.id !== 1 ? `<button type="button" class="adv-branch-mini-btn del" data-adv-del-branch="${br.id}" title="删除分支">✕</button>` : ''}
           </div>`);
@@ -3338,6 +4817,13 @@ export function createAdvancedController({
     axisLayerParts.push('</div>');
 
     world.insertAdjacentHTML('beforeend', svgParts.join('') + axisLayerParts.join(''));
+
+    // 仅当存在激活的合并变体时绘制复合高亮丝带（使用原版 #5C7FB3/#243A5E 配色）
+    const activeRibbonLayer = world.querySelector('#advActiveRibbonLayer');
+    if (activeRibbonLayer && useCompositeActive) {
+      const activeGeom = buildCompositePathGeometry(sim, laneMeta, viewState.activeBranchId, viewState.activeVariants, originX, uiScale, viewState.axisZoom, nodePosMap);
+      renderSvgHoverRibbon(activeRibbonLayer, activeGeom, uiScale);
+    }
 
     // 绑定内联分支改名输入框（只一次渲染后自动聚焦）
     if (viewState.editingBranchId != null) {
@@ -3401,16 +4887,20 @@ export function createAdvancedController({
       }
     }
 
+    const sel = viewState.selectedNodes;
+    const hasSel = editMode && sel.nodeIds.length > 0;
     for (const pos of nodePosMap.values()) {
       const { sn, cx, bottomY } = pos;
       const isSellBuyer = !!(pickingBuyerSim && pickingBuyerSim.nodeId === sn.nodeId);
       const isSellCandidate = !!(pickingBuyerSim && eligibleSellIds.has(sn.nodeId));
       const isSellCurrent = !!(pickingBuyerSim && pickingBuyerSim.soldNode && pickingBuyerSim.soldNode.nodeId === sn.nodeId);
       const isSellIneligible = !!(pickingBuyerSim && !isSellBuyer && !isSellCandidate);
+      const isSelected = hasSel && sel.branchId === sn.branchId && sel.nodeIds.includes(sn.nodeId);
 
       const nodeWrap = document.createElement('div');
       nodeWrap.className = 'adv-node'
         + (editMode ? ' is-draggable' : '')
+        + (isSelected ? ' is-selected' : '')
         + (isSellBuyer ? ' is-sell-buyer' : '')
         + (isSellCandidate ? ' is-sell-candidate' : '')
         + (isSellCurrent ? ' is-sell-current' : '')
@@ -3478,6 +4968,7 @@ export function createAdvancedController({
       itemsLayer.appendChild(nodeWrap);
     }
     world.appendChild(itemsLayer);
+    updateReplaceBanner(sim);
 
     // 5. 下半区：左边缘浮动技能按钮（独立挂载于 viewport，与 world 内物品卡片 GPU 合成层解耦） + 魂魄轴精准对齐的技能节点
     viewState.curSkillTop = skillTop;
@@ -3597,9 +5088,14 @@ export function createAdvancedController({
     if (!store.state.editMode && viewState.pickingSellForNodeId != null) {
       setPickingSellNode(null);
     }
+    if (!store.state.editMode && viewState.selectedNodes.nodeIds.length > 0) {
+      clearSelectedNodes();
+    }
 
     const plan = ensureActivePlanForEntry(entry);
-    const sim = simulatePlan(plan, itemById);
+    viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+    const sellPrioMap = buildSellPriorityMap(entry.build);
+    const sim = simulatePlan(plan, itemById, viewState.activeVariants, sellPrioMap);
     const ch = store.changesOf(entry.build);
     const places = store.computePlacements(entry, ch);
     const skills = store.heroSkills(entry.heroId);
@@ -3666,30 +5162,89 @@ export function createAdvancedController({
     if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
       viewState.activeBranchId = 1;
     }
+    viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
     const sellPrioMap = buildSellPriorityMap(entry.build);
 
-    // 若当前激活分支路径（含继承自父分支的部分）已有该物品，右键从路线移除，不动出装与 cache 类别
-    const existing = findItemOnBranchPath(plan, viewState.activeBranchId, item.id);
-    if (existing) {
-      const remRes = planRemoveNode(plan, existing.branchId, existing.nodeId, itemById, sellPrioMap);
-      if (!remRes.ok) {
-        if (remRes.blocked) showToast(remRes.message, 'err', 3600);
+    // 若已左键选中轴上物品：右键商店/出装物品执行替换（支持多选替换与变体自动重吸附）
+    if (viewState.selectedNodes.nodeIds.length > 0) {
+      const sel = viewState.selectedNodes;
+      const repRes = planReplaceNodes(
+        plan,
+        sel.branchId,
+        sel.nodeIds,
+        item.id,
+        itemById,
+        viewState.activeVariants,
+        sellPrioMap,
+      );
+      if (!repRes.ok) {
+        showToast(repRes.message || '无法替换选中物品', 'err', 3800);
         return true;
       }
-      setPickingSellNode(null);
-      if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
-        viewState.activeBranchId = 1;
+      const used = store.usedItemMap(entry);
+      for (const aid of repRes.addedAids || []) {
+        if (!used.has(Number(aid))) {
+          const ci = ensureCacheCategory(entry.build);
+          const addRes = store.addModToCategory(entry, ci, aid);
+          if (addRes.ok) used.set(Number(aid), { ci, mi: addRes.mi });
+        }
       }
-      audio?.playQuickbuyRemove();
+      clearSelectedNodes();
+      viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+      audio?.playQuickbuyAdd();
       commitPlanChange(entry, { rerenderCanvas: true });
-      showToast(`已从路线移出「${item.name}」`, 'info');
+      showToast(`已替换为「${item.name}」`, 'ok', 2600);
       return true;
     }
 
-    const res = planAddItem(plan, viewState.activeBranchId, item.id, itemById, sellPrioMap);
+    // 若当前激活路径（含已激活变体）已有该物品，右键从路线移除，不动出装与 cache 类别
+    const simCur = simulatePlan(plan, itemById, viewState.activeVariants, sellPrioMap);
+    const effCur = resolveEffectiveActivePath(simCur, viewState.activeBranchId, viewState.activeVariants);
+    const existingNode = effCur.effectiveChain.find((sn) => Number(sn.aid) === Number(item.id));
+    const existing = existingNode
+      ? { branchId: existingNode.branchId, nodeId: existingNode.nodeId }
+      : findItemOnBranchPath(plan, viewState.activeBranchId, item.id);
+    if (existing) {
+      const doRem = () => {
+        const remRes = planRemoveNode(plan, existing.branchId, existing.nodeId, itemById, sellPrioMap, viewState.activeVariants);
+        if (!remRes.ok) {
+          if (remRes.blocked) showToast(remRes.message, 'err', 3600);
+          return;
+        }
+        setPickingSellNode(null);
+        clearSelectedNodes();
+        if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
+          viewState.activeBranchId = 1;
+        }
+        viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+        audio?.playQuickbuyRemove();
+        commitPlanChange(entry, { rerenderCanvas: true });
+        if (remRes.detachedIds && remRes.detachedIds.length) {
+          showToast(`已解除变体汇入，并将 ${remRes.detachedIds.length} 条续接分支解绑为独立分支（已自动补齐前置）`, 'info', 4200);
+        } else {
+          showToast(`已从路线移出「${item.name}」`, 'info');
+        }
+      };
+      if (willRemoveNodeDetachContinuations(plan, existing.branchId, existing.nodeId, itemById, viewState.activeVariants)) {
+        askConfirm(
+          '移除此物品会使当前变体无法对齐原轴并解除汇入，其后方的续接分支将被解绑为独立分支（自动补齐缺失前置）。确定继续移除？',
+          '移除变体物品',
+        ).then((ok) => {
+          if (ok) doRem();
+        });
+        return true;
+      }
+      doRem();
+      return true;
+    }
+
+    const res = planAddItem(plan, viewState.activeBranchId, item.id, itemById, sellPrioMap, viewState.activeVariants);
     if (!res.ok) {
       showToast(res.message || '无法加入路线', 'info');
       return true;
+    }
+    if (res.createdContinuationBranch) {
+      viewState.activeBranchId = res.createdContinuationBranch.id;
     }
 
     // 缺失物品（含自动补入的前置小件）自动放入 Advance Build Editor Cache 可选类别
@@ -3708,7 +5263,9 @@ export function createAdvancedController({
 
     audio?.playQuickbuyAdd();
     commitPlanChange(entry, { rerenderCanvas: true });
-    if (cacheAids.length > 0 && res.addedAids.length > 1) {
+    if (res.createdContinuationBranch) {
+      showToast(`已自动创建「${res.createdContinuationBranch.name}」续接分支并加入「${item.name}」`, 'ok', 3600);
+    } else if (cacheAids.length > 0 && res.addedAids.length > 1) {
       showToast(`已将「${item.name}」及缺失前置加入路线并暂存至 Cache 类别`, 'ok');
     } else if (res.addedAids.length > 1) {
       showToast(`已自动补齐前置并将「${item.name}」加入路线`, 'ok');
@@ -3744,6 +5301,10 @@ export function createAdvancedController({
     if (!entry || !entry.parsed || !entry.build) return new Set();
     const plan = (curEntryKey === entry.key) ? curPlan : readPlanFromBuild(entry.build);
     const bid = plan.branches.some((b) => b.id === viewState.activeBranchId) ? viewState.activeBranchId : 1;
+    if (lastRenderCtx && curEntryKey === entry.key && lastRenderCtx.sim) {
+      const eff = resolveEffectiveActivePath(lastRenderCtx.sim, bid, viewState.activeVariants);
+      return new Set(eff.effectiveChain.map((sn) => Number(sn.aid)));
+    }
     return collectActiveBranchItemIds(plan, bid);
   }
 

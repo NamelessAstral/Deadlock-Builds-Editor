@@ -260,6 +260,49 @@ function resolveScaling(prop) {
   };
 }
 
+function resolveScaleMeta(prop) {
+  const sf = prop && prop.scale_function;
+  if (!sf) return null;
+  const stats = new Set();
+  if (Array.isArray(sf.scaling_stats)) {
+    for (const s of sf.scaling_stats) {
+      if (s) stats.add(String(s));
+    }
+  }
+  if (sf.specific_stat_scale_type) {
+    stats.add(String(sf.specific_stat_scale_type));
+  }
+  const cls = String(sf.class_name || '');
+  let rounded = false;
+  if (cls === 'scale_function_tech_duration') {
+    stats.add('ETechDuration');
+  } else if (cls === 'scale_function_tech_range') {
+    stats.add('ETechRange');
+  } else if (cls === 'scale_function_tech_range_rounded') {
+    stats.add('ETechRange');
+    rounded = true;
+  } else if (cls === 'scale_function_ability_charges') {
+    stats.add('EMaxChargesIncrease');
+  } else if (cls === 'scale_function_ability_recharge_time') {
+    stats.add('ETechCooldownBetweenChargeUses');
+  } else if (cls === 'scale_function_healing_spirit_scale') {
+    stats.add('ETechPower');
+    stats.add('EHealingOutput');
+  } else if (cls === 'scale_function_healing_boon_scale') {
+    stats.add('ELevelUpBoons');
+    stats.add('EHealingOutput');
+  } else if (cls === 'scale_function_tech_damage' && !sf.specific_stat_scale_type) {
+    stats.add('ETechPower');
+  }
+  const statList = Array.from(stats);
+  const hasStatScale = sf.stat_scale != null && Number.isFinite(Number(sf.stat_scale));
+  if (!statList.length && !hasStatScale && !rounded) return null;
+  const meta = { stats: statList };
+  if (hasStatScale) meta.statScale = Number(sf.stat_scale);
+  if (rounded) meta.rounded = true;
+  return meta;
+}
+
 function resolveStatEntry(key, props, options = {}) {
   const pv = props && props[key];
   if (!pv) return null;
@@ -276,7 +319,8 @@ function resolveStatEntry(key, props, options = {}) {
     return null;
   }
   const iconInfo = resolvePropIcon(pv);
-  return {
+  const scaleMeta = resolveScaleMeta(pv);
+  const entry = {
     key,
     value: rawVal,
     prefix: pv.prefix || '',
@@ -288,6 +332,8 @@ function resolveStatEntry(key, props, options = {}) {
     preColored: iconInfo ? !!iconInfo.preColored : false,
     scaling: resolveScaling(pv),
   };
+  if (scaleMeta) entry.scaleMeta = scaleMeta;
+  return entry;
 }
 
 function escHtml(s) {

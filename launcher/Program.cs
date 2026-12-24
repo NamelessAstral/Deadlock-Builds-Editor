@@ -71,13 +71,22 @@ namespace DeadlockBuildsEditor
             string portableServer = Path.Combine(exeDir, "app", "server.mjs");
             if (File.Exists(portableNode) && File.Exists(portableServer))
             {
+                string appDataDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "DeadlockBuildsEditor"
+                );
+                Directory.CreateDirectory(appDataDir);
+                string appConfigPath = Path.Combine(appDataDir, "config.json");
+                string appBackupDir = Path.Combine(appDataDir, "backups");
+                MigrateLegacyPortableData(exeDir, appConfigPath, appBackupDir);
+
                 return new RuntimePaths
                 {
                     NodeExe = portableNode,
                     ServerScript = portableServer,
                     WorkingDir = Path.Combine(exeDir, "app"),
-                    ConfigPath = Path.Combine(exeDir, "config.json"),
-                    BackupDir = Path.Combine(exeDir, "backups"),
+                    ConfigPath = appConfigPath,
+                    BackupDir = appBackupDir,
                 };
             }
 
@@ -107,6 +116,57 @@ namespace DeadlockBuildsEditor
                 + "便携版请确保完整解压压缩包（保留 runtime\\ 与 app\\ 目录）；\n"
                 + "源码开发请从仓库根目录运行。"
             );
+        }
+
+        private static void MigrateLegacyPortableData(string exeDir, string targetConfigPath, string targetBackupDir)
+        {
+            try
+            {
+                if (!File.Exists(targetConfigPath))
+                {
+                    string legacyConfig = Path.Combine(exeDir, "config.json");
+                    if (File.Exists(legacyConfig))
+                    {
+                        File.Copy(legacyConfig, targetConfigPath, false);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore legacy config migration failures
+            }
+
+            try
+            {
+                string legacyBackups = Path.Combine(exeDir, "backups");
+                if (Directory.Exists(legacyBackups))
+                {
+                    string[] legacyFiles = Directory.GetFiles(legacyBackups, "*.kv3");
+                    if (legacyFiles.Length > 0)
+                    {
+                        Directory.CreateDirectory(targetBackupDir);
+                        foreach (string src in legacyFiles)
+                        {
+                            try
+                            {
+                                string dst = Path.Combine(targetBackupDir, Path.GetFileName(src));
+                                if (!File.Exists(dst))
+                                {
+                                    File.Copy(src, dst, false);
+                                }
+                            }
+                            catch
+                            {
+                                // Ignore single file copy failures
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore legacy backup migration failures
+            }
         }
 
         private static string ComputeShortHash(string text)
@@ -211,6 +271,9 @@ namespace DeadlockBuildsEditor
         private readonly object _stderrLock = new object();
         private Process _nodeProc;
         private string _serverUrl;
+        private bool _isFullScreen;
+        private FormWindowState _savedWindowState = FormWindowState.Normal;
+        private Rectangle _savedBounds;
 
         public EditorWindow(RuntimePaths paths, bool enableDevTools)
         {
@@ -241,11 +304,116 @@ namespace DeadlockBuildsEditor
                 Dock = DockStyle.Fill,
                 DefaultBackgroundColor = Color.FromArgb(18, 20, 24),
             };
+            _webView.KeyDown += OnWebViewKeyDown;
             Controls.Add(_webView);
 
             HandleCreated += (s, e) => NativeMethods.EnableDarkTitleBar(Handle);
             Load += async (s, e) => await InitializeAsync();
             FormClosing += OnFormClosing;
+        }
+
+        private void ToggleFullScreen()
+        {
+            if (_isFullScreen) ExitFullScreen();
+            else EnterFullScreen();
+        }
+
+        private void EnterFullScreen()
+        {
+            if (_isFullScreen) return;
+            var screen = Screen.FromControl(this);
+            _savedWindowState = WindowState;
+            _savedBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+
+            SuspendLayout();
+            _isFullScreen = true;
+            if (WindowState == FormWindowState.Maximized)
+            {
+                WindowState = FormWindowState.Normal;
+            }
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = screen.Bounds;
+            ResumeLayout(true);
+
+            SyncFullScreenStateToWeb();
+        }
+
+        private void ExitFullScreen()
+        {
+            if (!_isFullScreen) return;
+            SuspendLayout();
+            _isFullScreen = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            WindowState = FormWindowState.Normal;
+            if (_savedBounds.Width >= MinimumSize.Width && _savedBounds.Height >= MinimumSize.Height)
+            {
+                Bounds = _savedBounds;
+            }
+            if (_savedWindowState == FormWindowState.Maximized)
+            {
+                WindowState = FormWindowState.Maximized;
+            }
+            NativeMethods.EnableDarkTitleBar(Handle);
+            ResumeLayout(true);
+
+            SyncFullScreenStateToWeb();
+        }
+
+        private void SyncFullScreenStateToWeb()
+        {
+            try
+            {
+                if (_webView != null && _webView.CoreWebView2 != null)
+                {
+                    string flag = _isFullScreen ? "true" : "false";
+                    _webView.CoreWebView2.ExecuteScriptAsync("window.__dbeFullScreen = " + flag + ";");
+                }
+            }
+            catch { }
+        }
+
+        private void OnWebViewKeyDown(object sender, KeyEventArgs e)
+        {
+            bool isF11 = e.KeyCode == Keys.F11 && !e.Control && !e.Alt && !e.Shift;
+            bool isAltEnter = e.KeyCode == Keys.Return && e.Alt && !e.Control && !e.Shift;
+            if (isF11 || isAltEnter)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                ToggleFullScreen();
+            }
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.F11 || keyData == (Keys.Alt | Keys.Return))
+            {
+                ToggleFullScreen();
+                return true;
+            }
+            if (keyData == Keys.Escape && _isFullScreen && (_webView == null || !_webView.ContainsFocus))
+            {
+                ExitFullScreen();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            try
+            {
+                string raw = e.WebMessageAsJson ?? "";
+                if (raw.IndexOf("exitFullscreen", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    BeginInvoke(new Action(ExitFullScreen));
+                }
+                else if (raw.IndexOf("toggleFullscreen", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    BeginInvoke(new Action(ToggleFullScreen));
+                }
+            }
+            catch { }
         }
 
         private static bool IsVisibleOnAnyScreen(Rectangle rect)
@@ -296,6 +464,8 @@ namespace DeadlockBuildsEditor
 
                 _webView.CoreWebView2.NewWindowRequested += OnNewWindowRequested;
                 _webView.CoreWebView2.NavigationStarting += OnNavigationStarting;
+                _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+                _webView.CoreWebView2.NavigationCompleted += (s, e) => SyncFullScreenStateToWeb();
 
                 _webView.CoreWebView2.Navigate(_serverUrl);
             }
@@ -422,14 +592,27 @@ namespace DeadlockBuildsEditor
         {
             try
             {
-                Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                Rectangle bounds;
+                bool maximized;
+                if (_isFullScreen)
+                {
+                    bounds = _savedBounds.Width >= MinimumSize.Width && _savedBounds.Height >= MinimumSize.Height
+                        ? _savedBounds
+                        : RestoreBounds;
+                    maximized = _savedWindowState == FormWindowState.Maximized;
+                }
+                else
+                {
+                    bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                    maximized = WindowState == FormWindowState.Maximized;
+                }
                 var st = new WindowStateStore
                 {
                     X = bounds.X,
                     Y = bounds.Y,
                     Width = bounds.Width,
                     Height = bounds.Height,
-                    Maximized = WindowState == FormWindowState.Maximized,
+                    Maximized = maximized,
                     HasPos = true,
                 };
                 st.Save();

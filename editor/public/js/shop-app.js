@@ -421,6 +421,10 @@ async function boot() {
         tagPickerModal: $('tagPickerModal'),
       },
       itemById,
+      shopMeta: {
+        costBonuses: shopData.costBonuses || null,
+        heroStatGrowth: shopData.heroStatGrowth || null,
+      },
       skillDetailsMap,
       tooltip,
       abilityTooltip,

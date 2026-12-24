@@ -20,8 +20,8 @@
 | `fetch-ability-ui.mjs` | `--force`、`--refetch`、`--cache <目录>` | 抓 37 个 2026 现行技能加点 UI/槽位框/技能卡片底纹 → `editor/public/assets/ability-ui/{upgrade,frames,tooltip}/` + `data/ability-ui-assets.json` |
 | `extract-vpk-assets.mjs` | `--vpk` / `--from-preview` | 从本地 `pak01_dir.vpk` 补提 11 张 API 未收录 UI 贴图 → `editor/public/assets/{ability-ui,properties}/` + `data/vpk-exclusive-assets.json` |
 | `fetch-sounds.mjs` | `--force`、`--refetch`、`--proxy <url>`、`--no-proxy` | 抓 66 个商店/加点/高级轴实装音效（64 双声道 + 2 单声道原版 MP3，排除 `ui_shop_purchase_item_01..04`）→ `editor/public/assets/sounds/` + `.local/sound-cache/` + `data/shop-sounds.json` |
-| `build-shop-data.mjs` | 无（读取 `api-cache` 与可选 `abilities.vdata`） | 构建 156 装备中文详情（含 `elevated_properties`、`PROVIDED_TYPE_ICON_TINT` 染色、`sanitizeDescHtml`、`buildupScale`、被动冷却与漏译修复、`disabledOnHeroes`、`requiresChargedAbility`）、64 英雄 `heroBuildupRates` 与 46 项官方过滤 → `data/shop-items.json` |
-| `build-skill-details.mjs` | 无（读取 `api-cache` 与技能清单） | 生成 179 技能（176 基础 + 3 狼人变体）离线中文详情（`subAbility`、`propertyUpgrades`、`hasCharges`、内置漏译兜底，0 外部 URL）→ `data/skill-details.json` |
+| `build-shop-data.mjs` | 无（读取 `api-cache` 与可选 `abilities.vdata`） | 构建 156 装备中文详情（含 `elevated_properties`、`scaleMeta`、`statMods`、`PROVIDED_TYPE_ICON_TINT` 染色、`sanitizeDescHtml`、`buildupScale`、被动冷却与漏译修复、`disabledOnHeroes`、`requiresChargedAbility`）、`costBonuses`、65 英雄 `heroStatGrowth`、64 英雄 `heroBuildupRates` 与 46 项官方过滤 → `data/shop-items.json` |
+| `build-skill-details.mjs` | 无（读取 `api-cache` 与技能清单） | 生成 179 技能（176 基础 + 3 狼人变体）离线中文详情（`subAbility`、`propertyUpgrades`、`hasCharges`、`scaleMeta`、内置漏译兜底，0 外部 URL）→ `data/skill-details.json` |
 | `sync-to-editor.mjs` | 无 | 写入 `editor/lib/{heroes,items,skills,tag-icons,shop-items,skill-details}.json`（写前自动备份旧表） |
 
 ```powershell
@@ -83,7 +83,7 @@ node .\sync-to-editor.mjs                                # 写入 editor/lib/*.j
 `imbueTargetRule` 给 UI 用：`signature` = 可选 1–4 技能；`signatureNonUlt` = 只能选 1–3（已用真实存档 9/9 验证）。
 
 ### `data/shop-items.json`（156 件中文商店详情与过滤表）
-- 含完整中文描述、缩放系数、`elevated_properties`（53 件装备共 63 条高优词条）、46 项官方过滤标签（纯中文码点字典序）、本地属性图标映射与 VPK `abilities.vdata` 元数据（`disabledOnHeroes` 7 件、`requiresChargedAbility` 3 件）。
+- 含完整中文描述、缩放系数、`scaleMeta`（`stats` / `statScale` / `rounded`，覆盖属性与冷却 `EItemCooldown`）、`statMods`（`global` / `imbue` 物品修正提取）、`costBonuses`（三系投入阈值奖励）、`heroStatGrowth`（65 英雄恩赐元灵与近战成长）、`elevated_properties`（53 件装备共 63 条高优词条）、46 项官方过滤标签（纯中文码点字典序）、本地属性图标映射与 VPK `abilities.vdata` 元数据（`disabledOnHeroes` 7 件、`requiresChargedAbility` 3 件）。
 - **图标染色与描述清洗**：`PROVIDED_TYPE_ICON_TINT` 维护特殊属性染色（含 `MODIFIER_VALUE_TECH_POWER` / `MODIFIER_VALUE_TECH_POWER_PERCENT` → `assets/properties/spirit.svg` `#CE90FF`）；`sanitizeDescHtml` 将内联纯白武器/元灵伤害 `<svg>` 替换为预着色 `damage_bullet_color.svg` / `damage_magic_color.svg`，纯白眩晕 `<svg>` 改为 `#FFFF00`，纯白 `condition_slow.svg` 替换为 `#CE90FF` mask `.inline-attribute-ico-mask.Slow`，并移除图标后紧邻空白/换行。
 - **漏译与段类型修复**：`bonus move speed` → `额外移动速度`、`HealthThreshold` → `生命值阈值` + `%`；API 省略 `section_type` 且含描述/冷却/蓄力的段归为 `passive`（修复秘术射击、能量迸发、健步疾射等 8 件装备冷却栏）。
 - **「每次射击的累积量」（`BuildUpPerShot` / `EBuildUpRate`）公式与版本维护**：
@@ -93,7 +93,7 @@ node .\sync-to-editor.mjs                                # 写入 editor/lib/*.j
 - **离线回退**：`parseVdataMeta` 在无本地 `abilities.vdata` 时自动保留旧 `data/shop-items.json` 中的 `disabledOnHeroes`、`requiresChargedAbility` 与状态过滤。
 
 ### `data/skill-details.json`（179 条技能离线中文详情）
-- 涵盖 **176 基础技能 + 3 希尔芙狼人变体**（`subAbility` 关联、`headerStats`、分段文本、`hasCharges`、`propertyUpgrades` 与 T1–T3 升级文案，0 外部 URL）。
+- 涵盖 **176 基础技能 + 3 希尔芙狼人变体**（`subAbility` 关联、`headerStats`、分段文本、`hasCharges`、`scaleMeta`、`propertyUpgrades` 与 T1–T3 升级文案，0 外部 URL）。
 - **API 简体中文漏译兜底**：内置 `resolvePropLabel` / `resolvePropPostfix` 与 `PROP_FALLBACK_ZH` / `INLINE_ATTR_ZH` / `DESC_OVERRIDE_ZH` 兜底映射（修复已知英文属性名、`.inline-attribute-label` 残留与未汉化描述）；重抓 API 后若出现新漏译需同步扩充。
 
 ---
