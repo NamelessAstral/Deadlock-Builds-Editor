@@ -307,10 +307,46 @@
   align-items: center;
   pointer-events: none;
 }
-.tt-scaling-badge img {
-  width: 24px;
-  height: 18px;
+.tt-scaling-ico {
+  position: relative;
+  display: inline-block;
+  width: 26px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.tt-scaling-ico .tt-scaling-arrow {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  display: block;
+}
+.tt-scaling-ico.is-boon.has-hero {
+  width: 28px;
+  height: 21px;
+}
+.tt-scaling-ico.is-boon.has-hero .tt-scaling-arrow {
+  object-position: left center;
+}
+.tt-scaling-ico .tt-scaling-hero {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 1px #10130D);
+}
+.tt-scaling-ico.is-boon:not(.has-hero) {
+  width: 17px;
+  height: 20px;
+  overflow: hidden;
+}
+.tt-scaling-ico.is-boon:not(.has-hero) .tt-scaling-arrow {
+  width: 28px;
+  height: 20px;
+  max-width: none;
+  object-position: left center;
 }
 .tt-scaling-badge span {
   font-family: var(--font-numeric-block);
@@ -383,10 +419,25 @@
   font-size: 11px;
   font-weight: 700;
 }
-.tt-stat-scale-inline img {
-  width: 16px;
-  height: 12px;
-  object-fit: contain;
+.tt-scaling-ico.is-inline {
+  width: 20px;
+  height: 15px;
+}
+.tt-scaling-ico.is-inline.is-boon.has-hero {
+  width: 21px;
+  height: 16px;
+}
+.tt-scaling-ico.is-inline .tt-scaling-hero {
+  width: 13px;
+  height: 13px;
+}
+.tt-scaling-ico.is-inline.is-boon:not(.has-hero) {
+  width: 13px;
+  height: 15px;
+}
+.tt-scaling-ico.is-inline.is-boon:not(.has-hero) .tt-scaling-arrow {
+  width: 21px;
+  height: 15px;
 }
 
 /* Components & Upgrades Into */
@@ -754,11 +805,73 @@
   font-size: 11px;
   font-weight: 700;
 }
-.ab-scale-badge img,
-.ab-basic-scale img {
-  width: 14px;
-  height: 11px;
+.ab-scaling-ico {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.ab-scaling-ico .ab-scaling-arrow {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  display: block;
+}
+.ab-scaling-ico.is-boon.has-hero .ab-scaling-arrow {
+  object-position: left center;
+}
+.ab-scaling-ico .ab-scaling-hero {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 1px #10130D);
+}
+.ab-scale-badge .ab-scaling-ico {
+  width: 20px;
+  height: 15px;
+}
+.ab-scale-badge .ab-scaling-ico.is-boon.has-hero {
+  width: 22px;
+  height: 16px;
+}
+.ab-scale-badge .ab-scaling-ico .ab-scaling-hero {
+  width: 13px;
+  height: 13px;
+}
+.ab-scale-badge .ab-scaling-ico.is-boon:not(.has-hero) {
+  width: 14px;
+  height: 15px;
+  overflow: hidden;
+}
+.ab-scale-badge .ab-scaling-ico.is-boon:not(.has-hero) .ab-scaling-arrow {
+  width: 22px;
+  height: 15px;
+  max-width: none;
+  object-position: left center;
+}
+.ab-basic-scale .ab-scaling-ico {
+  width: 18px;
+  height: 14px;
+}
+.ab-basic-scale .ab-scaling-ico.is-boon.has-hero {
+  width: 20px;
+  height: 15px;
+}
+.ab-basic-scale .ab-scaling-ico .ab-scaling-hero {
+  width: 12px;
+  height: 12px;
+}
+.ab-basic-scale .ab-scaling-ico.is-boon:not(.has-hero) {
+  width: 12px;
+  height: 14px;
+  overflow: hidden;
+}
+.ab-basic-scale .ab-scaling-ico.is-boon:not(.has-hero) .ab-scaling-arrow {
+  width: 20px;
+  height: 14px;
+  max-width: none;
+  object-position: left center;
 }
 .ab-prom-val-row {
   display: flex;

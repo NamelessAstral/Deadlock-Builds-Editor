@@ -230,26 +230,54 @@ function resolvePropIcon(prop) {
 function resolveScaling(prop) {
   const sf = prop && prop.scale_function;
   if (!sf || sf.stat_scale == null) return null;
-  const st = sf.specific_stat_scale_type || '';
-  let kind = 'spirit';
-  let arrow = 'assets/shop/ui/keystat_spirit_arrow.png';
-  let color = '#E7C8FF';
-  if (st === 'ELevelUpBoons') {
+  const cls = String(sf.class_name || '');
+  const rawSt = String(sf.specific_stat_scale_type || '');
+  const statsArr = Array.isArray(sf.scaling_stats) ? sf.scaling_stats : [];
+  if (
+    !rawSt
+    && (
+      cls === 'scale_function_tech_duration'
+      || cls === 'scale_function_tech_range'
+      || cls === 'scale_function_tech_range_rounded'
+      || cls === 'scale_function_ability_charges'
+      || cls === 'scale_function_ability_recharge_time'
+    )
+  ) {
+    return null;
+  }
+  let st = rawSt;
+  let kind = '';
+  let arrow = '';
+  let color = '';
+  if (rawSt === 'ELevelUpBoons' || cls === 'scale_function_healing_boon_scale' || (!rawSt && statsArr.includes('ELevelUpBoons'))) {
+    st = 'ELevelUpBoons';
     kind = 'boon';
     arrow = 'assets/shop/ui/keystat_boon_arrow.png';
     color = '#53E1C4';
-  } else if (st === 'EWeaponPower' || st === 'EBaseWeaponDamageIncrease') {
+  } else if (rawSt === 'EWeaponPower' || rawSt === 'EBaseWeaponDamageIncrease') {
     kind = 'courage';
     arrow = 'assets/shop/ui/keystat_courage_arrow.png';
     color = '#FFD18D';
-  } else if (st === 'ELightMeleeDamage' || st === 'EHeavyMeleeDamage') {
+  } else if (rawSt === 'ELightMeleeDamage' || rawSt === 'EHeavyMeleeDamage') {
     kind = 'melee';
     arrow = 'assets/shop/ui/keystat_melee_arrow.png';
     color = '#FFD18D';
-  } else if (st === 'EArmorPower' || st === 'EHealingOutput') {
+  } else if (rawSt === 'EArmorPower') {
     kind = 'fortitude';
     arrow = 'assets/shop/ui/keystat_fortitude_arrow.png';
     color = '#D3FC96';
+  } else if (
+    rawSt === 'ETechPower'
+    || cls === 'scale_function_healing_spirit_scale'
+    || cls === 'scale_function_tech_damage'
+    || (!rawSt && !cls)
+  ) {
+    st = 'ETechPower';
+    kind = 'spirit';
+    arrow = 'assets/shop/ui/keystat_spirit_arrow.png';
+    color = '#E7C8FF';
+  } else {
+    return null;
   }
   return {
     type: st,

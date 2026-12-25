@@ -182,10 +182,21 @@ function formatStatValue(stat, heroCtx = null) {
   return `${pre}${val}${post}`;
 }
 
+function renderScalingIcon(scaling, heroCtx = null, inline = false) {
+  if (!scaling || !scaling.arrow) return '';
+  const cls = ['tt-scaling-ico'];
+  if (inline) cls.push('is-inline');
+  const heroIcon = scaling.kind === 'boon' && heroCtx && heroCtx.heroIcon ? heroCtx.heroIcon : null;
+  if (scaling.kind === 'boon') cls.push('is-boon');
+  if (heroIcon) cls.push('has-hero');
+  const heroImg = heroIcon ? `<img class="tt-scaling-hero" src="${esc(heroIcon)}" alt="">` : '';
+  return `<span class="${cls.join(' ')}"><img class="tt-scaling-arrow" src="${esc(scaling.arrow)}" alt="">${heroImg}</span>`;
+}
+
 function renderImportantCard(stat, heroCtx = null, modifierCtx = null) {
   const effStat = applyItemModifiersToStat(stat, modifierCtx, heroCtx);
-  const scaling = effStat.scaling
-    ? `<div class="tt-scaling-badge"><img src="${esc(effStat.scaling.arrow)}" alt=""><span style="color:${esc(effStat.scaling.color)}">x${esc(effStat.scaling.multiplier)}</span></div>`
+  const scaling = effStat.scaling && Number(effStat.scaling.multiplier) !== 0
+    ? `<div class="tt-scaling-badge">${renderScalingIcon(effStat.scaling, heroCtx, false)}<span style="color:${esc(effStat.scaling.color)}">x${esc(effStat.scaling.multiplier)}</span></div>`
     : '';
   const ico = renderPropIcon(effStat);
   const lblCls = importantLabelCls(effStat);
@@ -201,8 +212,8 @@ function renderStatRow(stat, heroCtx = null, modifierCtx = null) {
   const effStat = applyItemModifiersToStat(stat, modifierCtx, heroCtx);
   const rowCls = 'tt-stat-row' + (effStat.elevated ? ' elevated' : '') + (effStat.negative ? ' negative' : '');
   const ico = renderPropIcon(effStat);
-  const scaleInline = effStat.scaling
-    ? `<span class="tt-stat-scale-inline" style="color:${esc(effStat.scaling.color)}"><img src="${esc(effStat.scaling.arrow)}" alt="">x${esc(effStat.scaling.multiplier)}</span>`
+  const scaleInline = effStat.scaling && Number(effStat.scaling.multiplier) !== 0
+    ? `<span class="tt-stat-scale-inline" style="color:${esc(effStat.scaling.color)}">${renderScalingIcon(effStat.scaling, heroCtx, true)}x${esc(effStat.scaling.multiplier)}</span>`
     : '';
   const heroNote = (effStat.buildupScale && !hasValidHeroRate(heroCtx)) ? '（随英雄变化）' : '';
   return `
@@ -406,9 +417,10 @@ export function createTooltipController(rootEl, { getHeroBuildupRate } = {}) {
     if (!item || !anchorEl) return;
     const heroCtx = typeof getHeroBuildupRate === 'function' ? (getHeroBuildupRate() || null) : null;
     const heroKey = heroCtx && heroCtx.heroId != null ? String(heroCtx.heroId) : '';
+    const heroIconKey = heroCtx && heroCtx.heroIcon ? String(heroCtx.heroIcon) : '';
     const modifierCtx = (opts && opts.modifierCtx) || null;
     const modKey = opts && opts.modifierKey ? String(opts.modifierKey) : '';
-    const cacheKey = `${item.id}|${heroKey}|${modKey}|${JSON.stringify(buildMeta || null)}`;
+    const cacheKey = `${item.id}|${heroKey}|${heroIconKey}|${modKey}|${JSON.stringify(buildMeta || null)}`;
     if (currentKey !== cacheKey) {
       rootEl.innerHTML = buildItemTooltipHtml(item, buildMeta, heroCtx, modifierCtx);
       currentKey = cacheKey;

@@ -283,10 +283,21 @@ function renderHeaderPills(headerStats, activePUs, modifierCtx = null) {
   return { leftHtml, rightHtml: rightPills.join('') };
 }
 
-function renderPromotedCard(rawStat, activePUs, modifierCtx = null) {
+function renderScalingIcon(scaling, heroIcon = null, inline = false) {
+  if (!scaling || !scaling.arrow) return '';
+  const cls = ['ab-scaling-ico'];
+  if (inline) cls.push('is-inline');
+  const effHeroIcon = scaling.kind === 'boon' && heroIcon ? heroIcon : null;
+  if (scaling.kind === 'boon') cls.push('is-boon');
+  if (effHeroIcon) cls.push('has-hero');
+  const heroImg = effHeroIcon ? `<img class="ab-scaling-hero" src="${esc(effHeroIcon)}" alt="">` : '';
+  return `<span class="${cls.join(' ')}"><img class="ab-scaling-arrow" src="${esc(scaling.arrow)}" alt="">${heroImg}</span>`;
+}
+
+function renderPromotedCard(rawStat, activePUs, modifierCtx = null, heroIcon = null) {
   const st = applyUpgradesToStat(rawStat, activePUs, modifierCtx);
   const scaling = st.scaling
-    ? `<span class="ab-scale-badge${st.scaleChanged ? ' is-upgraded' : ''}" style="color:${esc(st.scaling.color)}"><img src="${esc(st.scaling.arrow)}" alt="">x${esc(st.scaling.multiplier)}</span>`
+    ? `<span class="ab-scale-badge${st.scaleChanged ? ' is-upgraded' : ''}" style="color:${esc(st.scaling.color)}">${renderScalingIcon(st.scaling, heroIcon, false)}x${esc(st.scaling.multiplier)}</span>`
     : '';
   return `
     <div class="ab-promoted-card">
@@ -296,10 +307,10 @@ function renderPromotedCard(rawStat, activePUs, modifierCtx = null) {
     </div>`;
 }
 
-function renderBasicStat(rawStat, activePUs, modifierCtx = null) {
+function renderBasicStat(rawStat, activePUs, modifierCtx = null, heroIcon = null) {
   const st = applyUpgradesToStat(rawStat, activePUs, modifierCtx);
   const scaling = st.scaling
-    ? `<span class="ab-basic-scale${st.scaleChanged ? ' is-upgraded' : ''}" style="color:${esc(st.scaling.color)}"><img src="${esc(st.scaling.arrow)}" alt="">x${esc(st.scaling.multiplier)}</span>`
+    ? `<span class="ab-basic-scale${st.scaleChanged ? ' is-upgraded' : ''}" style="color:${esc(st.scaling.color)}">${renderScalingIcon(st.scaling, heroIcon, true)}x${esc(st.scaling.multiplier)}</span>`
     : '';
   return `
     <div class="ab-basic-row">
@@ -310,7 +321,7 @@ function renderBasicStat(rawStat, activePUs, modifierCtx = null) {
     </div>`;
 }
 
-function renderSections(detail, activePUs, modifierCtx = null) {
+function renderSections(detail, activePUs, modifierCtx = null, heroIcon = null) {
   const secs = detail.sections || [];
   let hasContent = false;
   const html = secs.map((sec) => {
@@ -320,7 +331,7 @@ function renderSections(detail, activePUs, modifierCtx = null) {
     const blocks = (sec.blocks || []).map((blk) => {
       const hdr = blk.locHtml ? `<div class="ab-block-hdr">${sanitizeInlineHtml(blk.locHtml)}</div>` : '';
       const prom = (blk.promoted || []).length
-        ? `<div class="ab-promoted-row">${blk.promoted.map((p) => renderPromotedCard(p, activePUs, modifierCtx)).join('')}</div>`
+        ? `<div class="ab-promoted-row">${blk.promoted.map((p) => renderPromotedCard(p, activePUs, modifierCtx, heroIcon)).join('')}</div>`
         : '';
       if (blk.locHtml || (blk.promoted && blk.promoted.length)) hasContent = true;
       if (!hdr && !prom) return '';
@@ -328,7 +339,7 @@ function renderSections(detail, activePUs, modifierCtx = null) {
     }).join('');
 
     const basic = (sec.basicStats || []).length
-      ? `<div class="ab-basic-grid">${sec.basicStats.map((b) => renderBasicStat(b, activePUs, modifierCtx)).join('')}</div>`
+      ? `<div class="ab-basic-grid">${sec.basicStats.map((b) => renderBasicStat(b, activePUs, modifierCtx, heroIcon)).join('')}</div>`
       : '';
     if (sec.basicStats && sec.basicStats.length) hasContent = true;
 
@@ -345,6 +356,7 @@ function renderSections(detail, activePUs, modifierCtx = null) {
 export function buildAbilityTooltipHtml(detail, stateMeta = null) {
   const upgraded = (stateMeta && stateMeta.upgradedTiers) || new Set();
   const unlocked = !!(stateMeta && stateMeta.unlocked);
+  const heroIcon = (stateMeta && stateMeta.heroIcon) || null;
   const activePUs = collectActiveUpgrades(detail, upgraded);
   let modifierCtx = (stateMeta && stateMeta.modifierCtx) || null;
   if (!modifierCtx && stateMeta && typeof stateMeta.computeModifiers === 'function') {
@@ -397,13 +409,13 @@ export function buildAbilityTooltipHtml(detail, stateMeta = null) {
           </div>
           ${rightHtml ? `<div class="ab-hdr-right">${rightHtml}</div>` : ''}
         </div>
-        ${renderSections(detail, activePUs, modifierCtx)}
+        ${renderSections(detail, activePUs, modifierCtx, heroIcon)}
       </div>
       <div class="ab-upgrades-row">${upgradesHtml}</div>
     </div>`;
 }
 
-export function createAbilityTooltipController(rootEl) {
+export function createAbilityTooltipController(rootEl, { getHeroIcon } = {}) {
   let currentKey = null;
 
   function positionAboveY(anchorRect, ceilingY, { centerAnchor = true } = {}) {
@@ -469,11 +481,17 @@ export function createAbilityTooltipController(rootEl) {
 
   function show(detail, anchorEl, dockRect, stateMeta = null, opts = null) {
     if (!detail || !anchorEl || !rootEl) return;
-    const tierKey = stateMeta && stateMeta.upgradedTiers ? [...stateMeta.upgradedTiers].sort().join(',') : '';
-    const modKey = stateMeta && stateMeta.modifierKey ? String(stateMeta.modifierKey) : '';
-    const cacheKey = `${detail.id}|${stateMeta && stateMeta.unlocked ? 1 : 0}|${tierKey}|${modKey}`;
+    const heroIcon = (stateMeta && stateMeta.heroIcon)
+      || (typeof getHeroIcon === 'function' ? (getHeroIcon(detail.heroId) || null) : null);
+    const effMeta = (stateMeta && stateMeta.heroIcon === heroIcon)
+      ? stateMeta
+      : { ...(stateMeta || {}), heroIcon };
+    const tierKey = effMeta.upgradedTiers ? [...effMeta.upgradedTiers].sort().join(',') : '';
+    const modKey = effMeta.modifierKey ? String(effMeta.modifierKey) : '';
+    const heroIconKey = heroIcon ? String(heroIcon) : '';
+    const cacheKey = `${detail.id}|${effMeta.unlocked ? 1 : 0}|${tierKey}|${modKey}|${heroIconKey}`;
     if (currentKey !== cacheKey) {
-      rootEl.innerHTML = buildAbilityTooltipHtml(detail, stateMeta);
+      rootEl.innerHTML = buildAbilityTooltipHtml(detail, effMeta);
       currentKey = cacheKey;
     }
     rootEl.hidden = false;

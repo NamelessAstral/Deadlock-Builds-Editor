@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-- **分支与测试包**：分支 `main`（已发布 `v1.1.5`）。最新本地便携包位于 `.local/release/Deadlock-Builds-Editor-v1.1.5-win-x64`（约定：每次改完代码后在 `.local/release/` 递增打包新版本供验证）。
-- **测试基线**：`npm test` 当前 **`smoke.mjs` 6/6** + **`advanced-model.test.mjs` 57/57** 全通过。
+- **分支与测试包**：分支 `main`（已发布 `v1.1.6`）。最新本地便携包位于 `.local/release/Deadlock-Builds-Editor-v1.1.6-win-x64`（约定：每次改完代码后在 `.local/release/` 递增打包新版本供验证）。
+- **测试基线**：`npm test` 当前 **`smoke.mjs` 6/6** + **`advanced-model.test.mjs` 58/58** 全通过。
 - **桌面壳编译**：仅改前端/脚本时可跑 `node scripts/build-release.mjs --version <ver> --skip-build`；改动 `launcher/`（如 `Program.cs`、`app.ico`）时先跑 `dotnet build launcher/DeadlockBuildsEditor.csproj -c Release --no-restore --nologo`。
 
 ## 模块分工
@@ -80,7 +80,7 @@
 ## 验证清单
 
 ```powershell
-npm test                                                                     # 必过：smoke 6/6 + advanced-model 57/57
+npm test                                                                     # 必过：smoke 6/6 + advanced-model 58/58
 dotnet build launcher/DeadlockBuildsEditor.csproj -c Release --no-restore    # 改 launcher/ 时必跑（0 警告 0 错误）
 node editor/server.mjs --file editor/test/binary.kv3 --port 0 --config .local/tmp-verify.json  # 临时探活（用完即删）
 ```

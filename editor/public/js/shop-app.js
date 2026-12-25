@@ -38,14 +38,20 @@ const navTooltipEl = $('navTooltip');
 
 const tooltip = createTooltipController($('itemTooltipRoot'), {
   getHeroBuildupRate: () => {
-    if (!buildsApi || !shopData || !shopData.heroBuildupRates) return null;
+    if (!buildsApi) return null;
     const heroId = buildsApi.getCurrentHeroId();
     if (heroId == null) return null;
-    const rate = shopData.heroBuildupRates[String(heroId)];
-    return Number.isFinite(rate) && rate > 0 ? { heroId, rate } : null;
+    const rate = shopData && shopData.heroBuildupRates ? shopData.heroBuildupRates[String(heroId)] : null;
+    return {
+      heroId,
+      rate: (Number.isFinite(rate) && rate > 0) ? rate : null,
+      heroIcon: buildsApi.getHeroIconById(heroId),
+    };
   },
 });
-const abilityTooltip = createAbilityTooltipController($('abilityTooltipRoot'));
+const abilityTooltip = createAbilityTooltipController($('abilityTooltipRoot'), {
+  getHeroIcon: (heroId) => (buildsApi ? buildsApi.getHeroIconById(heroId) : null),
+});
 const audio = createShopAudio();
 
 let shopData = null;

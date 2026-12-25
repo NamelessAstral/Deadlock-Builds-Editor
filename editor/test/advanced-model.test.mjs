@@ -91,7 +91,7 @@ import {
   PROG_POINTS,
 } from '../public/js/build-store.js';
 import { applyUpgradesToStat } from '../public/js/ability-tooltip.js';
-import { applyItemModifiersToStat } from '../public/js/item-tooltip.js';
+import { applyItemModifiersToStat, buildItemTooltipHtml } from '../public/js/item-tooltip.js';
 import {
   buildRibbonMetrics,
   trimSharedVerticalHits,
@@ -2861,6 +2861,121 @@ test('planReplaceNodes 多件批量替换：同总价、变价重吸附、逆序
   assert.equal(vE2After.items[0].sellNodeId, eb.id);
   assert.equal(vE2After.items[0].sellManual, true);
   assert.equal(simulatePlan(pE2, itemById, new Set([vE2.id])).branchMap.get(vE2.id).endXSouls, 4000);
+});
+
+test('恩赐治疗缩放分类、实时演算与复合图标渲染（不治魔咒等 6 件装备 + 狼人咒缚）', () => {
+  const findItemStat = (it, key) => {
+    for (const s of it.sections || []) {
+      for (const b of s.blocks || []) {
+        for (const st of [...(b.importantStats || []), ...(b.stats || [])]) {
+          if (st.key === key) return st;
+        }
+      }
+    }
+    return null;
+  };
+
+  const expectedBoonItems = [
+    ['不治魔咒', 'HealOnKill', 3],
+    ['猎头', 'HealPercentPerHeadshot', 0.06],
+    ['容光焕发', 'HealingPerCast', 1.4],
+    ['疗愈护符', 'HealPerStack', 0.45],
+    ['生命打击', 'LifestealHeal', 1.75],
+    ['生命打击', 'LifestealHealPercent', 0.5],
+    ['穿幕行者', 'HealOnVeil', 8],
+  ];
+  for (const [name, key, mult] of expectedBoonItems) {
+    const it = must(name);
+    const st = findItemStat(it, key);
+    assert.ok(st, `缺少属性 ${name}.${key}`);
+    assert.ok(st.scaling, `${name}.${key} 应包含 scaling`);
+    assert.equal(st.scaling.kind, 'boon', `${name}.${key} kind 应为 boon`);
+    assert.equal(st.scaling.type, 'ELevelUpBoons', `${name}.${key} type 应为 ELevelUpBoons`);
+    assert.equal(st.scaling.arrow, 'assets/shop/ui/keystat_boon_arrow.png');
+    assert.equal(st.scaling.multiplier, mult);
+  }
+
+  // 元灵燃烧 stat_scale === 0 的 ExplosionDamage 不再生成无意义 scaling
+  const spiritBurnExp = findItemStat(must('元灵燃烧'), 'ExplosionDamage');
+  assert.ok(spiritBurnExp);
+  assert.equal(spiritBurnExp.scaling, null);
+
+  // 不治魔咒实时演算：高元灵 0 恩赐不变；10 恩赐 +30；叠加治疗增幅同步生效
+  const healbane = must('不治魔咒');
+  const healOnKill = findItemStat(healbane, 'HealOnKill');
+  const rSpiritOnly = applyItemModifiersToStat(healOnKill, {
+    spiritPower: 100,
+    boonLevel: 0,
+    healAmpMult: 1,
+  });
+  assert.equal(rSpiritOnly.value, '170');
+  assert.equal(rSpiritOnly.valueChanged, false);
+
+  const rBoon10 = applyItemModifiersToStat(healOnKill, {
+    spiritPower: 0,
+    boonLevel: 10,
+    healAmpMult: 1,
+  });
+  assert.equal(rBoon10.value, '200');
+  assert.equal(rBoon10.valueChanged, true);
+
+  const rBoon10Amp = applyItemModifiersToStat(healOnKill, {
+    spiritPower: 0,
+    boonLevel: 10,
+    healAmpMult: 1.2,
+  });
+  assert.equal(rBoon10Amp.value, '240');
+  assert.equal(rBoon10Amp.valueChanged, true);
+
+  // buildItemTooltipHtml 传入/不传 heroIcon 时的复合图标输出
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement: () => ({ innerHTML: '', content: { childNodes: [] } }),
+  };
+  try {
+    const htmlWithHero = buildItemTooltipHtml(healbane, null, {
+      heroId: 1,
+      rate: null,
+      heroIcon: 'assets/heroes/hero_inferno_sm.png',
+    });
+    assert.ok(htmlWithHero.includes('assets/shop/ui/keystat_boon_arrow.png'));
+    assert.ok(htmlWithHero.includes('assets/heroes/hero_inferno_sm.png'));
+    assert.ok(htmlWithHero.includes('tt-scaling-hero'));
+
+    const htmlNoHero = buildItemTooltipHtml(healbane, null, null);
+    assert.ok(htmlNoHero.includes('assets/shop/ui/keystat_boon_arrow.png'));
+    assert.ok(!htmlNoHero.includes('tt-scaling-hero'));
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+
+  // 技能详情：狼人咒缚 HealAmount 为 boon；纯持续/范围不再挂错误 spirit scaling
+  const skillJson = JSON.parse(fs.readFileSync(path.join(dir, '../lib/skill-details.json'), 'utf8'));
+  const findSkillStat = (name, key) => {
+    const sk = Object.values(skillJson.skills).find((x) => x.name === name);
+    assert.ok(sk, `缺少技能 ${name}`);
+    const all = [
+      ...(sk.headerStats?.left || []),
+      ...(sk.sections || []).flatMap((s) => [
+        ...(s.blocks || []).flatMap((b) => b.promoted || []),
+        ...(s.basicStats || []),
+      ]),
+    ];
+    return all.find((st) => st.key === key) || null;
+  };
+  const wwHeal = findSkillStat('狼人咒缚', 'HealAmount');
+  assert.ok(wwHeal && wwHeal.scaling);
+  assert.equal(wwHeal.scaling.kind, 'boon');
+  assert.equal(wwHeal.scaling.type, 'ELevelUpBoons');
+  assert.equal(wwHeal.scaling.arrow, 'assets/shop/ui/keystat_boon_arrow.png');
+
+  const queenSlow = findSkillStat('出后', 'SlowDuration');
+  assert.ok(queenSlow);
+  assert.equal(queenSlow.scaling, null);
+  const necroDash = findSkillStat('故人之罐', 'TargetDashRadius');
+  assert.ok(necroDash);
+  assert.equal(necroDash.scaling, null);
 });
 
 console.log(`\n全部通过（${passed} 项）`);

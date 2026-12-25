@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T02:58:03.923Z",
+  "generatedAt": "2026-12-25T09:57:01.173Z",
   "itemCount": 156,
   "heroBuildupRates": {
     "1": 5.7756,
@@ -6705,12 +6705,12 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
-                    "kind": "spirit",
+                    "type": "ELevelUpBoons",
+                    "kind": "boon",
                     "multiplier": 0.06,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
+                    "arrow": "assets/shop/ui/keystat_boon_arrow.png",
+                    "color": "#53E1C4",
+                    "valueColor": "#99FFD6"
                   },
                   "scaleMeta": {
                     "stats": [
@@ -12669,7 +12669,7 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
+                    "type": "ETechPower",
                     "kind": "spirit",
                     "multiplier": 0.025,
                     "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
@@ -12745,12 +12745,12 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
-                    "kind": "spirit",
+                    "type": "ELevelUpBoons",
+                    "kind": "boon",
                     "multiplier": 1.4,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
+                    "arrow": "assets/shop/ui/keystat_boon_arrow.png",
+                    "color": "#53E1C4",
+                    "valueColor": "#99FFD6"
                   },
                   "scaleMeta": {
                     "stats": [
@@ -14370,14 +14370,7 @@
                   "important": true,
                   "negative": false,
                   "conditional": false,
-                  "scaling": {
-                    "type": "",
-                    "kind": "spirit",
-                    "multiplier": 0,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
-                  },
+                  "scaling": null,
                   "scaleMeta": {
                     "stats": [
                       "ETechPower"
@@ -17236,7 +17229,7 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
+                    "type": "ETechPower",
                     "kind": "spirit",
                     "multiplier": 1.1,
                     "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
@@ -17819,12 +17812,12 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
-                    "kind": "spirit",
+                    "type": "ELevelUpBoons",
+                    "kind": "boon",
                     "multiplier": 3,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
+                    "arrow": "assets/shop/ui/keystat_boon_arrow.png",
+                    "color": "#53E1C4",
+                    "valueColor": "#99FFD6"
                   },
                   "scaleMeta": {
                     "stats": [
@@ -19631,12 +19624,12 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
-                    "kind": "spirit",
+                    "type": "ELevelUpBoons",
+                    "kind": "boon",
                     "multiplier": 0.45,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
+                    "arrow": "assets/shop/ui/keystat_boon_arrow.png",
+                    "color": "#53E1C4",
+                    "valueColor": "#99FFD6"
                   },
                   "scaleMeta": {
                     "stats": [
@@ -20912,7 +20905,7 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
+                    "type": "ETechPower",
                     "kind": "spirit",
                     "multiplier": 1.25,
                     "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
@@ -21316,12 +21309,12 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
-                    "kind": "spirit",
+                    "type": "ELevelUpBoons",
+                    "kind": "boon",
                     "multiplier": 1.75,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
+                    "arrow": "assets/shop/ui/keystat_boon_arrow.png",
+                    "color": "#53E1C4",
+                    "valueColor": "#99FFD6"
                   },
                   "scaleMeta": {
                     "stats": [
@@ -21347,12 +21340,12 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
-                    "kind": "spirit",
+                    "type": "ELevelUpBoons",
+                    "kind": "boon",
                     "multiplier": 0.5,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
+                    "arrow": "assets/shop/ui/keystat_boon_arrow.png",
+                    "color": "#53E1C4",
+                    "valueColor": "#99FFD6"
                   },
                   "scaleMeta": {
                     "stats": [
@@ -21534,12 +21527,12 @@
                   "negative": false,
                   "conditional": false,
                   "scaling": {
-                    "type": "",
-                    "kind": "spirit",
+                    "type": "ELevelUpBoons",
+                    "kind": "boon",
                     "multiplier": 8,
-                    "arrow": "assets/shop/ui/keystat_spirit_arrow.png",
-                    "color": "#E7C8FF",
-                    "valueColor": "#CE90FF"
+                    "arrow": "assets/shop/ui/keystat_boon_arrow.png",
+                    "color": "#53E1C4",
+                    "valueColor": "#99FFD6"
                   },
                   "scaleMeta": {
                     "stats": [

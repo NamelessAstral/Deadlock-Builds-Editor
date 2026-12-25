@@ -3564,6 +3564,17 @@ export function createBuildsController({
       const e = store.currentEntry();
       return e && Number.isFinite(Number(e.heroId)) ? Number(e.heroId) : null;
     },
+    getHeroIconById: (heroId) => {
+      if (heroId == null) return null;
+      const m = store.heroMeta(heroId);
+      return (m && (m.smallIcon || m.minimapIcon)) || null;
+    },
+    getCurrentHeroIcon: () => {
+      const e = store.currentEntry();
+      if (!e || e.heroId == null) return null;
+      const m = store.heroMeta(e.heroId);
+      return (m && (m.smallIcon || m.minimapIcon)) || null;
+    },
     getState: () => S,
   };
 }
