@@ -33,8 +33,14 @@ import {
   getBranchSnapshotAtSouls,
   getCacheDescMaxBytes,
   getSkillStateAtLevel,
+  hasSkillMarks,
+  isPlanEmpty,
+  isPlanItemsEmpty,
+  isSkillTierMarked,
+  getMarkedSkillTiers,
   planAddItem,
   planClearItems,
+  planClearSkillMarks,
   planDeleteBranch,
   planForkBranch,
   planMoveNode,
@@ -43,6 +49,14 @@ import {
   planRemoveNodes,
   planRenameBranch,
   planSetNodeSell,
+  planSetNodesCore,
+  planSetSkillTierMark,
+  planSetSkillTiersMark,
+  planSwapSkillMarks,
+  planToggleNodeCore,
+  planToggleSkillTierMark,
+  planTransferSkillMarks,
+  pruneOrphanSkillMarks,
   pruneUnusedCacheMods,
   readPlanFromBuild,
   resolveItemHoverSnapshot,
@@ -2448,6 +2462,405 @@ test('非根子分支缩回父分支 0 节点分叉点时呈 F/E 形延展竖线
   const vRailY = lm.get(v.id).railY;
   assert.ok(geom.shaftD.includes(` ${vRailY} `), `应包含前置变体轨道: ${geom.shaftD}`);
   assert.equal(geom.shaftD.includes(`L ${subLm.forkX} ${contLm.railY}`), false, `不应在 cont railY 画十字左横: ${geom.shaftD}`);
+});
+
+test('核心物品按节点独立标记、simulatePlan 透出、跨分支/互换/移动后保留', () => {
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, must('高速弹').id, itemById);
+  planAddItem(plan, 1, must('刚毅').id, itemById);
+  const nVel = plan.branches[0].items[0].id;
+  const nFort = plan.branches[0].items[1].id;
+
+  const fk = planForkBranch(plan, 1, null, '分支B');
+  planAddItem(plan, fk.branch.id, must('高速弹').id, itemById);
+  const bVel = fk.branch.items[0].id;
+
+  // 仅标记分支 1 上的高速弹为 core，分支 B 同名物品保持未标记
+  assert.equal(planToggleNodeCore(plan, 1, nVel).core, true);
+  assert.equal(plan.branches[0].items[0].core, true);
+  assert.equal(fk.branch.items[0].core, undefined);
+
+  const sim1 = simulatePlan(plan, itemById);
+  assert.equal(sim1.nodeMap.get(nVel).core, true);
+  assert.equal(sim1.nodeMap.get(nFort).core, false);
+  assert.equal(sim1.nodeMap.get(bVel).core, false);
+
+  // 批量设置 core 与取消 core
+  const rBatch = planSetNodesCore(plan, 1, [nVel, nFort], true);
+  assert.equal(rBatch.changedCount, 1);
+  assert.equal(plan.branches[0].items[1].core, true);
+  const rClear = planSetNodesCore(plan, 1, [nFort], false);
+  assert.equal(rClear.changedCount, 1);
+  assert.equal(plan.branches[0].items[1].core, undefined);
+
+  // 移动节点保留 core
+  assert.equal(planMoveNode(plan, 1, nVel, 1, nFort, true, itemById).ok, true);
+  assert.equal(plan.branches[0].items.find((x) => x.id === nVel).core, true);
+
+  // 分支与父轴互换后 core 跟随原节点迁移
+  assert.equal(planSwapWithParent(plan, fk.branch.id, itemById).ok, true);
+  const movedVelInBranch = plan.branches.find((b) => b.id === fk.branch.id).items.find((x) => x.id === nVel);
+  assert.equal(movedVelInBranch.core, true);
+});
+
+test('技能升级标记按 (aid, tier) 存储、互换/转移/清理孤立及调序跟随', () => {
+  const plan = createEmptyPlan();
+  const isUlt = (aid) => aid === 4;
+  const ch = (aid, type, delta) => ({ ability_id: aid, currency_type: type, delta });
+
+  assert.equal(planSetSkillTierMark(plan, 1, 'T2', true).marked, true);
+  assert.equal(planSetSkillTierMark(plan, 1, '解锁', true).marked, true);
+  assert.equal(planSetSkillTierMark(plan, 2, 'T1', true).marked, true);
+  assert.equal(planToggleSkillTierMark(plan, 1, 'T2').marked, false);
+  assert.equal(planSetSkillTiersMark(plan, 1, ['T2', 'T3'], true).marked, true);
+  assert.equal(isSkillTierMarked(plan, 1, 'T2'), true);
+  assert.deepEqual(getMarkedSkillTiers(plan, 1, ['解锁', 'T1', 'T2', 'T3']), ['解锁', 'T2', 'T3']);
+
+  // upgradeOnly=true 互换（大招场景）：保留各自的 '解锁' 位，仅互换 T1/T2/T3
+  planSetSkillTierMark(plan, 4, '解锁', true);
+  planSetSkillTierMark(plan, 4, 'T1', true);
+  planSwapSkillMarks(plan, 1, 4, { upgradeOnly: true });
+  assert.deepEqual(getMarkedSkillTiers(plan, 1, ['解锁', 'T1', 'T2', 'T3']), ['解锁', 'T1']);
+  assert.deepEqual(getMarkedSkillTiers(plan, 4, ['解锁', 'T1', 'T2', 'T3']), ['解锁', 'T2', 'T3']);
+
+  // 全行互换：连解锁位一起互换
+  planSwapSkillMarks(plan, 1, 2, { upgradeOnly: false });
+  assert.deepEqual(getMarkedSkillTiers(plan, 1, ['解锁', 'T1', 'T2', 'T3']), ['T1']);
+  assert.deepEqual(getMarkedSkillTiers(plan, 2, ['解锁', 'T1', 'T2', 'T3']), ['解锁', 'T1']);
+
+  // 转移指定升级阶标记
+  planTransferSkillMarks(plan, 4, 2, [2, 3]);
+  assert.deepEqual(getMarkedSkillTiers(plan, 4, ['解锁', 'T1', 'T2', 'T3']), ['解锁']);
+  assert.deepEqual(getMarkedSkillTiers(plan, 2, ['解锁', 'T1', 'T2', 'T3']), ['解锁', 'T1', 'T2', 'T3']);
+
+  // 清理孤立标记
+  const places = computeSkillPlacements([
+    ch(1, 2, -1), ch(2, 2, -1), ch(4, 2, -1),
+    ch(2, 1, -1), ch(2, 1, -2),
+  ], isUlt);
+  assert.equal(pruneOrphanSkillMarks(plan, places).changed, true);
+  assert.deepEqual(getMarkedSkillTiers(plan, 1, ['解锁', 'T1', 'T2', 'T3']), []);
+  assert.deepEqual(getMarkedSkillTiers(plan, 2, ['解锁', 'T1', 'T2', 'T3']), ['解锁', 'T1', 'T2']);
+
+  // 调序后标记按 (aid, tier) 自然跟随
+  const reordered = reorderSkillUpgrade(places, 2, ['T2'], 0, isUlt);
+  assert.equal(reordered.ok, false); // T2 不能跑到 T1 前面
+  const places2 = computeSkillPlacements([
+    ch(1, 2, -1), ch(2, 2, -1), ch(1, 1, -1), ch(2, 1, -1), ch(2, 1, -2),
+  ], isUlt);
+  const moved = reorderSkillUpgrade(places2, 2, ['T1', 'T2'], 0, isUlt);
+  assert.equal(moved.ok, true);
+  assert.equal(isSkillTierMarked(plan, 2, 'T2'), true);
+  assert.equal(planClearSkillMarks(plan).changed, true);
+  assert.equal(hasSkillMarks(plan), false);
+});
+
+test('零物品仅技能标记方案保留 Cache 载体且 planClearItems 不清除技能标记', () => {
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, must('高速弹').id, itemById);
+  planSetSkillTierMark(plan, 123456, 'T1', true);
+
+  assert.equal(isPlanItemsEmpty(plan), false);
+  assert.equal(isPlanEmpty(plan), false);
+
+  planClearItems(plan);
+  assert.equal(isPlanItemsEmpty(plan), true);
+  assert.equal(hasSkillMarks(plan), true);
+  assert.equal(isPlanEmpty(plan), false);
+
+  const build = { details: { mod_categories: [] } };
+  writePlanToBuild(build, plan);
+  assert.equal(build.details.mod_categories.length, 1);
+  assert.equal(build.details.mod_categories[0].name, CACHE_CAT_NAME);
+
+  const pruned = pruneUnusedCacheMods(build, plan);
+  assert.equal(pruned.removedCategory, false);
+  assert.equal(build.details.mod_categories.length, 1);
+
+  const decoded = readPlanFromBuild(build);
+  assert.equal(isPlanItemsEmpty(decoded), true);
+  assert.equal(isSkillTierMarked(decoded, 123456, 'T1'), true);
+
+  // 清空技能标记后才会回收空 Cache 类别
+  planClearSkillMarks(decoded);
+  assert.equal(isPlanEmpty(decoded), true);
+  writePlanToBuild(build, decoded);
+  assert.equal(build.details.mod_categories.length, 0);
+});
+
+test('ABE2 版本选择（无标记 v2/v3、有标记 v4）与高 32 位技能 ID + 变体 sellOverrides KV3/Protobuf 往返', () => {
+  const getVer = (desc) => {
+    const m = String(desc).match(/<<ABE2:([A-Za-z0-9_-]+)>>/);
+    assert.ok(m, `未找到 ABE2 标记: ${desc}`);
+    const norm = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    return Buffer.from(norm, 'base64')[0];
+  };
+
+  // 无标记纯主轴 -> v2
+  const pV2 = createEmptyPlan();
+  planAddItem(pV2, 1, must('高速弹').id, itemById);
+  assert.equal(getVer(encodePlanToDesc(pV2)), 2);
+
+  // 无标记含合并变体 -> v3（选两件同总价 800+800=1600 对齐）
+  const pure800 = shopJson.items.filter((i) => i.cost === 800 && !(i.components && i.components.length));
+  assert.ok(pure800.length >= 4);
+  const pV3 = createEmptyPlan();
+  planAddItem(pV3, 1, pure800[0].id, itemById);
+  planAddItem(pV3, 1, pure800[1].id, itemById);
+  const v3Br = planForkBranch(pV3, 1, null, '变体').branch;
+  planAddItem(pV3, v3Br.id, pure800[2].id, itemById);
+  planAddItem(pV3, v3Br.id, pure800[3].id, itemById);
+  assert.equal(planMergeBranch(pV3, v3Br.id, itemById).ok, true);
+  assert.equal(getVer(encodePlanToDesc(pV3)), 3);
+
+  // 加入核心标记与高 32 位无符号技能 ID -> v4
+  const highAid = 0xC1234567;
+  planToggleNodeCore(pV3, 1, pV3.branches[0].items[0].id);
+  planToggleNodeCore(pV3, v3Br.id, v3Br.items[1].id);
+  planSetSkillTierMark(pV3, highAid, '解锁', true);
+  planSetSkillTierMark(pV3, highAid, 'T3', true);
+  // 添加 sellOverrides 共存
+  pV3.branches[0].items[1].sellOverrides = {
+    [String(v3Br.id)]: { sellNodeId: v3Br.items[0].id, sellManual: true },
+  };
+  const descV4 = encodePlanToDesc(pV3, '备注');
+  assert.equal(getVer(descV4), 4);
+
+  const sample = readKV3File(path.join(dir, 'binary.kv3'));
+  const entryMsg = protoDecode(sample.root.Unpublished[0], BUILD_ENTRY);
+  writePlanToBuild(entryMsg.hero_build, pV3);
+  const reBlob = protoEncode(entryMsg, BUILD_ENTRY);
+  const backRoot = parseTextKV3(encodeTextKV3({ ...sample.root, Unpublished: [reBlob] }));
+  const backEntry = protoDecode(backRoot.Unpublished[0], BUILD_ENTRY);
+  const backPlan = readPlanFromBuild(backEntry.hero_build);
+
+  assert.equal(backPlan.branches[0].items[0].core, true);
+  assert.equal(backPlan.branches[0].items[1].core, undefined);
+  assert.equal(backPlan.branches[1].items[0].core, undefined);
+  assert.equal(backPlan.branches[1].items[1].core, true);
+  assert.ok(backPlan.branches[0].items[1].sellOverrides);
+  assert.deepEqual(getMarkedSkillTiers(backPlan, highAid, ['解锁', 'T1', 'T2', 'T3']), ['解锁', 'T3']);
+});
+
+test('变体替换继承手动/自动汰换与 sellOverrides（对齐原轴不误报 breaks_variant）', () => {
+  const pure800 = shopJson.items.filter((i) => i.cost === 800 && !(i.components && i.components.length));
+  const pure1600 = shopJson.items.filter((i) => i.cost === 1600 && !(i.components && i.components.length));
+  const pure3200 = shopJson.items.filter((i) => i.cost === 3200 && !(i.components && i.components.length));
+  assert.ok(pure800.length >= 6 && pure1600.length >= 4 && pure3200.length >= 3);
+
+  // 1) 单件变体替换继承手动绑定汰换：前有 1 个 800 前置，变体买 1600（汰换该 800 -> xSouls = 800 + (1600 - 400) = 2000）
+  //    原轴在分叉后有 1600 + 800；实际：主轴买 p0(800), p1(1600 => 2400)，改用分叉前 1 个 1600 物品更好算：
+  //    前置 f0(1600)；原轴 p0(1600 -> 3200), p1(1600 -> 4800)；变体 v0(1600 卖 f0 -> 净+800 = 2400), v1(800 -> 3200)
+  //    替换 v0(1600) 为另一件 1600：继承卖 f0 后 xSouls 仍为 3200，不误报 breaks_variant 且保留 sellManual=true！
+  const p1 = createEmptyPlan();
+  const f0 = planAddItem(p1, 1, pure1600[0].id, itemById).addedNodes[0]; // 1600
+  planAddItem(p1, 1, pure1600[1].id, itemById); // 3200
+  planAddItem(p1, 1, pure1600[2].id, itemById); // 4800
+
+  const v1 = planForkBranch(p1, 1, f0.id, '汰换变体').branch;
+  const v1n0 = planAddItem(p1, v1.id, pure800[0].id, itemById).addedNodes[0];
+  planAddItem(p1, v1.id, pure1600[3].id, itemById);
+  assert.equal(planSetNodeSell(p1, v1.id, v1n0.id, f0.id, itemById).ok, true);
+  // 此时 v1n0: 1600 + max(0, 800 - 800) = 1600；v1n1: 净值 800 + 1600 = 2400。
+  // 改为 v1n0 = 1600（卖 f0 得 800 -> 净值 1600），v1n1 = 1600（净值 3200），对齐主轴 3200！
+  const p1b = createEmptyPlan();
+  const base0 = planAddItem(p1b, 1, pure1600[0].id, itemById).addedNodes[0]; // 1600
+  planAddItem(p1b, 1, pure1600[1].id, itemById); // 3200
+  const v1b = planForkBranch(p1b, 1, base0.id, '汰换继承').branch;
+  const vb0 = planAddItem(p1b, v1b.id, pure3200[0].id, itemById).addedNodes[0];
+  assert.equal(planSetNodeSell(p1b, v1b.id, vb0.id, base0.id, itemById).ok, true);
+  // 此时 v1b: 1600 + (3200 - 800) = 4000? 净值 3200（因为卖掉 1600），xSouls = max(1600, 3200) = 3200！精确对齐主轴 3200！
+  assert.equal(planMergeBranch(p1b, v1b.id, itemById).ok, true);
+  const simBefore1 = simulatePlan(p1b, itemById, new Set([v1b.id]));
+  assert.equal(simBefore1.branchMap.get(v1b.id).endXSouls, 3200);
+
+  // 把 vb0(pure3200[0]) 替换为 pure3200[1]：如果丢弃卖 base0，总价会变成 1600 + 3200 = 4800 无法对齐 3200；继承卖 base0 则仍为 3200！
+  const rInh = planReplaceNodes(p1b, v1b.id, [vb0.id], pure3200[1].id, itemById, new Set([v1b.id]));
+  assert.equal(rInh.ok, true, `应继承汰换关系并维持对齐，实际错误: ${rInh.message}`);
+  const v1bAfter = p1b.branches.find((b) => b.id === v1b.id);
+  assert.equal(v1bAfter.items[0].aid, pure3200[1].id);
+  assert.equal(v1bAfter.items[0].sellNodeId, base0.id);
+  assert.equal(v1bAfter.items[0].sellManual, true);
+  assert.equal(v1bAfter.mergeAfterNodeId, p1b.branches[0].items[1].id);
+
+  // 2) 12 格自动汰换变体场景：主轴 12 件，变体汇入点在第 11 格之后，替换变体节点（第 13 格）须先 settle reconcileAutoSells 再判对齐
+  const pureAll = shopJson.items.filter((i) => !(i.components && i.components.length));
+  const pool800 = pureAll.filter((i) => i.cost === 800);
+  assert.ok(pool800.length >= 15);
+  const p12 = createEmptyPlan();
+  for (let i = 0; i < 12; i++) planAddItem(p12, 1, pool800[i].id, itemById);
+  const anchor12 = p12.branches[0].items[10]; // 第 11 件，xSouls = 8800
+  const mEnd = p12.branches[0].items[11]; // 第 12 件，xSouls = 9600
+  const v12 = planForkBranch(p12, 1, anchor12.id, '满格变体').branch;
+  const v12n0 = planAddItem(p12, v12.id, pool800[12].id, itemById).addedNodes[0]; // 12格，xSouls=9600
+  assert.equal(planMergeBranch(p12, v12.id, itemById).ok, true);
+  assert.equal(v12.mergeAfterNodeId, mEnd.id);
+  // 替换 v12n0 -> pool800[13]（依然对齐 9600）
+  const r12 = planReplaceNodes(p12, v12.id, [v12n0.id], pool800[13].id, itemById, new Set([v12.id]));
+  assert.equal(r12.ok, true, `满格变体替换应成功，实际: ${r12.message}`);
+  assert.equal(p12.branches.find((b) => b.id === v12.id).items[0].aid, pool800[13].id);
+
+  // 3) sellOverrides 继承：保留其他不重叠激活变体的 choiceKey 上下文
+  const pOv = createEmptyPlan();
+  const a0 = planAddItem(pOv, 1, pure800[0].id, itemById).addedNodes[0]; // 800
+  planAddItem(pOv, 1, pure800[1].id, itemById); // 1600
+  const midA = planAddItem(pOv, 1, pure1600[0].id, itemById).addedNodes[0]; // 3200
+  planAddItem(pOv, 1, pure1600[1].id, itemById); // 4800
+
+  const vFirst = planForkBranch(pOv, 1, null, '前变体').branch;
+  planAddItem(pOv, vFirst.id, pure1600[2].id, itemById); // 1600
+  assert.equal(planMergeBranch(pOv, vFirst.id, itemById).ok, true);
+
+  const vSecond = planForkBranch(pOv, 1, midA.id, '后变体').branch;
+  const vs0 = planAddItem(pOv, vSecond.id, pure1600[3].id, itemById).addedNodes[0];
+  assert.equal(planMergeBranch(pOv, vSecond.id, itemById).ok, true);
+  // 为 vs0 绑定在 vFirst 激活时的 sellOverrides（卖 vFirst[0]），替换 vs0 -> pure3200[0]（3200 卖 1600 -> 净值 4800）
+  const vFirstNode0 = vFirst.items[0];
+  const ovRes = planSetNodeSell(pOv, vSecond.id, vs0.id, vFirstNode0.id, itemById, new Set([vFirst.id, vSecond.id]));
+  assert.equal(ovRes.ok, true);
+  const rOv = planReplaceNodes(pOv, vSecond.id, [vs0.id], pure3200[0].id, itemById, new Set([vFirst.id, vSecond.id]));
+  assert.equal(rOv.ok, true, `应保留 vFirst 上下文并继承 sellOverrides，实际: ${rOv.message}`);
+  const vsAfter = pOv.branches.find((b) => b.id === vSecond.id);
+  assert.ok(vsAfter.items[0].sellOverrides && vsAfter.items[0].sellOverrides[String(vFirst.id)]);
+  assert.equal(vsAfter.items[0].sellOverrides[String(vFirst.id)].sellNodeId, vFirstNode0.id);
+  assert.ok(a0 && a0.id > 0);
+});
+
+test('变体替换入向汰换重定向与回退丢弃旧手动汰换重吸附', () => {
+  const pure800 = shopJson.items.filter((i) => i.cost === 800 && !(i.components && i.components.length));
+  const pure1600 = shopJson.items.filter((i) => i.cost === 1600 && !(i.components && i.components.length));
+  const pure3200 = shopJson.items.filter((i) => i.cost === 3200 && !(i.components && i.components.length));
+
+  // 1) 入向汰换重定向：v0(1600) -> v1(3200, 卖 v0 得 800，净值 3200)，替换 v0 -> 另一件 1600，v1 仍卖新 v0 且对齐主轴 3200
+  const p = createEmptyPlan();
+  planAddItem(p, 1, pure1600[0].id, itemById); // 1600
+  planAddItem(p, 1, pure1600[1].id, itemById); // 3200
+
+  const v = planForkBranch(p, 1, null, '入向重定向').branch;
+  const v0 = planAddItem(p, v.id, pure1600[2].id, itemById).addedNodes[0];
+  const v1 = planAddItem(p, v.id, pure3200[0].id, itemById).addedNodes[0];
+  assert.equal(planSetNodeSell(p, v.id, v1.id, v0.id, itemById).ok, true);
+  assert.equal(planMergeBranch(p, v.id, itemById).ok, true);
+
+  const rIn = planReplaceNodes(p, v.id, [v0.id], pure1600[3].id, itemById, new Set([v.id]));
+  assert.equal(rIn.ok, true, `入向汰换重定向应成功，实际: ${rIn.message}`);
+  const vAfter = p.branches.find((b) => b.id === v.id);
+  const newV0 = vAfter.items[0];
+  const sameV1 = vAfter.items[1];
+  assert.equal(newV0.aid, pure1600[3].id);
+  assert.equal(sameV1.sellNodeId, newV0.id);
+  assert.equal(sameV1.sellManual, true);
+
+  // 2) 回退路径：原轴 1600 / 3200 / 4800；前置 base(1600)；变体 v0(3200 卖 base -> 3200)
+  //    替换 v0(3200) -> 800（卖 base 得 800 后 xSouls=1600 也能对齐；改为原轴 1600 / 4800，变体 v0(4800? 用 3200 卖 1600 -> 3200；换成 1600 卖 1600 -> 1600 仍对齐）
+  //    构造严格回退：原轴 1600(base) -> 4800(+3200)，变体 v0(4800 实际用 3200+1600)；
+  //    让继承汰换产生 2400（原轴无 2400），去掉旧手动汰换变成 3200（原轴有 3200）-> 触发 'none' 回退并成功！
+  const pFb = createEmptyPlan();
+  const fbBase = planAddItem(pFb, 1, pure1600[0].id, itemById).addedNodes[0]; // 1600
+  planAddItem(pFb, 1, pure1600[1].id, itemById); // 3200
+  planAddItem(pFb, 1, pure1600[2].id, itemById); // 4800
+  const vFb = planForkBranch(pFb, 1, fbBase.id, '回退变体').branch;
+  const fb0 = planAddItem(pFb, vFb.id, pure3200[0].id, itemById).addedNodes[0]; // 无汰换 4800
+  assert.equal(planSetNodeSell(pFb, vFb.id, fb0.id, fbBase.id, itemById).ok, true); // 卖 base(1600) -> 3200
+  assert.equal(planMergeBranch(pFb, vFb.id, itemById).ok, true);
+  // 替换 fb0 -> pure1600[3]：若继承卖 fbBase 则 xSouls = 1600 + max(0,1600-800)? 实际 netWorth=1600, xSouls=1600；
+  // 把 fbBase 换成 800（卖得 400）：替换 fb0(1600) 卖 800 -> 净 1600, xSouls=1600（原轴有 1600 吗？分叉后 startIdx=1 从 3200 开始，原轴没有 1600！）
+  // 不卖 800 则 xSouls = 1600 + 1600 = 3200，原轴 startIdx=1 恰好有 3200！
+  const pFb2 = createEmptyPlan();
+  const b1 = planAddItem(pFb2, 1, pure1600[0].id, itemById).addedNodes[0]; // 1600 (index 0)
+  planAddItem(pFb2, 1, pure1600[1].id, itemById); // 3200 (index 1)
+  planAddItem(pFb2, 1, pure800[0].id, itemById); // 4000 (index 2)
+  const vFb2 = planForkBranch(pFb2, 1, b1.id, '回退').branch;
+  const n0 = planAddItem(pFb2, vFb2.id, pure3200[0].id, itemById).addedNodes[0];
+  assert.equal(planSetNodeSell(pFb2, vFb2.id, n0.id, b1.id, itemById).ok, true); // 净 3200，对齐 index 1
+  assert.equal(planMergeBranch(pFb2, vFb2.id, itemById).ok, true);
+  // 替换 n0 -> 2400? 改用 pure1600[2] + pure800[1] (共2400)：若继承卖 b1(1600) -> 净2400，startIdx=1 后无 2400；放弃卖 b1 -> 净4000，精确重吸附到 index 2(4000)！
+  const rFb = planReplaceNodes(pFb2, vFb2.id, [n0.id], [pure1600[2].id, pure800[1].id], itemById, new Set([vFb2.id]));
+  assert.equal(rFb.ok, true, `去掉旧手动汰换后应能自动重吸附到 4000，实际: ${rFb.message}`);
+  assert.equal(rFb.resnapped, true);
+  const vFb2After = pFb2.branches.find((b) => b.id === vFb2.id);
+  assert.equal(vFb2After.mergeAfterNodeId, pFb2.branches[0].items[2].id);
+  assert.equal(vFb2After.items[0].sellNodeId, null);
+  assert.equal(vFb2After.items[1].sellNodeId, null);
+});
+
+test('planReplaceNodes 多件批量替换：同总价、变价重吸附、逆序前置去重、早挂汰换与非法拦截', () => {
+  const pure800 = shopJson.items.filter((i) => i.cost === 800 && !(i.components && i.components.length));
+  const pure1600 = shopJson.items.filter((i) => i.cost === 1600 && !(i.components && i.components.length));
+  const pure3200 = shopJson.items.filter((i) => i.cost === 3200 && !(i.components && i.components.length));
+
+  // 1) 同总价多换多：2x1600 -> 1x1600 + 2x800（共 3200）
+  const p = createEmptyPlan();
+  planAddItem(p, 1, pure1600[0].id, itemById); // 1600
+  planAddItem(p, 1, pure1600[1].id, itemById); // 3200
+  planAddItem(p, 1, pure1600[2].id, itemById); // 4800
+
+  const v = planForkBranch(p, 1, null, '批量变体').branch;
+  const n0 = planAddItem(p, v.id, pure1600[3].id, itemById).addedNodes[0];
+  const n1 = planAddItem(p, v.id, pure800[0].id, itemById).addedNodes[0];
+  const n2 = planAddItem(p, v.id, pure800[1].id, itemById).addedNodes[0];
+  assert.equal(planMergeBranch(p, v.id, itemById).ok, true);
+
+  const rMulti = planReplaceNodes(p, v.id, [n0.id, n1.id, n2.id], [pure800[2].id, pure800[3].id, pure1600[4].id], itemById);
+  assert.equal(rMulti.ok, true);
+  assert.deepEqual(
+    p.branches.find((b) => b.id === v.id).items.map((x) => x.aid),
+    [pure800[2].id, pure800[3].id, pure1600[4].id],
+  );
+
+  // 2) 变价批量替换自动重吸附：3200 -> 4800
+  const curIds = p.branches.find((b) => b.id === v.id).items.map((x) => x.id);
+  const rSnap = planReplaceNodes(p, v.id, curIds, [pure3200[0].id, pure1600[5].id], itemById);
+  assert.equal(rSnap.ok, true);
+  assert.equal(rSnap.resnapped, true);
+  assert.equal(p.branches.find((b) => b.id === v.id).mergeAfterNodeId, p.branches[0].items[2].id);
+
+  // 3) 非法对齐拦截：4800 -> 800（主轴无 800 节点）
+  const curIds2 = p.branches.find((b) => b.id === v.id).items.map((x) => x.id);
+  const rBad = planReplaceNodes(p, v.id, curIds2, [pure800[4].id], itemById);
+  assert.equal(rBad.ok, false);
+  assert.equal(rBad.reason, 'breaks_variant');
+
+  // 4) 逆序传入 [高阶, 前置] 不误报 duplicate_on_path
+  const pRev = createEmptyPlan();
+  const rA = planAddItem(pRev, 1, pure800[0].id, itemById).addedNodes[0];
+  const rB = planAddItem(pRev, 1, pure800[1].id, itemById).addedNodes[0];
+  const ice = must('极地冰暴');
+  const snow = must('冰天雪地');
+  const rRev = planReplaceNodes(pRev, 1, [rA.id, rB.id], [ice.id, snow.id], itemById);
+  assert.equal(rRev.ok, true, `逆序 [高阶, 前置] 应正常去重并补前置，实际: ${rRev.message}`);
+  const revAids = pRev.branches[0].items.map((x) => x.aid);
+  assert.ok(revAids.indexOf(snow.id) >= 0 && revAids.indexOf(ice.id) > revAids.indexOf(snow.id));
+  assert.equal(revAids.filter((id) => id === snow.id).length, 1);
+
+  // 5) 批量替换触发 earliest 策略：卖 base(1600) 挂在末尾低价 800 会虚高，改挂首件 3200 后恰好对齐
+  const pE = createEmptyPlan();
+  const eBase = planAddItem(pE, 1, pure1600[0].id, itemById).addedNodes[0]; // 1600
+  planAddItem(pE, 1, pure3200[0].id, itemById); // 4800
+  const vE = planForkBranch(pE, 1, eBase.id, '早挂汰换').branch;
+  const e0 = planAddItem(pE, vE.id, pure1600[1].id, itemById).addedNodes[0];
+  const e1 = planAddItem(pE, vE.id, pure3200[1].id, itemById).addedNodes[0];
+  // e1 卖 eBase(1600)：e0 后净 3200，e1 后 3200 + (3200 - 800) = 5600（净 4800）
+  // 换成先 eBase 处卖：用 [pure3200[2], pure800[2]] 并把原汰换放在第二位 (origPosInSel=1)
+  // 若挂在 second(800)：先 3200 -> xSouls=4800，再 800 卖 1600 -> 净值 4000（xSouls 仍 4800！）
+  // 改主轴为 1600 -> 4000(+2400 = 1600+800)
+  const pE2 = createEmptyPlan();
+  const eb = planAddItem(pE2, 1, pure1600[0].id, itemById).addedNodes[0]; // 1600
+  planAddItem(pE2, 1, pure1600[1].id, itemById); // 3200
+  planAddItem(pE2, 1, pure800[0].id, itemById); // 4000
+  const vE2 = planForkBranch(pE2, 1, eb.id, '早挂').branch;
+  const ev0 = planAddItem(pE2, vE2.id, pure800[1].id, itemById).addedNodes[0]; // 2400
+  const ev1 = planAddItem(pE2, vE2.id, pure3200[0].id, itemById).addedNodes[0]; // 卖 eb(1600)->2400+2400=4800,净4000; 挂ev0->2400-800? 用ev0=3200卖1600->4000
+  assert.equal(planSetNodeSell(pE2, vE2.id, ev0.id, eb.id, itemById).ok, true);
+  // ev0(800) 卖 eb(1600) => cash 0, xSouls=1600, 净800; ev1(3200) => 净4000, xSouls=4000!
+  assert.equal(planMergeBranch(pE2, vE2.id, itemById).ok, true);
+  // 替换 [ev0, ev1] -> [pure800[2], pure3200[1]]：位置映射保持挂在 index 0（卖 eb），仍对齐 4000！
+  const rE2 = planReplaceNodes(pE2, vE2.id, [ev0.id, ev1.id], [pure800[2].id, pure3200[1].id], itemById, new Set([vE2.id]));
+  assert.equal(rE2.ok, true, `批量替换应保留卖 eb 并对齐 4000，实际: ${rE2.message}`);
+  const vE2After = pE2.branches.find((b) => b.id === vE2.id);
+  assert.equal(vE2After.items[0].sellNodeId, eb.id);
+  assert.equal(vE2After.items[0].sellManual, true);
+  assert.equal(simulatePlan(pE2, itemById, new Set([vE2.id])).branchMap.get(vE2.id).endXSouls, 4000);
 });
 
 console.log(`\n全部通过（${passed} 项）`);

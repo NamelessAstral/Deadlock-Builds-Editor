@@ -43,6 +43,7 @@
     "buildSort": 0,
     "openGroups": { "id64": true },
     "sideCollapsed": false,
+    "theme": "warm",
     "audio": {
       "volume": 1,
       "muted": false
@@ -61,6 +62,7 @@
       "catSpendScale": 1,
       "starScale": 1,
       "priceDeltaScale": 1,
+      "branchNameScale": 1,
       "hoverSoulScale": 1,
       "cursorSoulScale": 1,
       "tickScaleIdx": 3,
@@ -81,6 +83,7 @@
 | `port` | 端口，默认 `4147`；`--port` 只影响本次运行，**不会**写回这里 |
 | `file` | 配装文件路径；缺失或文件不存在时自动重新探测 |
 | `backupDir` | 备份目录；留空 `""` 时动态跟随默认路径（便携版 `%LOCALAPPDATA%\DeadlockBuildsEditor\backups`，开发态 `editor\backups`；旧版带版本号目录路径启动时自动迁移并清空），仅手动自定义时写入绝对路径 |
+| `ui.theme` | 外围界面主题（`'warm'` 暖炭墨，默认 / `'graphite'` 石墨灰 / `'classic'` 深海蓝）；不影响高级模式语义色与居中商店画布 |
 | `ui.audio` | 音效音量与静音开关（`{ volume: 0..1, muted: boolean }`，默认 `{ volume: 1, muted: false }`） |
 | `ui.onlyOfficial` | 「仅显示可用英雄」（按 `playable` 判定，= `development_state = release`；旧数据缺该字段时退回看中文名） |
 | `ui.onlyWithBuilds` | 「仅显示有配装的英雄」 |
@@ -88,7 +91,7 @@
 | `ui.buildSort` | `0` 编号↑ / `1` 编号↓ / `2` 时间↑ / `3` 时间↓ |
 | `ui.openGroups` | 已展开的英雄目录，键为 `id<英雄ID>`，只记录展开的 |
 | `ui.sideCollapsed` | 左侧英雄列表是否折叠（默认 `false`；右侧 `inspectorCollapsed` 仅内存态，不写回 `/api/ui`） |
-| `ui.advanced` | 高级编辑器 21 项持久化状态（由 `sanitizeAdvancedUi` 校验夹取；启动默认不选中出装、底边抽屉默认收起且不持久化展开态，仅靠 `dockHeightPx` 记忆高度）：`enabled`（开关，默认 `false`）、`dockHeightPx`（`320..2400`，默认 `536`）、`axisZoom`（`0.12..3.2`，默认 `1`）、`uiScale`（`0.5..1.6`，默认 `1`）、11 项分项缩放 `soulsScale/boonScale/skillIconScale/itemScale/sellChipScale/nodeToolScale/catSpendScale/starScale/priceDeltaScale/hoverSoulScale/cursorSoulScale`（`0.5..2.0`，默认 `1`）、`tickScaleIdx`（`0..3`，默认 `3` 即 `4x · 6.4k`）、`boonMode`（`'remaining' \| 'points' \| 'level'`，默认 `'remaining'`）、`showPriceTicks`（默认 `false`）、`showBoonTicks`（默认 `true`）、`showAxisSkills`（默认 `false`）、`showPriceDelta`（默认 `true`） |
+| `ui.advanced` | 高级编辑器 22 项持久化状态（由 `sanitizeAdvancedUi` 校验夹取；启动默认不选中出装、底边抽屉默认收起且不持久化展开态，仅靠 `dockHeightPx` 记忆高度）：`enabled`（开关，默认 `false`）、`dockHeightPx`（`320..2400`，默认 `536`）、`axisZoom`（`0.12..3.2`，默认 `1`）、`uiScale`（`0.5..1.6`，默认 `1`）、12 项分项缩放 `soulsScale/boonScale/skillIconScale/itemScale/sellChipScale/nodeToolScale/catSpendScale/starScale/priceDeltaScale/branchNameScale/hoverSoulScale/cursorSoulScale`（`0.5..2.0`，默认 `1`）、`tickScaleIdx`（`0..3`，默认 `3` 即 `4x · 6.4k`）、`boonMode`（`'remaining' \| 'points' \| 'level'`，默认 `'remaining'`）、`showPriceTicks`（默认 `false`）、`showBoonTicks`（默认 `true`）、`showAxisSkills`（默认 `false`）、`showPriceDelta`（默认 `true`） |
 
 命令行：`node server.mjs [--port 4148] [--file <路径>] [--config <配置路径>] [--backup-dir <备份目录>] [--open]`（临时探活建议传 `--config <临时路径>`，避免改写本机 `config.json`）
 
@@ -130,6 +133,7 @@ editor/
     css/{shop,tooltip,builds,advanced}.css
     js/{build-store,builds-view,advanced-model,advanced-view,ability-tooltip,item-card,item-tooltip,shop-audio,shop-filters,shop-app}.js
     assets/
+      app-icon.svg         网页 favicon（纯三色矢量「星包眼」，与 launcher/app-icon.svg 同源）
       ability-ui/{upgrade,frames,tooltip}/  技能加点 UI 46（upgrade 13 / frames 14 / tooltip 19）
       heroes/              88 张可用英雄双套现行头像（44 `*_mm.png` + 44 `*_sm.png`）
       items/               156 张装备商店图（PNG，按 devName 命名）
@@ -152,7 +156,7 @@ editor/
   backups/                 默认备份目录（保留最近 20 份，已忽略）
   test/
     smoke.mjs              编解码自检
-    advanced-model.test.mjs 高级模式引擎单元测试（50 项）
+    advanced-model.test.mjs 高级模式引擎单元测试（57 项）
     binary.kv3             自检样本（游戏写出的二进制 KV3）
     expected-text.kv3      自检基准（游戏验证过的文本 KV3）
 ```
@@ -172,7 +176,7 @@ editor/
 | GET | `/api/skill-details` | 返回 179 条技能（176 基础 + 3 狼人变体）离线中文详情、升级文案与 `scaleMeta`（读取 `lib/skill-details.json`） |
 | GET | `/api/state?file=...` | 解析文件并返回完整模型（entries / heroes / items / skills / tagIcons / ui / backupDir） |
 | POST | `/api/save` | 接收整个模型，校验后写回 |
-| POST | `/api/ui` | 保存界面状态（`onlyOfficial` / `onlyWithBuilds` / `heroSort` / `buildSort` / `openGroups` / `sideCollapsed` / `advanced` 21 项经 `sanitizeAdvancedUi` 校验夹取） |
+| POST | `/api/ui` | 保存界面状态（`onlyOfficial` / `onlyWithBuilds` / `heroSort` / `buildSort` / `openGroups` / `sideCollapsed` / `theme` / `audio` / `advanced` 22 项经 `sanitizeAdvancedUi` 校验夹取） |
 | GET | `/api/profiles` | 检测到的 Steam 账号列表（`persona` / `steamId3` / `file` / `exists`） |
 | GET | `/api/browse` | 弹系统文件选择框，返回所选文件路径 |
 | GET | `/api/pick-folder` | 弹系统文件夹选择框，返回所选目录 |
@@ -230,7 +234,7 @@ editor/
 - 外壳 field 2/3/8 未建模，按原始 hex 字节保留（`extras`）。
 - 字段 11（`tags`）= 界面上的 3 槽图标位；无该字段时显示空/无，`[0,0,0]` 原样保留。
 - 类别尺寸：`BuildModCategory.width / height`（浮点，像素，支持拖拽缩放/整理/编辑）。
-- 高级模式内嵌配置：`Advance Build Editor Cache`（`optional: true`）类别的 `description`（UTF-8 protobuf 字符串）承载单行无换行 `<<ABE2:<Base64URL>>>` 紧凑二进制编码（局部去重 `ability_id` 字典 + LEB128 Varint，避开游戏 1024 UTF-8 字节描述截断；无变体时输出 v2，含 `mergeAfterNodeId`/`continuationOfId`/`sellOverrides` 变体字段时输出 v3，解码兼容 v2/v3）。单类上限预算 `980` 字节；超出时自动分片写入 `Advance Build Editor Cache 2`、`3`…（`<<ABE2#i/N:<Base64URL片段>>>`），读取与类别顺序无关，缩小或清空时自动剥离标记并回收空分片（含用户装备或备注的类别予以保留）。
+- 高级模式内嵌配置：`Advance Build Editor Cache`（`optional: true`）类别的 `description`（UTF-8 protobuf 字符串）承载单行无换行 `<<ABE2:<Base64URL>>>` 紧凑二进制编码（局部去重 `ability_id` 字典 + LEB128 Varint，避开游戏 1024 UTF-8 字节描述截断；无变体且无标记时输出 v2，含 `mergeAfterNodeId`/`continuationOfId`/`sellOverrides` 变体字段时输出 v3，含核心物品节点 `core` 位或末尾 `skillMarks` `(uint32 abilityId, 4-bit mask)` 技能标记表时输出 v4，解码兼容 v2/v3/v4；`isPlanEmpty` 兼顾技能标记以免零物品仅技能标记时误删载体）。单类上限预算 `980` 字节；超出时自动分片写入 `Advance Build Editor Cache 2`、`3`…（`<<ABE2#i/N:<Base64URL片段>>>`），读取与类别顺序无关，缩小或清空时自动剥离标记并回收空分片（含用户装备或备注的类别予以保留）。
 - 技能加点：`details.ability_order.currency_changes[]`
   - `currency_type` `1` = 升级，`2` = 解锁
   - `delta` `-1` / `-2` / `-5` = T1 / T2 / T3
@@ -267,7 +271,7 @@ node test\advanced-model.test.mjs
 ```
 
 - `smoke.mjs`（6/6 全通过，**改 `kv3.mjs` / `proto.mjs` 后必跑**）：二进制 KV3 解码 → 文本比对、文本再解析一致性、blob protobuf 往返字节一致。
-- `advanced-model.test.mjs`（50/50 全通过，**改 `advanced-model.js` 或 `build-store.js` 加点/历史函数后必跑**）：基于真实 156 装备与 `KV3 + Protobuf` 往返验证复合前置补全、防同路径重复前置、子分支占用拦截、跨系 `4.8k` 双星、12 格 `sellManual` 区分汰换、拖放排序不变量、`ABE2` 单行紧凑压缩率/非 `ABE2` 安全回退、多类别自动分片/乱序读取/自动回收与超长备注溢出、`computeRemainingSkillPoints` 技能点余量计算、技能加点去重/留点落位/同级合并、技能点拖拽换序（双模/`Shift` 拆阶/`useless_delay` 静默拦截）、纵拖同阶互换/半成品自动改点与退高阶找零/左侧按钮整行互换、装备插空排序、撤回/重做历史语义、`getBranchSnapshotAtSouls` 分支快照、技能实时修正（冷却/强化/元灵/范围/充能）、进度游标快照规则（含 `soulSouls < itemSouls` 夹取）、物品实时修正（仅超凡冷却减物品 CD），以及变体汇入校验、两段式自动续接、无损解绑补前置与手动续接去重、`planSwapWithParent` 互换、`planReplaceNodes` 多选替换/重吸附、`planRemoveNodes` 批量删除、按变体独立 `sellOverrides`、`ABE2` v3/v2 往返、变体复合路径/悬停主轴平行段、共用竖线命中裁剪、缩回交点 `F`/`E` 形延展竖线、跨分支拖拽变体前置校验与同轨重叠续接拦截。
+- `advanced-model.test.mjs`（57/57 全通过，**改 `advanced-model.js` 或 `build-store.js` 加点/历史函数后必跑**）：基于真实 156 装备与 `KV3 + Protobuf` 往返验证复合前置补全、防同路径重复前置、子分支占用拦截、跨系 `4.8k` 双星、12 格 `sellManual` 区分汰换、拖放排序不变量、`ABE2` 单行紧凑压缩率/非 `ABE2` 安全回退、多类别自动分片/乱序读取/自动回收与超长备注溢出、`computeRemainingSkillPoints` 技能点余量计算、技能加点去重/留点落位/同级合并、技能点拖拽换序（双模/`Shift` 拆阶/`useless_delay` 静默拦截）、纵拖同阶互换/半成品自动改点与退高阶找零/左侧按钮整行互换、装备插空排序、撤回/重做历史语义、`getBranchSnapshotAtSouls` 分支快照、技能实时修正（冷却/强化/元灵/范围/充能）、进度游标快照规则（含 `soulSouls < itemSouls` 夹取）、物品实时修正（仅超凡冷却减物品 CD），变体汇入校验、两段式自动续接、无损解绑补前置与手动续接去重、`planSwapWithParent` 互换、`planReplaceNodes` 多选批量替换/变体替换继承手动与自动汰换（含 `sellOverrides`、入向重定向与回退重吸附）、`planRemoveNodes` 批量删除、按变体独立 `sellOverrides`、`ABE2` v3/v2 往返、变体复合路径/悬停主轴平行段、共用竖线命中裁剪、缩回交点 `F`/`E` 形延展竖线、跨分支拖拽变体前置校验与同轨重叠续接拦截，以及核心物品按节点独立标记、技能标记按 `(aid, tier)` 绑定与迁移/清理、零物品仅技能标记载体保护、`ABE2` v4 与高 32 位技能 ID 往返。
 
 ---
 

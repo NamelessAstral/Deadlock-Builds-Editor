@@ -47,7 +47,7 @@ Deadlock-Builds-Editor/
     public/                 shop.html、css/、js/、assets/（离线图片与 66 个 mp3）
     lib/{kv3,proto,entries}.mjs
     lib/*.json              自动生成的数据表（禁止手改！）
-    test/                   smoke.mjs（6 项）与 advanced-model.test.mjs（50 项）
+    test/                   smoke.mjs（6 项）与 advanced-model.test.mjs（57 项）
   launcher/                 Windows x64 WebView2 原生薄壳（C# / net48）
   scripts/                  数据抓取、详情生成、同步与打包管线
     update-data.mjs         一键总控（支持 patch / major / full-ui + Diff 报告）
@@ -76,7 +76,7 @@ deadlock-api /v1/assets/{items,heroes,build-tags} ─┐
 ```powershell
 # 编辑器与自检
 npm start                                                      # 启动服务并打开 http://127.0.0.1:4147
-npm test                                                       # 必过：smoke.mjs 6/6 + advanced-model.test.mjs 50/50
+npm test                                                       # 必过：smoke.mjs 6/6 + advanced-model.test.mjs 57/57
 node editor/server.mjs --file editor/test/binary.kv3 --port 0 --config .local/tmp-config.json  # 临时探活（不污染本机 config.json）
 
 # 数据更新（详细说明见 docs/UPDATING-DATA.md）

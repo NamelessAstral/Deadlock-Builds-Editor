@@ -14,6 +14,14 @@ const TIERS = [
 const CAT_ORDER = ['Weapon', 'Spirit', 'Vitality'];
 const TAB_TO_CAT = { weapon: 'Weapon', spirit: 'Spirit', vitality: 'Vitality' };
 const VALID_TABS = new Set(['builds', 'all', 'weapon', 'spirit', 'vitality']);
+const VALID_UI_THEMES = new Set(['warm', 'graphite', 'classic']);
+
+try {
+  const cachedTheme = localStorage.getItem('dbe.ui.theme');
+  document.documentElement.dataset.uiTheme = VALID_UI_THEMES.has(cachedTheme) ? cachedTheme : 'warm';
+} catch {
+  document.documentElement.dataset.uiTheme = 'warm';
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -108,7 +116,17 @@ function wireCardInteractions(cardEl, item) {
     tooltip.hide();
     clearRelationHighlight();
   });
+  cardEl.addEventListener('mousedown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && buildsApi && buildsApi.isAdvReplaceSelectActive && buildsApi.isAdvReplaceSelectActive()) {
+      ev.preventDefault();
+    }
+  });
   cardEl.addEventListener('click', (ev) => {
+    if (buildsApi && buildsApi.handleSourceItemClick && buildsApi.handleSourceItemClick(item, ev)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
     if (buildsApi && buildsApi.isPickingMode()) {
       ev.preventDefault();
       buildsApi.handleShopCardClick(item);
@@ -389,6 +407,9 @@ async function boot() {
         reloadBtn: $('reloadBuildsBtn'),
         saveBtn: $('saveBuildsBtn'),
         backupDirBtn: $('backupDirBtn'),
+        themeCtrl: $('themeCtrl'),
+        themeBtn: $('themeBtn'),
+        themePop: $('themePop'),
         helpBtn: $('helpBtn'),
         buildStatus: $('buildStatus'),
         sideWrap: $('buildSidebarWrap'),

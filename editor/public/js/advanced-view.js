@@ -10,6 +10,7 @@ import {
   createEmptyPlan,
   clonePlan,
   isPlanEmpty,
+  isPlanItemsEmpty,
   readPlanFromBuild,
   writePlanToBuild,
   findAllCacheCategoryIndices,
@@ -26,6 +27,16 @@ import {
   planDeleteBranch,
   planSetNodeSell,
   planClearItems,
+  planSetNodesCore,
+  planToggleNodeCore,
+  getMarkedSkillTiers,
+  planSetSkillTierMark,
+  planToggleSkillTierMark,
+  planSetSkillTiersMark,
+  planClearSkillMarks,
+  planSwapSkillMarks,
+  planTransferSkillMarks,
+  pruneOrphanSkillMarks,
   planMoveNode,
   planMergeBranch,
   planUnmergeBranch,
@@ -103,6 +114,7 @@ const PART_SCALE_KEYS = [
   'catSpendScale',
   'starScale',
   'priceDeltaScale',
+  'branchNameScale',
   'hoverSoulScale',
   'cursorSoulScale',
 ];
@@ -113,10 +125,11 @@ const SCALE_CHANNELS = [
   { key: 'skillIconScale', label: '技能图标', min: 50, max: 200 },
   { key: 'itemScale', label: '物品', min: 50, max: 200 },
   { key: 'sellChipScale', label: '汰换角标', min: 50, max: 200 },
-  { key: 'nodeToolScale', label: '汰换分叉按钮', min: 50, max: 200 },
+  { key: 'nodeToolScale', label: '汰换与分叉按钮', min: 50, max: 200 },
   { key: 'catSpendScale', label: '三系投资', min: 50, max: 200 },
   { key: 'starScale', label: '4.8k 标记', min: 50, max: 200 },
   { key: 'priceDeltaScale', label: '价格增量', min: 50, max: 200 },
+  { key: 'branchNameScale', label: '分支名称', min: 50, max: 200 },
   { key: 'hoverSoulScale', label: '物品卡与技能点对应魂魄', min: 50, max: 200 },
   { key: 'cursorSoulScale', label: '游标魂魄数值', min: 50, max: 200 },
 ];
@@ -702,6 +715,7 @@ export function createAdvancedController({
   onClearSkillOrder,
   onPlanCommitted,
   onSourceHighlightPulse,
+  onReplaceSourceChange,
   onConfigChange,
   isItemDisabledForHero,
   createItemCard,
@@ -720,6 +734,7 @@ export function createAdvancedController({
     catSpendScale: DEFAULT_PART_SCALE,
     starScale: DEFAULT_PART_SCALE,
     priceDeltaScale: DEFAULT_PART_SCALE,
+    branchNameScale: DEFAULT_PART_SCALE,
     hoverSoulScale: DEFAULT_PART_SCALE,
     cursorSoulScale: DEFAULT_PART_SCALE,
     panX: 0,
@@ -738,9 +753,12 @@ export function createAdvancedController({
     activeBranchId: 1,
     activeVariants: new Set(),
     selectedNodes: { branchId: null, nodeIds: [], anchorNodeId: null },
+    replaceSourceAids: [],
+    replaceSourceAnchor: null,
     editingBranchId: null,
     pickingSellForNodeId: null,
     hoveredNodeId: null,
+    hoveredStarNodeId: null,
     hoveredBranchId: null,
     hoveredParentNodeId: null,
     draggingSkill: null,
@@ -761,6 +779,7 @@ export function createAdvancedController({
       catSpendScale: Math.round(viewState.catSpendScale * 1000) / 1000,
       starScale: Math.round(viewState.starScale * 1000) / 1000,
       priceDeltaScale: Math.round(viewState.priceDeltaScale * 1000) / 1000,
+      branchNameScale: Math.round(viewState.branchNameScale * 1000) / 1000,
       hoverSoulScale: Math.round(viewState.hoverSoulScale * 1000) / 1000,
       cursorSoulScale: Math.round(viewState.cursorSoulScale * 1000) / 1000,
       tickScaleIdx: viewState.tickScaleIdx,
@@ -787,6 +806,7 @@ export function createAdvancedController({
     worldEl.style.setProperty('--adv-node-tool-scale', String(round3(viewState.nodeToolScale / itemRatioBase)));
     worldEl.style.setProperty('--adv-star-scale', String(round3(viewState.starScale / itemRatioBase)));
     worldEl.style.setProperty('--adv-price-delta-scale', String(round3(viewState.priceDeltaScale / itemRatioBase)));
+    worldEl.style.setProperty('--adv-branch-name-scale', String(round3(ui * viewState.branchNameScale)));
     worldEl.style.setProperty('--adv-cat-spend-scale', String(round3(ui * viewState.catSpendScale)));
     if (fixedSoulPill) {
       fixedSoulPill.style.setProperty('--adv-hover-soul-scale', String(round3(ui * viewState.hoverSoulScale)));
@@ -861,6 +881,7 @@ export function createAdvancedController({
   let worldTransformRaf = 0;
   let worldRelayoutRaf = 0;
   let justFinishedNodeDrag = false;
+  let scaleDragPreview = null;
 
   const onSellPickKeyDown = (ev) => {
     if (ev.key === 'Escape' && viewState.pickingSellForNodeId != null) {
@@ -938,8 +959,16 @@ export function createAdvancedController({
     return false;
   }
 
+  function clearReplaceSourceSelection() {
+    const had = viewState.replaceSourceAids.length > 0 || viewState.replaceSourceAnchor != null;
+    viewState.replaceSourceAids = [];
+    viewState.replaceSourceAnchor = null;
+    if (had && onReplaceSourceChange) onReplaceSourceChange([]);
+  }
+
   function clearSelectedNodes() {
     viewState.selectedNodes = { branchId: null, nodeIds: [], anchorNodeId: null };
+    clearReplaceSourceSelection();
     window.removeEventListener('keydown', onSelectKeyDown);
   }
 
@@ -950,6 +979,20 @@ export function createAdvancedController({
       ev.stopPropagation();
       clearSelectedNodes();
       render(store.currentEntry());
+      return;
+    }
+    if (ev.key === 'Enter' && store.state.editMode && viewState.replaceSourceAids.length > 0) {
+      const tgt = ev.target;
+      if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) {
+        return;
+      }
+      const modalBd = document.getElementById('modalBackdrop');
+      if (modalBd && !modalBd.hidden) return;
+      const entry = store.currentEntry();
+      if (!entry || !entry.parsed || !entry.build) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      executeBatchReplace(entry);
       return;
     }
     if (ev.key === 'Delete' && store.state.editMode) {
@@ -1014,12 +1057,33 @@ export function createAdvancedController({
       return;
     }
     let totalCost = 0;
+    let coreCount = 0;
     for (const nid of sel.nodeIds) {
       const sn = sim.nodeMap.get(nid);
-      if (sn && sn.item) totalCost += Number(sn.item.cost) || 0;
+      if (!sn) continue;
+      if (sn.item) totalCost += Number(sn.item.cost) || 0;
+      if (sn.core) coreCount++;
     }
+    const srcAids = viewState.replaceSourceAids;
+    if (srcAids.length > 0) {
+      let srcCost = 0;
+      for (const aid of srcAids) {
+        const it = getItem(itemById, aid);
+        if (it) srcCost += Number(it.cost) || 0;
+      }
+      shellEls.replaceBanner.innerHTML = `
+        <span class="adv-replace-text">已选中 ${sel.nodeIds.length} 件（${esc(formatSouls(totalCost))}）→ 待替换 ${srcAids.length} 件（${esc(formatSouls(srcCost))}）</span>
+        <button type="button" class="adv-chip-btn adv-replace-confirm-btn" data-adv-replace-confirm="1" title="按所选顺序批量替换（Enter）">确认替换</button>
+        <button type="button" class="adv-chip-btn" data-adv-replace-clear-src="1" title="清空商店/出装待替换队列">重选</button>
+        <button type="button" class="adv-chip-btn" data-adv-replace-cancel="1">取消</button>`;
+      shellEls.replaceBanner.hidden = false;
+      return;
+    }
+    const allCore = sel.nodeIds.length > 0 && coreCount === sel.nodeIds.length;
+    const coreBtnLabel = allCore ? '★ 取消核心' : '☆ 标为核心';
     shellEls.replaceBanner.innerHTML = `
-      <span class="adv-replace-text">已选中 ${sel.nodeIds.length} 件（总价 ${esc(formatSouls(totalCost))}）· 右键商店/出装替换 · Delete 删除</span>
+      <span class="adv-replace-text">已选中 ${sel.nodeIds.length} 件（总价 ${esc(formatSouls(totalCost))}）· 右键单件 / Ctrl·Shift多选商店或出装替换 · Delete 删除</span>
+      <button type="button" class="adv-chip-btn adv-core-toggle-btn${allCore ? ' on' : ''}" data-adv-toggle-core="1" title="切换选中装备的核心标记（仅在当前激活分支常显金黄外框与垂线，未选中分支悬停时显现）">${coreBtnLabel}</button>
       <button type="button" class="adv-chip-btn" data-adv-replace-cancel="1">取消</button>`;
     shellEls.replaceBanner.hidden = false;
   }
@@ -1030,18 +1094,32 @@ export function createAdvancedController({
     return `${c.separated ? 1 : 0}:${c.itemSouls}:${c.soulSouls}`;
   }
 
+  function getEffectiveProgressCursor() {
+    if (viewState.progressCursor) return viewState.progressCursor;
+    if (scaleDragPreview && scaleDragPreview.key === 'cursorSoulScale' && Number.isFinite(scaleDragPreview.previewSouls)) {
+      return {
+        itemSouls: scaleDragPreview.previewSouls,
+        soulSouls: scaleDragPreview.previewSouls,
+        separated: false,
+        isPreview: true,
+      };
+    }
+    return null;
+  }
+
   function buildProgressCursorOverlay() {
     if (!shellEls || !shellEls.cursorOverlay) return;
     const ov = shellEls.cursorOverlay;
-    const c = viewState.progressCursor;
+    const c = getEffectiveProgressCursor();
     if (!c) {
       ov.innerHTML = '';
       ov.hidden = true;
       return;
     }
     ov.hidden = false;
+    const previewCls = c.isPreview ? ' is-scale-preview' : '';
     const mkCursorEl = (kind, souls, title) => `
-      <div class="adv-prog-cursor is-${kind}" data-cursor-kind="${kind}" title="${esc(title)}">
+      <div class="adv-prog-cursor is-${kind}${previewCls}" data-cursor-kind="${kind}" title="${esc(title)}">
         <div class="adv-pc-line"></div>
         <div class="adv-pc-handle">
           <span class="adv-pc-glyph"></span>
@@ -1052,7 +1130,9 @@ export function createAdvancedController({
       ov.innerHTML = mkCursorEl(
         'linked',
         c.itemSouls,
-        `进度游标（${formatSouls(c.itemSouls)}）· 拖动移动，右键分离/删除`,
+        c.isPreview
+          ? `进度游标预览（${formatSouls(c.itemSouls)}）`
+          : `进度游标（${formatSouls(c.itemSouls)}）· 拖动移动，右键分离/删除`,
       );
     } else {
       ov.innerHTML = mkCursorEl(
@@ -1070,13 +1150,13 @@ export function createAdvancedController({
 
   function syncProgressCursorPositions(layout = lastRenderCtx && lastRenderCtx.layout) {
     if (!shellEls || !shellEls.cursorOverlay || !shellEls.viewport) return;
-    const c = viewState.progressCursor;
+    const c = getEffectiveProgressCursor();
     const ov = shellEls.cursorOverlay;
     if (!c || !layout) {
       ov.hidden = true;
       return;
     }
-    if (c.separated && c.soulSouls < c.itemSouls) {
+    if (!c.isPreview && c.separated && c.soulSouls < c.itemSouls) {
       c.soulSouls = c.itemSouls;
     }
     ov.style.setProperty('--adv-cursor-soul-scale', String(Math.round(viewState.uiScale * viewState.cursorSoulScale * 1000) / 1000));
@@ -1161,6 +1241,9 @@ export function createAdvancedController({
   }
 
   function syncPlanFromEntry(entry) {
+    if (scaleDragPreview && scaleDragPreview.cleanup) {
+      scaleDragPreview.cleanup();
+    }
     curEntryKey = entry ? entry.key : null;
     curPlan = (entry && entry.parsed && entry.build)
       ? readPlanFromBuild(entry.build)
@@ -1173,6 +1256,7 @@ export function createAdvancedController({
     viewState.editingBranchId = null;
     setPickingSellNode(null);
     viewState.hoveredNodeId = null;
+    viewState.hoveredStarNodeId = null;
     viewState.hoveredBranchId = null;
     viewState.hoveredParentNodeId = null;
     viewState.progressCursor = null;
@@ -1208,9 +1292,12 @@ export function createAdvancedController({
       fixedSoulPill.hidden = true;
       return;
     }
-    const screenX = vpRect.left + viewState.panX + lastSoulAnchor.x;
-    const screenY = vpRect.top + viewState.panY + lastSoulAnchor.axisY;
-    if (screenX < vpRect.left || screenX > vpRect.right || screenY < vpRect.top || screenY > vpRect.bottom) {
+    let screenX = vpRect.left + viewState.panX + lastSoulAnchor.x;
+    let screenY = vpRect.top + viewState.panY + lastSoulAnchor.axisY;
+    if (lastSoulAnchor.clampToViewport) {
+      screenX = Math.max(vpRect.left + 36, Math.min(vpRect.right - 36, screenX));
+      screenY = Math.max(vpRect.top + 28, Math.min(vpRect.bottom - 28, screenY));
+    } else if (screenX < vpRect.left || screenX > vpRect.right || screenY < vpRect.top || screenY > vpRect.bottom) {
       fixedSoulPill.hidden = true;
       return;
     }
@@ -1281,6 +1368,7 @@ export function createAdvancedController({
       viewState.prevOriginX = layout.originX;
       lastRenderCtx = { sim, places, rows, layout };
       applyWorldTransform(layout);
+      applyScaleDragPreviewOverlay(sim, layout);
     });
   }
 
@@ -1295,12 +1383,51 @@ export function createAdvancedController({
     applyWorldTransform(layout);
   }
 
-  function showCrosshair(x, souls, catSpend = null, pillY = null) {
+  function renderCatSpendPillHtml(catSpend) {
+    return `<span class="adv-ch-cats">`
+      + `<span class="adv-ch-cat Weapon" title="武器投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Weapon))}</span>`
+      + `<span class="adv-ch-cat Spirit" title="元灵投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Spirit))}</span>`
+      + `<span class="adv-ch-cat Vitality" title="活力投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Vitality))}</span>`
+      + `</span>`;
+  }
+
+  function computeCatSpendPillY(pos, simNode, { starHovered = false } = {}) {
+    const effItemScale = viewState.uiScale * viewState.itemScale;
+    const effStarScale = viewState.uiScale * viewState.starScale;
+    const effCatSpendScale = viewState.uiScale * viewState.catSpendScale;
+    if (simNode && simNode.starEvents && simNode.starEvents.length) {
+      const starLiftPx = starHovered ? 5 : 9;
+      const starScaleMult = starHovered ? 1.22 : 1.1;
+      const starTopY = pos.bottomY - (127 + starLiftPx) * effItemScale - (25 * starScaleMult) * effStarScale;
+      return starTopY - 24 * effCatSpendScale;
+    }
+    return pos.bottomY - 126 * effItemScale - 22 * effCatSpendScale;
+  }
+
+  function showCatSpendPill(x, catSpend, pillY) {
+    const pill = shellEls && shellEls.crosshairPill;
+    if (!pill || !lastRenderCtx || !lastRenderCtx.layout) return;
+    if (!catSpend) {
+      pill.hidden = true;
+      return;
+    }
+    const { axisY } = lastRenderCtx.layout;
+    pill.hidden = false;
+    pill.style.left = `${x.toFixed(1)}px`;
+    pill.style.top = `${Math.round(pillY != null ? pillY : (axisY - 32 * viewState.uiScale))}px`;
+    pill.innerHTML = renderCatSpendPillHtml(catSpend);
+  }
+
+  function hideCatSpendPill() {
+    if (shellEls && shellEls.crosshairPill) shellEls.crosshairPill.hidden = true;
+  }
+
+  function showCrosshair(x, souls, catSpend = null, pillY = null, { gold = false } = {}) {
     if (!shellEls || !shellEls.crosshair || !lastRenderCtx || !lastRenderCtx.layout) return;
     const { worldH, axisY } = lastRenderCtx.layout;
-    const uiScale = viewState.uiScale;
     const ch = shellEls.crosshair;
     ch.hidden = false;
+    ch.classList.toggle('is-gold', !!gold);
     ch.style.left = `${x.toFixed(1)}px`;
     ch.style.height = `${worldH}px`;
     const soulPill = ensureFixedSoulPill();
@@ -1308,28 +1435,166 @@ export function createAdvancedController({
     soulPill.innerHTML = `<span>${esc(formatSouls(souls))}</span>`;
     soulPill.hidden = false;
     syncFixedSoulPillPosition();
-    const pill = shellEls.crosshairPill;
-    if (pill) {
-      if (catSpend) {
-        pill.hidden = false;
-        pill.style.left = `${x.toFixed(1)}px`;
-        pill.style.top = `${Math.round(pillY != null ? pillY : (axisY - 32 * uiScale))}px`;
-        pill.innerHTML = `<span class="adv-ch-cats">`
-          + `<span class="adv-ch-cat Weapon" title="武器投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Weapon))}</span>`
-          + `<span class="adv-ch-cat Spirit" title="元灵投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Spirit))}</span>`
-          + `<span class="adv-ch-cat Vitality" title="活力投入"><i class="adv-ch-ico" aria-hidden="true"></i>${esc(formatSouls(catSpend.Vitality))}</span>`
-          + `</span>`;
-      } else {
-        pill.hidden = true;
-      }
-    }
+    if (catSpend) showCatSpendPill(x, catSpend, pillY);
+    else hideCatSpendPill();
   }
 
   function hideCrosshair() {
-    if (shellEls && shellEls.crosshair) shellEls.crosshair.hidden = true;
-    if (shellEls && shellEls.crosshairPill) shellEls.crosshairPill.hidden = true;
+    if (shellEls && shellEls.crosshair) {
+      shellEls.crosshair.hidden = true;
+      shellEls.crosshair.classList.remove('is-gold');
+    }
+    hideCatSpendPill();
     lastSoulAnchor = null;
     if (fixedSoulPill) fixedSoulPill.hidden = true;
+  }
+
+  function rectIntersects(a, b) {
+    if (!a || !b) return false;
+    return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+  }
+
+  function findUnobstructedPreviewContext(key, sim, places, rows, layout) {
+    const vpEl = shellEls && shellEls.viewport;
+    const vpRect = vpEl ? vpEl.getBoundingClientRect() : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight };
+    const popEl = shellEls && shellEls.toolbar ? shellEls.toolbar.querySelector('.adv-scale-pop') : null;
+    const popRect = popEl ? popEl.getBoundingClientRect() : null;
+    const effItemScale = viewState.uiScale * viewState.itemScale;
+    const cardW = 76 * effItemScale;
+    const cardH = 114 * effItemScale;
+
+    let safeScreenX = vpRect.left + vpRect.width * 0.5;
+    if (popRect && popRect.width > 0) {
+      const leftW = Math.max(0, popRect.left - vpRect.left);
+      const rightW = Math.max(0, vpRect.right - popRect.right);
+      if (leftW >= rightW && leftW > 96) {
+        safeScreenX = vpRect.left + leftW * 0.5;
+      } else if (rightW > 96) {
+        safeScreenX = popRect.right + rightW * 0.5;
+      }
+    }
+    const maxAxisX = sx(MAX_SOULS_AXIS, layout.originX);
+    const fallbackWx = Math.max(layout.originX, Math.min(maxAxisX, safeScreenX - vpRect.left - viewState.panX));
+    const previewSouls = xToSouls(fallbackWx, layout.originX);
+
+    const eff = resolveEffectiveActivePath(sim, viewState.activeBranchId, viewState.activeVariants);
+    const lastSn = eff.effectiveChain.length ? eff.effectiveChain[eff.effectiveChain.length - 1] : null;
+    const rawSpend = lastSn && lastSn.catSpend ? lastSn.catSpend : null;
+    const fallbackCatSpend = (rawSpend && (rawSpend.Weapon > 0 || rawSpend.Spirit > 0 || rawSpend.Vitality > 0))
+      ? { ...rawSpend }
+      : { Weapon: 4800, Spirit: 4800, Vitality: 4800 };
+
+    const editMode = !!store.state.editMode;
+    let hasVisibleRealElement = false;
+    let bestAnchor = null;
+    let bestScore = Infinity;
+
+    for (const pos of layout.nodePosMap.values()) {
+      const sn = pos.sn;
+      const sLeft = vpRect.left + viewState.panX + pos.cx - cardW * 0.5;
+      const sRight = sLeft + cardW;
+      const sBottom = vpRect.top + viewState.panY + pos.bottomY;
+      const sTop = sBottom - cardH;
+      const inVp = sRight > vpRect.left + 12 && sLeft < vpRect.right - 12 && sBottom > vpRect.top + 12 && sTop < vpRect.bottom - 12;
+      if (!inVp) continue;
+
+      const blockedByPop = rectIntersects({ left: sLeft, right: sRight, top: sTop, bottom: sBottom }, popRect);
+      if (!blockedByPop) {
+        if (key === 'starScale' && sn.starEvents && sn.starEvents.length > 0) hasVisibleRealElement = true;
+        else if (key === 'sellChipScale' && sn.soldNode) hasVisibleRealElement = true;
+        else if (key === 'priceDeltaScale' && sn.discount > 0) hasVisibleRealElement = true;
+        else if (key === 'nodeToolScale' && editMode && !sn.soldNode && sn.eligibleSellTargets.length > 0) hasVisibleRealElement = true;
+      }
+
+      const dist = Math.abs((sLeft + sRight) * 0.5 - safeScreenX);
+      const isAct = eff.activeNodeIds.has(sn.nodeId);
+      let score = dist + (blockedByPop ? 10000 : 0) + (isAct ? 0 : 1200);
+      if (key === 'starScale' && sn.starEvents && sn.starEvents.length > 0) score -= 500;
+      else if (key === 'sellChipScale' && sn.soldNode) score -= 500;
+      else if (key === 'priceDeltaScale' && sn.discount > 0) score -= 500;
+      else if (key === 'nodeToolScale' && !sn.soldNode && sn.eligibleSellTargets.length > 0) score -= 500;
+      if (score < bestScore) {
+        bestScore = score;
+        bestAnchor = sn.nodeId;
+      }
+    }
+
+    void places;
+    void rows;
+    return {
+      anchorNodeId: bestAnchor,
+      hasVisibleRealElement,
+      fallbackWx,
+      previewSouls,
+      fallbackCatSpend,
+    };
+  }
+
+  function syncTempToolbarPreviewButtons() {
+    if (!shellEls || !shellEls.toolbar) return;
+    const pKey = scaleDragPreview ? scaleDragPreview.key : null;
+    const boonBtn = shellEls.toolbar.querySelector('[data-adv-act="filter-boon"]');
+    if (boonBtn) {
+      const showBoonOn = viewState.showBoonTicks || (pKey === 'soulsScale' && !viewState.showPriceTicks && !viewState.showBoonTicks);
+      boonBtn.classList.toggle('on', !!showBoonOn);
+    }
+    const skillsBtn = shellEls.toolbar.querySelector('[data-adv-act="filter-skills"]');
+    if (skillsBtn) {
+      skillsBtn.classList.toggle('on', !!(viewState.showAxisSkills || pKey === 'skillIconScale'));
+    }
+    const deltaBtn = shellEls.toolbar.querySelector('[data-adv-act="filter-price-delta"]');
+    if (deltaBtn) {
+      deltaBtn.classList.toggle('on', !!(viewState.showPriceDelta || pKey === 'priceDeltaScale'));
+    }
+  }
+
+  function applyScaleDragPreviewOverlay(sim, layout) {
+    if (!shellEls || !shellEls.world || !layout) return;
+    const p = scaleDragPreview;
+    shellEls.world.classList.toggle('is-preview-node-tool', !!(p && p.key === 'nodeToolScale'));
+    if (!p) return;
+
+    const anchorPos = p.anchorNodeId != null ? layout.nodePosMap.get(p.anchorNodeId) : null;
+    const vpH = (shellEls.viewport && shellEls.viewport.clientHeight) || 0;
+
+    if (p.key === 'catSpendScale') {
+      const rawX = anchorPos ? anchorPos.cx : p.fallbackWx;
+      const spend = anchorPos ? anchorPos.sn.catSpend : p.fallbackCatSpend;
+      const rawPillY = anchorPos
+        ? computeCatSpendPillY(anchorPos, anchorPos.sn, { starHovered: false })
+        : (layout.axisY - 32 * viewState.uiScale);
+      const minY = -viewState.panY + 34;
+      const maxY = vpH > 0 ? (-viewState.panY + vpH - 34) : rawPillY;
+      const clampedY = Math.max(minY, Math.min(maxY, rawPillY));
+      showCatSpendPill(rawX, spend, clampedY);
+    } else if (p.key === 'hoverSoulScale') {
+      const x = anchorPos ? anchorPos.cx : p.fallbackWx;
+      const souls = anchorPos ? anchorPos.sn.xSouls : p.previewSouls;
+      const soulPill = ensureFixedSoulPill();
+      lastSoulAnchor = { x, axisY: layout.axisY, clampToViewport: true };
+      soulPill.innerHTML = `<span>${esc(formatSouls(souls))}</span>`;
+      soulPill.hidden = false;
+      syncFixedSoulPillPosition();
+    } else if (p.key === 'cursorSoulScale') {
+      buildProgressCursorOverlay();
+    }
+    void sim;
+  }
+
+  function rerenderWorldForScalePreview() {
+    if (worldRelayoutRaf) {
+      cancelAnimationFrame(worldRelayoutRaf);
+      worldRelayoutRaf = 0;
+    }
+    const entry = store.currentEntry();
+    if (!entry || !entry.parsed || !entry.build || !lastRenderCtx) return;
+    const { sim, places, rows, layout } = lastRenderCtx;
+    renderWorld(entry, sim, places, rows, layout);
+    applyWorldTransform(layout);
+    applyScaleDragPreviewOverlay(sim, layout);
+    if (!scaleDragPreview) {
+      buildProgressCursorOverlay();
+    }
   }
 
   function computeLayout(sim, rows) {
@@ -1609,11 +1874,40 @@ export function createAdvancedController({
     }
   }
 
+  function clearStarHover() {
+    if (viewState.hoveredStarNodeId == null) return;
+    viewState.hoveredStarNodeId = null;
+    if (shellEls && shellEls.world) {
+      for (const el of shellEls.world.querySelectorAll('.adv-node.is-star-hovered')) {
+        el.classList.remove('is-star-hovered');
+      }
+    }
+    if (viewState.hoveredNodeId == null && !scaleDragPreview) {
+      hideCatSpendPill();
+    }
+  }
+
+  function applyStarHover(simNode) {
+    if (!shellEls || !shellEls.world || !lastRenderCtx || !simNode) return;
+    viewState.hoveredStarNodeId = simNode.nodeId;
+    for (const el of shellEls.world.querySelectorAll('.adv-node.is-star-hovered')) {
+      el.classList.remove('is-star-hovered');
+    }
+    const nodeEl = shellEls.world.querySelector(`.adv-node[data-node-id="${simNode.nodeId}"]`);
+    if (nodeEl) nodeEl.classList.add('is-star-hovered');
+    const pos = lastRenderCtx.layout.nodePosMap.get(simNode.nodeId);
+    if (pos) {
+      const pillY = computeCatSpendPillY(pos, simNode, { starHovered: true });
+      showCatSpendPill(pos.cx, simNode.catSpend, pillY);
+    }
+  }
+
   function clearNodeHover() {
     viewState.hoveredNodeId = null;
+    viewState.hoveredStarNodeId = null;
     if (!shellEls || !shellEls.world) return;
-    for (const el of shellEls.world.querySelectorAll('.rel-self, .rel-comp, .rel-up, .rel-sell')) {
-      el.classList.remove('rel-self', 'rel-comp', 'rel-up', 'rel-sell');
+    for (const el of shellEls.world.querySelectorAll('.rel-self, .rel-comp, .rel-up, .rel-sell, .is-star-hovered, .is-hover-core')) {
+      el.classList.remove('rel-self', 'rel-comp', 'rel-up', 'rel-sell', 'is-star-hovered', 'is-hover-core');
     }
     for (const arc of shellEls.world.querySelectorAll('.adv-link-arc.hl')) {
       arc.classList.remove('hl');
@@ -1623,7 +1917,7 @@ export function createAdvancedController({
     if (onSourceHighlightPulse) onSourceHighlightPulse(null);
   }
 
-  function applyNodeHover(simNode) {
+  function applyNodeHover(simNode, { silent = false } = {}) {
     if (!shellEls || !shellEls.world || !lastRenderCtx) return;
     viewState.hoveredNodeId = simNode.nodeId;
     const compIds = new Set(simNode.consumedNodes.map((c) => c.nodeId));
@@ -1637,7 +1931,7 @@ export function createAdvancedController({
       if (link.fromNodeId === simNode.nodeId) upIds.add(link.toNodeId);
     }
 
-    for (const el of shellEls.world.querySelectorAll('.adv-node')) {
+    for (const el of shellEls.world.querySelectorAll('.adv-node, .adv-node-shadow')) {
       const nid = Number(el.dataset.nodeId);
       el.classList.toggle('rel-self', nid === simNode.nodeId);
       el.classList.toggle('rel-comp', compIds.has(nid));
@@ -1652,16 +1946,15 @@ export function createAdvancedController({
       arc.classList.toggle('hl', hit);
     }
 
+    for (const stem of shellEls.world.querySelectorAll('.adv-stem-line[data-node-id]')) {
+      stem.classList.toggle('is-hover-core', !!(simNode.core && Number(stem.dataset.nodeId) === simNode.nodeId));
+    }
+
+    const isShowingCore = !!simNode.core;
     const pos = lastRenderCtx.layout.nodePosMap.get(simNode.nodeId);
     if (pos) {
-      const effItemScale = viewState.uiScale * viewState.itemScale;
-      const effStarScale = viewState.uiScale * viewState.starScale;
-      const effCatSpendScale = viewState.uiScale * viewState.catSpendScale;
-      const starClearance = (simNode.starEvents && simNode.starEvents.length)
-        ? (8 * effItemScale + 26 * effStarScale)
-        : (8 * effItemScale);
-      const pillY = pos.bottomY - 112 * effItemScale - starClearance - 18 * effCatSpendScale;
-      showCrosshair(pos.cx, simNode.xSouls, simNode.catSpend, pillY);
+      const pillY = computeCatSpendPillY(pos, simNode, { starHovered: false });
+      showCrosshair(pos.cx, simNode.xSouls, simNode.catSpend, pillY, { gold: isShowingCore });
     }
 
     const entry = store.currentEntry();
@@ -1689,7 +1982,7 @@ export function createAdvancedController({
         modifierCtx,
         modifierKey,
       });
-      audio?.playCardHover(simNode.item.category, audio?.panFromElement(cardAnchor, shellEls.viewport));
+      if (!silent) audio?.playCardHover(simNode.item.category, audio?.panFromElement(cardAnchor, shellEls.viewport));
     }
     if (onSourceHighlightPulse) onSourceHighlightPulse(simNode.aid);
   }
@@ -1821,8 +2114,11 @@ export function createAdvancedController({
     for (const chip of shellEls.world.querySelectorAll('.adv-branch-chip')) {
       chip.classList.toggle('in-hover-path', chipHighlightSet.has(Number(chip.dataset.branchId)));
     }
-    for (const node of shellEls.world.querySelectorAll('.adv-node')) {
+    for (const node of shellEls.world.querySelectorAll('.adv-node, .adv-node-shadow')) {
       node.classList.toggle('in-hover-path', pathNodeIds.has(Number(node.dataset.nodeId)));
+    }
+    for (const stem of shellEls.world.querySelectorAll('.adv-stem-line[data-node-id]')) {
+      stem.classList.toggle('in-hover-path', pathNodeIds.has(Number(stem.dataset.nodeId)));
     }
   }
 
@@ -1904,7 +2200,7 @@ export function createAdvancedController({
   function handleClearItems() {
     const entry = store.currentEntry();
     if (!entry || !entry.parsed || !store.state.editMode) return;
-    if (isPlanEmpty(curPlan)) return;
+    if (isPlanItemsEmpty(curPlan)) return;
     askConfirm('清空高级路线中的所有物品节点与分支？（不会删除出装类别里的装备，可用「清理暂存」整理）', '清空物品路线')
       .then((ok) => {
         if (!ok) return;
@@ -1993,6 +2289,10 @@ export function createAdvancedController({
       }
       if (shellEls && shellEls.world) {
         applyScaleCssVars(shellEls.world);
+      }
+      if (scaleDragPreview) {
+        if (scaleDragPreview.key === 'cursorSoulScale') syncProgressCursorPositions();
+        else if (scaleDragPreview.key === 'hoverSoulScale') syncFixedSoulPillPosition();
       }
     };
 
@@ -2148,7 +2448,7 @@ export function createAdvancedController({
       const pct = Number(slider.value);
       if (!Number.isFinite(pct)) return;
       viewState[ch.key] = Math.max(ch.min / 100, Math.min(ch.max / 100, pct / 100));
-      clearNodeHover();
+      if (!scaleDragPreview) clearNodeHover();
       abilityTooltip?.hide();
       syncScaleToolbarUi();
       scheduleWorldRelayout();
@@ -2156,20 +2456,49 @@ export function createAdvancedController({
     });
 
     const startScaleSliderDrag = (ev) => {
+      if (ev.button != null && ev.button !== 0) return;
       const slider = ev.target.closest('.adv-scale-slider');
       if (!slider) return;
       const ctrl = slider.closest('.adv-scale-ctrl');
       if (!ctrl) return;
+      if (scaleDragPreview) return;
+      const key = slider.dataset.scaleKey || 'uiScale';
       updateScalePopDirection();
       ctrl.classList.add('is-dragging');
+      clearNodeHover();
+      abilityTooltip?.hide();
+
       const endDrag = () => {
+        if (!scaleDragPreview) return;
+        const prevKey = scaleDragPreview.key;
+        scaleDragPreview = null;
         ctrl.classList.remove('is-dragging');
         window.removeEventListener('pointerup', endDrag);
         window.removeEventListener('mouseup', endDrag);
+        window.removeEventListener('pointercancel', endDrag);
         window.removeEventListener('blur', endDrag);
+        syncTempToolbarPreviewButtons();
+        if (prevKey) rerenderWorldForScalePreview();
       };
+
+      if (lastRenderCtx) {
+        const ctx = findUnobstructedPreviewContext(
+          key,
+          lastRenderCtx.sim,
+          lastRenderCtx.places,
+          lastRenderCtx.rows,
+          lastRenderCtx.layout,
+        );
+        scaleDragPreview = { key, ctrl, cleanup: endDrag, ...ctx };
+        syncTempToolbarPreviewButtons();
+        rerenderWorldForScalePreview();
+      } else {
+        scaleDragPreview = { key, ctrl, cleanup: endDrag };
+      }
+
       window.addEventListener('pointerup', endDrag);
       window.addEventListener('mouseup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
       window.addEventListener('blur', endDrag);
     };
     toolbar.addEventListener('pointerdown', startScaleSliderDrag);
@@ -2272,27 +2601,28 @@ export function createAdvancedController({
       return out;
     };
 
-    const applyNodePositionToDom = (nodeId, pos, axisY) => {
+    const applyNodePositionToDom = (nodeId, pos, axisY, isActive) => {
       if (!shellEls || !shellEls.world || !pos) return;
       const nodeEl = shellEls.world.querySelector(`.adv-node[data-node-id="${nodeId}"]`);
       if (nodeEl) {
         nodeEl.style.left = `${pos.cx}px`;
         nodeEl.style.top = `${pos.bottomY}px`;
+        nodeEl.classList.toggle('is-active-path', !!isActive);
         if (pos.branchId != null) nodeEl.dataset.branchId = String(pos.branchId);
+      }
+      const shadowEl = shellEls.world.querySelector(`.adv-node-shadow[data-node-id="${nodeId}"]`);
+      if (shadowEl) {
+        shadowEl.style.left = `${pos.cx}px`;
+        shadowEl.style.top = `${pos.bottomY}px`;
       }
       const stemEl = shellEls.world.querySelector(`.adv-stem-line[data-node-id="${nodeId}"]`);
       if (stemEl) {
         stemEl.setAttribute('x1', String(pos.cx));
         stemEl.setAttribute('x2', String(pos.cx));
         stemEl.setAttribute('y1', String(pos.bottomY));
-        if (pos.laneIdx === 0) {
-          stemEl.setAttribute('y2', String(axisY));
-          stemEl.style.display = '';
-        } else {
-          stemEl.setAttribute('y2', String(pos.railY));
-          stemEl.style.display = pos.bottomY < pos.railY ? '' : 'none';
-        }
-        stemEl.classList.toggle('active-branch', pos.branchId === viewState.activeBranchId);
+        stemEl.setAttribute('y2', String(axisY));
+        stemEl.classList.remove('is-hover-core');
+        stemEl.classList.toggle('active-branch', !!isActive);
       }
     };
 
@@ -2336,6 +2666,10 @@ export function createAdvancedController({
       for (const bid of activeSet) nodeDrag.dirtyBranchIds.add(bid);
       const { origSim, origLayout } = nodeDrag;
       const effItemScale = viewState.uiScale * viewState.itemScale;
+      const candEffNodeIds = candSim
+        ? resolveEffectiveActivePath(candSim, nodeDrag.dropState?.toBranchId ?? viewState.activeBranchId, viewState.activeVariants).activeNodeIds
+        : null;
+      const origEffNodeIds = resolveEffectiveActivePath(origSim, viewState.activeBranchId, viewState.activeVariants).activeNodeIds;
 
       for (const bid of nodeDrag.dirtyBranchIds) {
         const lm = origLayout.laneMeta.get(bid);
@@ -2349,7 +2683,7 @@ export function createAdvancedController({
           let previewMaxX = lm.forkX + (lm.laneIdx === 0 ? 240 : 190) * Math.max(viewState.uiScale, effItemScale);
           for (const [nid, pos] of posMap.entries()) {
             nodeDrag.previewNodePosMap.set(nid, pos);
-            applyNodePositionToDom(nid, pos, origLayout.axisY);
+            applyNodePositionToDom(nid, pos, origLayout.axisY, candEffNodeIds.has(nid));
             previewMaxX = Math.max(previewMaxX, pos.cx + 118 * effItemScale);
           }
           const rm = buildRibbonMetrics(lm.branch, { ...lm, maxX: previewMaxX }, origLayout.laneMeta, origLayout.originX, viewState.uiScale);
@@ -2364,7 +2698,7 @@ export function createAdvancedController({
             if (!origPos) continue;
             const restored = { ...origPos, branchId: bid };
             nodeDrag.previewNodePosMap.set(sn.nodeId, restored);
-            applyNodePositionToDom(sn.nodeId, restored, origLayout.axisY);
+            applyNodePositionToDom(sn.nodeId, restored, origLayout.axisY, origEffNodeIds.has(sn.nodeId));
           }
           const rm = lm.ribbon || buildRibbonMetrics(lm.branch, lm, origLayout.laneMeta, origLayout.originX, viewState.uiScale);
           applyRibbonGeometryToDom(bid, rm);
@@ -2490,16 +2824,19 @@ export function createAdvancedController({
           nodeDrag.dropState = { kind: 'remove-blocked', message: msg };
           setGhostState(nodeDrag.ghostEl, 'invalid', msg);
           nodeDrag.sourceEl?.classList.remove('is-drag-remove');
+          nodeDrag.shadowEl?.classList.remove('is-drag-remove');
         } else {
           nodeDrag.dropState = { kind: 'remove' };
           setGhostState(nodeDrag.ghostEl, 'remove', '松手移出路线');
           nodeDrag.sourceEl?.classList.add('is-drag-remove');
+          nodeDrag.shadowEl?.classList.add('is-drag-remove');
         }
         applyItemDragPreview(null, []);
         return;
       }
 
       nodeDrag.sourceEl?.classList.remove('is-drag-remove');
+      nodeDrag.shadowEl?.classList.remove('is-drag-remove');
       const entry = store.currentEntry();
       const sellPrioMap = entry && entry.build ? buildSellPriorityMap(entry.build) : null;
       const candPlan = clonePlan(nodeDrag.origPlan);
@@ -2537,13 +2874,23 @@ export function createAdvancedController({
     };
 
     viewport.addEventListener('mousedown', (ev) => {
+      // 抑制 Windows Chromium/WebView2 在物品卡片/技能格/轴上技能中键点击时弹出自动滚屏图标
+      if (ev.button === 1) {
+        const midNodeEl = ev.target.closest('.adv-node[data-node-id]');
+        const midSkillEl = ev.target.closest('.adv-skill-cell[data-skill-node-aid], .adv-axis-skill[data-skill-node-aid]');
+        if ((midNodeEl && !ev.target.closest('button, input, .adv-star-row')) || midSkillEl) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        return;
+      }
       if (ev.button !== 0) return;
 
       // 4a. 节点卡左键拖拽排序（仅编辑模式、非点选汰换态、点非交互按钮区域）
       const nodeEl = ev.target.closest('.adv-node[data-node-id]');
       if (nodeEl) {
         if (viewState.pickingSellForNodeId != null) return;
-        if (!store.state.editMode || ev.target.closest('button, input')) return;
+        if (!store.state.editMode || ev.target.closest('button, input, .adv-star-row')) return;
         const nid = Number(nodeEl.dataset.nodeId);
         const bid = Number(nodeEl.dataset.branchId);
         const sn = lastRenderCtx && lastRenderCtx.sim && lastRenderCtx.sim.nodeMap.get(nid);
@@ -2559,6 +2906,7 @@ export function createAdvancedController({
           fromBranchId: bid,
           nodeId: nid,
           sourceEl: nodeEl,
+          shadowEl: shellEls && shellEls.world ? shellEls.world.querySelector(`.adv-node-shadow[data-node-id="${nid}"]`) : null,
           item: sn.item,
           active: false,
           ghostEl: null,
@@ -2612,6 +2960,9 @@ export function createAdvancedController({
           viewport.classList.remove('is-dragging-node');
           if (nodeDrag && nodeDrag.sourceEl) {
             nodeDrag.sourceEl.classList.remove('is-drag-source', 'is-drag-remove');
+          }
+          if (nodeDrag && nodeDrag.shadowEl) {
+            nodeDrag.shadowEl.classList.remove('is-drag-source', 'is-drag-remove');
           }
           if (nodeDrag && nodeDrag.ghostEl) nodeDrag.ghostEl.remove();
 
@@ -2721,6 +3072,7 @@ export function createAdvancedController({
 
             viewport.classList.add('is-dragging-node');
             nodeDrag.sourceEl.classList.add('is-drag-source');
+            nodeDrag.shadowEl?.classList.add('is-drag-source');
             setRibbonDropHighlight(nodeDrag.fromBranchId);
 
             const ghost = document.createElement('div');
@@ -2902,7 +3254,30 @@ export function createAdvancedController({
               ghostText = `${skName} 退 T${res.refundedTier} → ${targetName} T${res.tierNum}`;
             }
 
-            skillDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+            skillDrag.dropState = {
+              kind: 'reorder',
+              places: res.places,
+              currencyChanges: res.currencyChanges,
+              vertAction: res.actionKind,
+              targetAid,
+              tierNum: res.tierNum,
+              refundedTier: res.refundedTier,
+            };
+            const previewMarksPlan = { skillMarks: { ...(curPlan.skillMarks || {}) } };
+            if (res.actionKind === 'tier_transfer') {
+              let maxB = 0;
+              for (const p of origPlaces) {
+                if (Number(p.aid) === targetAid && p.tier !== '解锁') {
+                  const tn = SKILL_TIER_ORDER[p.tier] || 0;
+                  if (tn > maxB) maxB = tn;
+                }
+              }
+              const moveNums = [];
+              for (let t = maxB + 1; t <= res.tierNum; t++) moveNums.push(t);
+              planTransferSkillMarks(previewMarksPlan, sAid, targetAid, moveNums);
+            } else if (res.actionKind === 'tier_refund_transfer') {
+              pruneOrphanSkillMarks(previewMarksPlan, res.places);
+            }
             viewState.draggingSkill = {
               aid: targetAid,
               mode: res.actionKind === 'unlock_swap' ? 'unlock' : 'upgrade',
@@ -2912,7 +3287,7 @@ export function createAdvancedController({
             };
             setSkillGhostLabel(skillDrag.ghostEl, ghostText);
             setGhostState(skillDrag.ghostEl, 'normal', '');
-            renderWorld(entry, origSim, res.places, origRows, origLayout);
+            renderWorld(entry, origSim, res.places, origRows, origLayout, previewMarksPlan.skillMarks);
             applyWorldTransform();
             lastRenderCtx = { sim: origSim, places: res.places, rows: origRows, layout: origLayout };
             return;
@@ -3103,6 +3478,25 @@ export function createAdvancedController({
           const ds = finished.dropState;
           if (ds.kind === 'reorder') {
             store.applySkillOrder(curEntry, ds.currencyChanges);
+            let marksChanged = false;
+            const plan = ensureActivePlanForEntry(curEntry);
+            if (ds.vertAction === 'tier_transfer' && finished.origPlaces) {
+              let maxB = 0;
+              for (const p of finished.origPlaces) {
+                if (Number(p.aid) === ds.targetAid && p.tier !== '解锁') {
+                  const tn = SKILL_TIER_ORDER[p.tier] || 0;
+                  if (tn > maxB) maxB = tn;
+                }
+              }
+              const moveNums = [];
+              for (let t = maxB + 1; t <= ds.tierNum; t++) moveNums.push(t);
+              marksChanged = planTransferSkillMarks(plan, finished.aid, ds.targetAid, moveNums).changed;
+            } else if (ds.vertAction === 'tier_refund_transfer' && ds.places) {
+              marksChanged = pruneOrphanSkillMarks(plan, ds.places).changed;
+            }
+            if (marksChanged) {
+              writePlanToBuild(curEntry.build, plan);
+            }
             if (finished.activeMode === 'unlock') audio?.playAbilityTrain();
             else audio?.playAbilityUpgrade();
             if (onPlanCommitted) onPlanCommitted(curEntry, { rerenderCanvas: false });
@@ -3282,10 +3676,18 @@ export function createAdvancedController({
           const tipText = res.swapKind === 'upgrade_row'
             ? `${sName} ⇄ ${dstName}（互换全部升级，解锁不变）`
             : `${sName} ⇄ ${dstName}（整行互换）`;
-          skillRowDrag.dropState = { kind: 'reorder', places: res.places, currencyChanges: res.currencyChanges };
+          skillRowDrag.dropState = {
+            kind: 'reorder',
+            places: res.places,
+            currencyChanges: res.currencyChanges,
+            targetAid,
+            swapKind: res.swapKind,
+          };
+          const previewSwapPlan = { skillMarks: { ...(curPlan.skillMarks || {}) } };
+          planSwapSkillMarks(previewSwapPlan, sAid, targetAid, { upgradeOnly: res.swapKind === 'upgrade_row' });
           viewState.draggingSkill = { aid: null, mode: 'row-swap', tiers: [], sourceRowAid: sAid, dropTargetAid: targetAid };
           setRowGhostLabel(skillRowDrag.ghostEl, tipText);
-          renderWorld(entry, origSim, res.places, origRows, origLayout);
+          renderWorld(entry, origSim, res.places, origRows, origLayout, previewSwapPlan.skillMarks);
           applyWorldTransform();
           lastRenderCtx = { sim: origSim, places: res.places, rows: origRows, layout: origLayout };
         };
@@ -3314,6 +3716,13 @@ export function createAdvancedController({
 
           if (finished.dropState.kind === 'reorder') {
             store.applySkillOrder(curEntry, finished.dropState.currencyChanges);
+            if (finished.dropState.targetAid != null) {
+              const plan = ensureActivePlanForEntry(curEntry);
+              const sw = planSwapSkillMarks(plan, finished.sourceAid, finished.dropState.targetAid, {
+                upgradeOnly: finished.dropState.swapKind === 'upgrade_row',
+              });
+              if (sw.changed) writePlanToBuild(curEntry.build, plan);
+            }
             audio?.playAbilityUpgrade();
             if (onPlanCommitted) onPlanCommitted(curEntry, { rerenderCanvas: false });
             render(curEntry);
@@ -3473,6 +3882,40 @@ export function createAdvancedController({
         return;
       }
 
+      if (ev.target.closest('[data-adv-toggle-core]')) {
+        ev.stopPropagation();
+        if (!editMode || !entry || !lastRenderCtx) return;
+        const sel = viewState.selectedNodes;
+        if (!sel.nodeIds.length) return;
+        let coreCount = 0;
+        for (const nid of sel.nodeIds) {
+          const sn = lastRenderCtx.sim.nodeMap.get(nid);
+          if (sn && sn.core) coreCount++;
+        }
+        const nextCore = coreCount !== sel.nodeIds.length;
+        const res = planSetNodesCore(plan, sel.branchId, sel.nodeIds, nextCore);
+        if (res.changedCount > 0) {
+          if (nextCore) audio?.playQuickbuyAdd();
+          else audio?.playQuickbuyRemove();
+          commitPlanChange(entry, { rerenderCanvas: false });
+        }
+        return;
+      }
+
+      if (ev.target.closest('[data-adv-replace-confirm]')) {
+        ev.stopPropagation();
+        if (!editMode || !entry) return;
+        executeBatchReplace(entry);
+        return;
+      }
+
+      if (ev.target.closest('[data-adv-replace-clear-src]')) {
+        ev.stopPropagation();
+        clearReplaceSourceSelection();
+        updateReplaceBanner();
+        return;
+      }
+
       if (ev.target.closest('[data-adv-replace-cancel]')) {
         ev.stopPropagation();
         clearSelectedNodes();
@@ -3500,6 +3943,7 @@ export function createAdvancedController({
 
       // 处于点选汰换模式时：左键直接点击轴上候选装备完成绑定
       if (viewState.pickingSellForNodeId != null) {
+        if (ev.target.closest('.adv-star-row')) return;
         const pickNodeEl = ev.target.closest('.adv-node[data-node-id]');
         if (pickNodeEl && lastRenderCtx) {
           ev.stopPropagation();
@@ -3633,7 +4077,7 @@ export function createAdvancedController({
 
       // 点击节点卡片：未激活变体/分支 -> 切换激活；激活路径编辑态 -> 单选 / Ctrl多选 / Shift区间选（用于右键替换）
       const nodeEl = ev.target.closest('.adv-node[data-branch-id]');
-      if (nodeEl && lastRenderCtx) {
+      if (nodeEl && !ev.target.closest('.adv-star-row') && lastRenderCtx) {
         const nid = Number(nodeEl.dataset.nodeId);
         const bid = Number(nodeEl.dataset.branchId);
         const eff = resolveEffectiveActivePath(lastRenderCtx.sim, viewState.activeBranchId, viewState.activeVariants);
@@ -3801,7 +4245,146 @@ export function createAdvancedController({
       });
     }
 
-    // 6. 右键交互：点选汰换态优先退出 / 游标菜单 / 技能按钮退点 / 轴上物品移除 / 物品轴与魂魄轴放置进度游标
+    // 5.1 鼠标中键点击物品卡 / 底轨技能格 / 轴上技能图标：快捷切换核心与重点标记
+    viewport.addEventListener('auxclick', (ev) => {
+      if (ev.button !== 1) return;
+      if (viewState.pickingSellForNodeId != null) return;
+
+      const skMarkEl = ev.target.closest('.adv-skill-cell[data-skill-node-aid], .adv-axis-skill[data-skill-node-aid]');
+      if (skMarkEl) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const entry = store.currentEntry();
+        if (!entry || !entry.parsed || !lastRenderCtx) return;
+        if (!store.state.editMode) {
+          showToast('预览模式下不可标记技能升级，请先点击「编辑出装」', 'info');
+          return;
+        }
+        const aid = Number(skMarkEl.dataset.skillNodeAid);
+        const level = Number(skMarkEl.dataset.skillNodeLevel);
+        const grouped = groupSkillPlacements(lastRenderCtx.places);
+        const g = grouped.find((x) => Number(x.aid) === aid && Number(x.level) === level);
+        if (!g) return;
+        const plan = ensureActivePlanForEntry(entry);
+        const souls = PROG_SOULS_NUM[level] ?? 0;
+        if (g.kind === 'unlock') {
+          const res = planToggleSkillTierMark(plan, aid, '解锁');
+          if (res.marked) audio?.playQuickbuyAdd();
+          else audio?.playQuickbuyRemove();
+          commitPlanChange(entry, { rerenderCanvas: false });
+          showCrosshair(sx(souls), souls, null, null, { gold: !!res.marked });
+        } else if (g.upgradeTiers.length === 1) {
+          const hasAny = getMarkedSkillTiers(plan, aid, g.tiers).length > 0;
+          const res = hasAny
+            ? planSetSkillTiersMark(plan, aid, g.tiers, false)
+            : planSetSkillTierMark(plan, aid, g.upgradeTiers[0], true);
+          if (res.marked) audio?.playQuickbuyAdd();
+          else audio?.playQuickbuyRemove();
+          commitPlanChange(entry, { rerenderCanvas: false });
+          showCrosshair(sx(souls), souls, null, null, { gold: !!res.marked });
+        } else if (openCustomContextMenu) {
+          openCustomContextMenu(buildSkillMarkMenuItems(entry, plan, g), ev.clientX, ev.clientY);
+        }
+        return;
+      }
+
+      const nodeEl = ev.target.closest('.adv-node[data-node-id]');
+      if (!nodeEl || ev.target.closest('button, input, .adv-star-row')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const entry = store.currentEntry();
+      if (!entry || !entry.parsed) return;
+      if (!store.state.editMode) {
+        showToast('预览模式下不可标记核心物品，请先点击「编辑出装」', 'info');
+        return;
+      }
+      const plan = ensureActivePlanForEntry(entry);
+      const nid = Number(nodeEl.dataset.nodeId);
+      const bid = Number(nodeEl.dataset.branchId);
+      const sn = lastRenderCtx && lastRenderCtx.sim && lastRenderCtx.sim.nodeMap.get(nid);
+      const eff = lastRenderCtx && lastRenderCtx.sim
+        ? resolveEffectiveActivePath(lastRenderCtx.sim, viewState.activeBranchId, viewState.activeVariants)
+        : null;
+      const isOnActivePath = !!(eff && eff.activeNodeIds.has(nid));
+      const res = planToggleNodeCore(plan, bid, nid);
+      if (!res.ok) return;
+      if (res.core) audio?.playQuickbuyAdd();
+      else audio?.playQuickbuyRemove();
+      if (!isOnActivePath && !res.core && sn && sn.item) {
+        showToast(`已取消「${sn.item.name}」的核心标记`, 'info', 2800);
+      }
+      commitPlanChange(entry, { rerenderCanvas: false });
+      const freshSn = lastRenderCtx && lastRenderCtx.sim && lastRenderCtx.sim.nodeMap.get(nid);
+      if (freshSn) {
+        applyNodeHover(freshSn, { silent: true });
+      }
+    });
+
+    const buildSkillMarkMenuItems = (entry, plan, g) => {
+      if (!g) return [];
+      const aid = Number(g.aid);
+      const markedSet = new Set(getMarkedSkillTiers(plan, aid, g.tiers));
+      const items = [];
+      if (g.kind === 'unlock') {
+        const isOn = markedSet.has('解锁');
+        items.push({
+          label: isOn ? '★ 取消核心标记（解锁）' : '☆ 标记为重点（解锁）',
+          onClick: () => {
+            const res = planToggleSkillTierMark(plan, aid, '解锁');
+            if (!res.ok) return;
+            if (res.marked) audio?.playQuickbuyAdd();
+            else audio?.playQuickbuyRemove();
+            commitPlanChange(entry, { rerenderCanvas: false });
+          },
+        });
+      } else if (g.upgradeTiers.length === 1) {
+        const singleTier = g.upgradeTiers[0];
+        const hasAny = markedSet.size > 0;
+        items.push({
+          label: hasAny ? `★ 取消核心标记（${singleTier}）` : `☆ 标记为重点（${singleTier}）`,
+          onClick: () => {
+            const res = hasAny
+              ? planSetSkillTiersMark(plan, aid, g.tiers, false)
+              : planSetSkillTierMark(plan, aid, singleTier, true);
+            if (!res.ok) return;
+            if (res.marked) audio?.playQuickbuyAdd();
+            else audio?.playQuickbuyRemove();
+            commitPlanChange(entry, { rerenderCanvas: false });
+          },
+        });
+      } else {
+        for (const t of g.upgradeTiers) {
+          const isOn = markedSet.has(t);
+          items.push({
+            label: isOn ? `★ 取消 ${t} 标记` : `☆ 标记 ${t}`,
+            onClick: () => {
+              const res = planToggleSkillTierMark(plan, aid, t);
+              if (!res.ok) return;
+              if (res.marked) audio?.playQuickbuyAdd();
+              else audio?.playQuickbuyRemove();
+              commitPlanChange(entry, { rerenderCanvas: false });
+            },
+          });
+        }
+        items.push({ separator: true });
+        const allMarked = g.upgradeTiers.every((t) => markedSet.has(t));
+        items.push({
+          label: allMarked ? '取消全部标记' : '全部标记',
+          onClick: () => {
+            const res = allMarked
+              ? planSetSkillTiersMark(plan, aid, g.tiers, false)
+              : planSetSkillTiersMark(plan, aid, g.upgradeTiers, true);
+            if (!res.ok) return;
+            if (res.marked) audio?.playQuickbuyAdd();
+            else audio?.playQuickbuyRemove();
+            commitPlanChange(entry, { rerenderCanvas: false });
+          },
+        });
+      }
+      return items;
+    };
+
+    // 6. 右键交互：点选汰换态优先退出 / 游标菜单 / 技能按钮退点 / 轴上物品移除 / 技能格标记 / 物品轴与魂魄轴放置进度游标
     viewport.addEventListener('contextmenu', (ev) => {
       const entry = store.currentEntry();
       if (viewState.pickingSellForNodeId != null) {
@@ -3881,6 +4464,11 @@ export function createAdvancedController({
           showToast(res.reason, 'info');
           return;
         }
+        const nextPlaces = store.computePlacements(entry, store.changesOf(entry.build));
+        const plan = ensureActivePlanForEntry(entry);
+        if (pruneOrphanSkillMarks(plan, nextPlaces).changed) {
+          writePlanToBuild(entry.build, plan);
+        }
         if (onPlanCommitted) onPlanCommitted(entry, { rerenderCanvas: false });
         render(entry);
         refreshSkillBtnTooltip(entry, aid, displayAid);
@@ -3889,6 +4477,11 @@ export function createAdvancedController({
 
       const nodeEl = ev.target.closest('.adv-node[data-node-id]');
       if (nodeEl) {
+        if (ev.target.closest('.adv-star-row')) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
         ev.preventDefault();
         ev.stopPropagation();
         if (!entry || !entry.parsed) return;
@@ -3933,6 +4526,14 @@ export function createAdvancedController({
           return;
         }
         doRemove();
+        return;
+      }
+
+      // 底轨技能升级格右键屏蔽浏览器默认菜单（标记统一改用鼠标中键，避免与物品卡右键删除混淆）
+      const skCellEl = ev.target.closest('.adv-skill-cell[data-skill-node-aid]');
+      if (skCellEl) {
+        ev.preventDefault();
+        ev.stopPropagation();
         return;
       }
 
@@ -4261,11 +4862,25 @@ export function createAdvancedController({
       }
     });
 
-    // 7. 悬停提示与竖向准星联动（物品卡 / 技能点时间快照 / 分支轨迹）
+    // 7. 悬停提示与竖向准星联动（五角星 / 物品卡 / 技能点时间快照 / 分支轨迹）
     viewport.addEventListener('mouseover', (ev) => {
       if ((nodeDrag && nodeDrag.active) || (skillDrag && skillDrag.active) || (skillRowDrag && skillRowDrag.active)) return;
+      const starRowEl = ev.target.closest('.adv-star-row');
+      if (starRowEl && !starRowEl.classList.contains('is-scale-preview') && lastRenderCtx) {
+        const starNodeEl = starRowEl.closest('.adv-node[data-node-id]');
+        if (starNodeEl) {
+          const nid = Number(starNodeEl.dataset.nodeId);
+          if (viewState.hoveredNodeId != null) clearNodeHover();
+          if (viewState.hoveredStarNodeId !== nid) {
+            const sn = lastRenderCtx.sim.nodeMap.get(nid);
+            if (sn) applyStarHover(sn);
+          }
+          return;
+        }
+      }
       const nodeEl = ev.target.closest('.adv-node[data-node-id]');
       if (nodeEl && lastRenderCtx) {
+        if (viewState.hoveredStarNodeId != null) clearStarHover();
         const nid = Number(nodeEl.dataset.nodeId);
         if (viewState.hoveredNodeId !== nid) {
           const sn = lastRenderCtx.sim.nodeMap.get(nid);
@@ -4291,7 +4906,10 @@ export function createAdvancedController({
         const baseAid = Number(skNodeEl.dataset.skillNodeAid);
         const maxLevel = Number(skNodeEl.dataset.skillNodeLevel);
         const souls = PROG_SOULS_NUM[maxLevel] ?? 0;
-        showCrosshair(sx(souls), souls, null);
+        const grouped = groupSkillPlacements(lastRenderCtx.places);
+        const g = grouped.find((x) => Number(x.aid) === baseAid && Number(x.level) === maxLevel);
+        const isMarked = !!(g && getMarkedSkillTiers(curPlan, baseAid, g.tiers).length > 0);
+        showCrosshair(sx(souls), souls, null, null, { gold: isMarked });
         const detail = skillDetailsMap && skillDetailsMap[String(baseAid)];
         if (detail && abilityTooltip) {
           const entry = store.currentEntry();
@@ -4359,9 +4977,17 @@ export function createAdvancedController({
     });
 
     viewport.addEventListener('mouseout', (ev) => {
+      const fromStar = ev.target.closest('.adv-star-row');
+      if (fromStar) {
+        const toStar = ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.adv-star-row');
+        if (toStar !== fromStar) {
+          clearStarHover();
+        }
+      }
       const fromNode = ev.target.closest('.adv-node[data-node-id]');
-      if (fromNode) {
-        const toNode = ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.adv-node[data-node-id]');
+      if (fromNode && !fromStar) {
+        const toStar = ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.adv-star-row');
+        const toNode = !toStar && ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.adv-node[data-node-id]');
         if (!toNode || Number(toNode.dataset.nodeId) !== Number(fromNode.dataset.nodeId)) {
           clearNodeHover();
         }
@@ -4387,6 +5013,11 @@ export function createAdvancedController({
       }
     });
 
+    viewport.addEventListener('mouseleave', () => {
+      if ((nodeDrag && nodeDrag.active) || (skillDrag && skillDrag.active) || (skillRowDrag && skillRowDrag.active)) return;
+      if (viewState.hoveredNodeId != null) clearNodeHover();
+    });
+
     if (typeof ResizeObserver !== 'undefined') {
       const vpResizeObs = new ResizeObserver(() => {
         if (!shellEls || !lastRenderCtx || !lastRenderCtx.layout) return;
@@ -4409,7 +5040,7 @@ export function createAdvancedController({
     const effPath = resolveEffectiveActivePath(sim, viewState.activeBranchId, viewState.activeVariants);
     const lastActiveNode = effPath.effectiveChain.length ? effPath.effectiveChain[effPath.effectiveChain.length - 1] : null;
     const curSlots = lastActiveNode ? lastActiveNode.slotCount : 0;
-    const itemsEmpty = isPlanEmpty(curPlan);
+    const itemsEmpty = isPlanItemsEmpty(curPlan);
 
     const buildCats = entry && entry.build ? store.catsOf(entry.build) : [];
     const hasCacheMods = findAllCacheCategoryIndices(buildCats).some((ci) => store.modsOf(buildCats[ci]).length > 0);
@@ -4467,9 +5098,16 @@ export function createAdvancedController({
     updateScalePopDirection();
   }
 
-  function renderWorld(entry, sim, places, rows, layout) {
+  function renderWorld(entry, sim, places, rows, layout, skillMarksOverride = null) {
     const { world } = shellEls;
     const editMode = !!store.state.editMode;
+    const effSkillMarks = skillMarksOverride != null ? skillMarksOverride : (sim.plan && sim.plan.skillMarks);
+    const markPlanRef = { skillMarks: effSkillMarks || {} };
+    const previewKey = scaleDragPreview ? scaleDragPreview.key : null;
+    const previewShowBoonTicks = previewKey === 'soulsScale' && !viewState.showPriceTicks && !viewState.showBoonTicks;
+    const effShowBoonTicks = viewState.showBoonTicks || previewShowBoonTicks;
+    const effShowAxisSkills = viewState.showAxisSkills || previewKey === 'skillIconScale';
+    const effShowPriceDelta = viewState.showPriceDelta || previewKey === 'priceDeltaScale';
     const uiScale = viewState.uiScale;
     const effSoulsScale = uiScale * viewState.soulsScale;
     const effBoonScale = uiScale * viewState.boonScale;
@@ -4527,7 +5165,7 @@ export function createAdvancedController({
     }
 
     // 恩赐刻度竖线
-    if (viewState.showBoonTicks) {
+    if (effShowBoonTicks) {
       for (let L = 0; L < PROG_SOULS_NUM.length; L++) {
         const s = PROG_SOULS_NUM[L];
         if (priceTickMap.has(s)) continue;
@@ -4547,13 +5185,20 @@ export function createAdvancedController({
       return !!(b && b.mergeAfterNodeId != null);
     });
 
-    // 物品卡片垂线（置于丝带背后；根分支连到魂魄轴，子分支在错层高于横轴时连到所在轨道横线）
+    // 物品卡片垂线（独立 SVG 层置于卡片阴影层之上、魂魄数字与卡片本体之下，确保不受阴影影响；核心垂线后绘以压在普通蓝垂线之上）
+    const stemSvgParts = [`<svg class="adv-svg adv-stems-svg" width="${worldW}" height="${worldH}" viewBox="0 0 ${worldW} ${worldH}">`];
+    const stemNormalParts = [];
+    const stemCoreParts = [];
     for (const pos of nodePosMap.values()) {
       const isAct = effPath.activeNodeIds.has(pos.sn.nodeId);
-      const y2 = pos.laneIdx === 0 ? axisY : pos.railY;
-      const hideAttr = (pos.laneIdx > 0 && pos.bottomY >= pos.railY) ? ' style="display:none"' : '';
-      svgParts.push(`<line class="adv-stem-line${isAct ? ' active-branch' : ''}" data-node-id="${pos.sn.nodeId}" x1="${pos.cx}" y1="${pos.bottomY}" x2="${pos.cx}" y2="${y2}"${hideAttr}/>`);
+      const isCore = !!pos.sn.core;
+      const cls = `adv-stem-line${isAct ? ' active-branch' : ''}${isCore ? ' is-core' : ''}`;
+      const lineSvg = `<line class="${cls}" data-node-id="${pos.sn.nodeId}" x1="${pos.cx}" y1="${pos.bottomY}" x2="${pos.cx}" y2="${axisY}"/>`;
+      if (isCore) stemCoreParts.push(lineSvg);
+      else stemNormalParts.push(lineSvg);
     }
+    stemSvgParts.push(...stemNormalParts, ...stemCoreParts);
+    stemSvgParts.push('</svg>');
 
     // 分支宽丝带大箭头（先算几何并裁剪共用竖线命中区；未启用复合层时将激活分支移至最后绘制，防止低行蓝色竖线被高行灰色竖线盖住）
     for (const br of sim.branches) {
@@ -4624,19 +5269,26 @@ export function createAdvancedController({
       svgParts.push(`<path class="adv-link-arc sell" data-from-node="${sl.soldNodeId}" data-to-node="${sl.buyerNodeId}" d="M ${p1.cx} ${y1} Q ${midX} ${ctrlY} ${p2.cx} ${y2}"/>`);
     }
 
-    // 技能节点向下垂线（从魂魄轴引到对应技能轨行，按同技能同级分组去重绘制）
+    // 技能节点向下垂线（从魂魄轴引到对应技能轨行，按同技能同级分组去重绘制；已标记垂线后绘以压在普通垂线之上）
     const groupedPlaces = groupSkillPlacements(places);
     const aidToRow = new Map();
     rows.forEach((s, rIdx) => aidToRow.set(Number(s.abilityId), rIdx));
+    const skStemNormal = [];
+    const skStemMarked = [];
     for (const g of groupedPlaces) {
       const rIdx = aidToRow.get(Number(g.aid));
       if (rIdx == null) continue;
       const s = PROG_SOULS_NUM[g.level];
       if (s == null) continue;
-      const x = sx(s, originX);
+      const x = Math.round(sx(s, originX));
       const yCell = skillTop + rIdx * skillRowH + skillRowH * 0.5;
-      svgParts.push(`<line class="adv-stem-line skill-stem${g.hasUnlock ? '' : ' up'}" x1="${x}" y1="${axisY}" x2="${x}" y2="${yCell}"/>`);
+      const yCellTop = Math.max(axisY, Math.round(yCell - 18 * uiScale));
+      const isMarked = getMarkedSkillTiers(markPlanRef, g.aid, g.tiers).length > 0;
+      const lineSvg = `<line class="adv-stem-line skill-stem${g.hasUnlock ? '' : ' up'}${isMarked ? ' is-marked' : ''}" x1="${x}" y1="${axisY}" x2="${x}" y2="${yCellTop}"/>`;
+      if (isMarked) skStemMarked.push(lineSvg);
+      else skStemNormal.push(lineSvg);
     }
+    svgParts.push(...skStemNormal, ...skStemMarked);
 
     svgParts.push('</svg>');
 
@@ -4654,7 +5306,7 @@ export function createAdvancedController({
         priceLabels.push({ x: sx(s, originX), hw: (text.length * 5.2 + 10) * effSoulsScale, text, isPrice: true });
       }
     }
-    if (viewState.showBoonTicks) {
+    if (effShowBoonTicks) {
       for (let L = 0; L < PROG_SOULS_NUM.length; L++) {
         const s = PROG_SOULS_NUM[L];
         if (!priceTickMap.has(s)) {
@@ -4744,8 +5396,24 @@ export function createAdvancedController({
     }
 
     // 轴上技能图标（含原版底框、边框及解锁/升级标记，同技能同级合并为单图标，低比例尺下轻微上下错层防叠）
-    if (viewState.showAxisSkills) {
+    if (effShowAxisSkills) {
       const sortedGroups = groupedPlaces.slice().sort((a, b) => a.level - b.level);
+      if (previewKey === 'skillIconScale' && sortedGroups.length === 0 && rows.length > 0) {
+        const sampleSkill = rows[0];
+        const sAid = Number(sampleSkill.abilityId);
+        const sDetail = skillDetailsMap && skillDetailsMap[String(sAid)];
+        const sIcoPath = store.getSkillIcon(sAid) || (sDetail && sDetail.icon);
+        const sFrameFile = sDetail && sDetail.isPassive
+          ? 'assets/ability-ui/frames/ability_frame_passive_0.svg'
+          : 'assets/ability-ui/frames/ability_frame_0.svg';
+        const px = Math.round(scaleDragPreview ? scaleDragPreview.fallbackWx : originX);
+        axisLayerParts.push(`
+          <div class="adv-axis-skill unlock is-scale-preview" style="left:${px}px;top:${Math.round(axisY)}px">
+            <span class="adv-axis-skill-bg" style="-webkit-mask-image:url('${sFrameFile}');mask-image:url('${sFrameFile}')"></span>
+            <span class="adv-axis-skill-border"></span>
+            ${sIcoPath ? `<span class="adv-axis-skill-ico" style="-webkit-mask-image:url('${esc(sIcoPath)}');mask-image:url('${esc(sIcoPath)}')"></span>` : ''}
+          </div>`);
+      }
       let prevSkillX = -Infinity;
       let skillShiftDir = 0;
       const skillGapThreshold = 38 * effSkillIconScale;
@@ -4777,8 +5445,15 @@ export function createAdvancedController({
           && Array.isArray(viewState.draggingSkill.tiers)
           && g.tiers.some((t) => viewState.draggingSkill.tiers.includes(t))
         );
+        const markedTiers = getMarkedSkillTiers(markPlanRef, aid, g.tiers);
+        const isMarked = markedTiers.length > 0;
+        const markHint = isMarked
+          ? (markedTiers.length === g.tiers.length || g.upgradeTiers.length <= 1
+            ? ' · ★ 重点'
+            : ` · ★ 已标 ${markedTiers.join('/')}`)
+          : '';
         axisLayerParts.push(`
-          <div class="adv-axis-skill ${g.kind}${isSkMovable ? ' is-draggable' : ''}${isSkDragSrc ? ' is-drag-source' : ''}" style="left:${x}px;top:${topPx}px" data-skill-node-aid="${aid}" data-skill-node-level="${g.level}" title="${esc(g.tooltipText)}">
+          <div class="adv-axis-skill ${g.kind}${isMarked ? ' is-marked' : ''}${isSkMovable ? ' is-draggable' : ''}${isSkDragSrc ? ' is-drag-source' : ''}" style="left:${x}px;top:${topPx}px" data-skill-node-aid="${aid}" data-skill-node-level="${g.level}" title="${esc(g.tooltipText + markHint)}">
             <span class="adv-axis-skill-bg" style="-webkit-mask-image:url('${frameFile}');mask-image:url('${frameFile}')"></span>
             <span class="adv-axis-skill-border"></span>
             ${icoPath ? `<span class="adv-axis-skill-ico" style="-webkit-mask-image:url('${esc(icoPath)}');mask-image:url('${esc(icoPath)}')"></span>` : ''}
@@ -4795,7 +5470,8 @@ export function createAdvancedController({
       const chipX = isRoot
         ? originX - 16 * uiScale
         : lm.forkX + (lm.ribbon ? lm.ribbon.r * 2 : 60 * uiScale) + 6 * uiScale;
-      const chipY = isRoot ? lm.railY : lm.laneY + 14 * uiScale;
+      const effBranchNameScale = uiScale * viewState.branchNameScale;
+      const chipY = isRoot ? lm.railY : lm.laneY + 14 * effBranchNameScale;
       const isEditing = viewState.editingBranchId === br.id;
       const displayName = getBranchDisplayName(sim.plan, br.id);
       const hasName = !!((br.name && br.name.trim()) || (br.continuationOfId != null && displayName !== '分支'));
@@ -4816,7 +5492,7 @@ export function createAdvancedController({
 
     axisLayerParts.push('</div>');
 
-    world.insertAdjacentHTML('beforeend', svgParts.join('') + axisLayerParts.join(''));
+    world.insertAdjacentHTML('beforeend', svgParts.join('') + stemSvgParts.join('') + axisLayerParts.join(''));
 
     // 仅当存在激活的合并变体时绘制复合高亮丝带（使用原版 #5C7FB3/#243A5E 配色）
     const activeRibbonLayer = world.querySelector('#advActiveRibbonLayer');
@@ -4853,7 +5529,9 @@ export function createAdvancedController({
       }
     }
 
-    // 4. 上半物品节点层（真实卡片 + 4.8k 五角星 + 差价 + 汰换图标 + 轴上点选汰换状态）
+    // 4. 独立卡片投影层（位于物品垂线之下） + 上半物品节点层（真实卡片 + 4.8k 五角星 + 差价 + 汰换图标 + 轴上点选汰换状态）
+    const shadowsLayer = document.createElement('div');
+    shadowsLayer.className = 'adv-shadows-layer';
     const itemsLayer = document.createElement('div');
     itemsLayer.className = 'adv-items-layer';
     let cardSeq = 0;
@@ -4896,10 +5574,26 @@ export function createAdvancedController({
       const isSellCurrent = !!(pickingBuyerSim && pickingBuyerSim.soldNode && pickingBuyerSim.soldNode.nodeId === sn.nodeId);
       const isSellIneligible = !!(pickingBuyerSim && !isSellBuyer && !isSellCandidate);
       const isSelected = hasSel && sel.branchId === sn.branchId && sel.nodeIds.includes(sn.nodeId);
+      const isActivePathNode = effPath.activeNodeIds.has(sn.nodeId);
+      const isCoreNode = !!sn.core;
+
+      const shadowWrap = document.createElement('div');
+      shadowWrap.className = 'adv-node-shadow'
+        + (sn.item && sn.item.isActive ? ' is-active' : '')
+        + (isSellIneligible ? ' is-sell-ineligible' : '');
+      shadowWrap.dataset.nodeId = String(sn.nodeId);
+      shadowWrap.style.left = `${cx}px`;
+      shadowWrap.style.top = `${bottomY}px`;
+      const shadowBox = document.createElement('div');
+      shadowBox.className = 'adv-node-shadow-box';
+      shadowWrap.appendChild(shadowBox);
+      shadowsLayer.appendChild(shadowWrap);
 
       const nodeWrap = document.createElement('div');
       nodeWrap.className = 'adv-node'
         + (editMode ? ' is-draggable' : '')
+        + (isActivePathNode ? ' is-active-path' : '')
+        + (isCoreNode ? ' is-core' : '')
         + (isSelected ? ' is-selected' : '')
         + (isSellBuyer ? ' is-sell-buyer' : '')
         + (isSellCandidate ? ' is-sell-candidate' : '')
@@ -4910,10 +5604,21 @@ export function createAdvancedController({
       nodeWrap.style.left = `${cx}px`;
       nodeWrap.style.top = `${bottomY}px`;
 
-      if (sn.starEvents && sn.starEvents.length) {
+      const hasStars = !!(sn.starEvents && sn.starEvents.length);
+      if (hasStars) {
         const starRow = document.createElement('div');
         starRow.className = 'adv-star-row';
         starRow.innerHTML = sn.starEvents.map((ev) => makeStarSvg(ev.cat, ev.kind)).join('');
+        nodeWrap.appendChild(starRow);
+      } else if (
+        previewKey === 'starScale'
+        && scaleDragPreview
+        && !scaleDragPreview.hasVisibleRealElement
+        && sn.nodeId === scaleDragPreview.anchorNodeId
+      ) {
+        const starRow = document.createElement('div');
+        starRow.className = 'adv-star-row is-scale-preview';
+        starRow.innerHTML = makeStarSvg(sn.item.category, 'gain');
         nodeWrap.appendChild(starRow);
       }
 
@@ -4929,6 +5634,18 @@ export function createAdvancedController({
         chip.title = sn.replaceLabel || '';
         chip.innerHTML = soldItem && soldItem.icon
           ? `<img src="${esc(soldItem.icon)}" alt="${esc(soldItem.name || '')}">`
+          : '<span>⇄</span>';
+        nodeWrap.appendChild(chip);
+      } else if (
+        previewKey === 'sellChipScale'
+        && scaleDragPreview
+        && !scaleDragPreview.hasVisibleRealElement
+        && sn.nodeId === scaleDragPreview.anchorNodeId
+      ) {
+        const chip = document.createElement('div');
+        chip.className = 'adv-sold-chip is-scale-preview';
+        chip.innerHTML = sn.item && sn.item.icon
+          ? `<img src="${esc(sn.item.icon)}" alt="">`
           : '<span>⇄</span>';
         nodeWrap.appendChild(chip);
       }
@@ -4951,10 +5668,35 @@ export function createAdvancedController({
           sellBtn.title = '绑定购买此物品时汰换的旧装备';
           sellBtn.textContent = '⇄';
           nodeWrap.appendChild(sellBtn);
+        } else if (
+          previewKey === 'nodeToolScale'
+          && scaleDragPreview
+          && !scaleDragPreview.hasVisibleRealElement
+          && sn.nodeId === scaleDragPreview.anchorNodeId
+        ) {
+          const sellBtn = document.createElement('span');
+          sellBtn.className = 'adv-node-tool sell is-scale-preview';
+          sellBtn.textContent = '⇄';
+          nodeWrap.appendChild(sellBtn);
+        }
+      } else if (previewKey === 'nodeToolScale') {
+        const forkBtn = document.createElement('span');
+        forkBtn.className = 'adv-node-tool fork is-scale-preview';
+        forkBtn.textContent = '⑂';
+        nodeWrap.appendChild(forkBtn);
+
+        if (
+          (sn.eligibleSellTargets.length > 0 && !sn.soldNode)
+          || (scaleDragPreview && !scaleDragPreview.hasVisibleRealElement && sn.nodeId === scaleDragPreview.anchorNodeId)
+        ) {
+          const sellBtn = document.createElement('span');
+          sellBtn.className = 'adv-node-tool sell is-scale-preview';
+          sellBtn.textContent = '⇄';
+          nodeWrap.appendChild(sellBtn);
         }
       }
 
-      if (viewState.showPriceDelta && sn.discount > 0) {
+      if (effShowPriceDelta && sn.discount > 0) {
         const foot = document.createElement('div');
         foot.className = 'adv-node-foot';
         const diff = document.createElement('span');
@@ -4963,10 +5705,24 @@ export function createAdvancedController({
         diff.title = `升级净差价 +${formatSouls(sn.netUpgradeCost)}`;
         foot.appendChild(diff);
         nodeWrap.appendChild(foot);
+      } else if (
+        previewKey === 'priceDeltaScale'
+        && scaleDragPreview
+        && !scaleDragPreview.hasVisibleRealElement
+        && sn.nodeId === scaleDragPreview.anchorNodeId
+      ) {
+        const foot = document.createElement('div');
+        foot.className = 'adv-node-foot is-scale-preview';
+        const diff = document.createElement('span');
+        diff.className = 'adv-diff-tag';
+        diff.textContent = '+1.6k';
+        foot.appendChild(diff);
+        nodeWrap.appendChild(foot);
       }
 
       itemsLayer.appendChild(nodeWrap);
     }
+    world.appendChild(shadowsLayer);
     world.appendChild(itemsLayer);
     updateReplaceBanner(sim);
 
@@ -5032,12 +5788,19 @@ export function createAdvancedController({
           && Array.isArray(viewState.draggingSkill.tiers)
           && g.tiers.some((t) => viewState.draggingSkill.tiers.includes(t))
         );
-        cell.className = `adv-skill-cell ${g.kind}${isSkMovable ? ' is-draggable' : ''}${isSkDragSrc ? ' is-drag-source' : ''}`;
+        const markedTiers = getMarkedSkillTiers(markPlanRef, aid, g.tiers);
+        const isMarked = markedTiers.length > 0;
+        const markHint = isMarked
+          ? (markedTiers.length === g.tiers.length || g.upgradeTiers.length <= 1
+            ? ' · ★ 重点'
+            : ` · ★ 已标 ${markedTiers.join('/')}`)
+          : '';
+        cell.className = `adv-skill-cell ${g.kind}${isMarked ? ' is-marked' : ''}${isSkMovable ? ' is-draggable' : ''}${isSkDragSrc ? ' is-drag-source' : ''}`;
         cell.style.left = `${x}px`;
         cell.style.top = `${rowY}px`;
         cell.dataset.skillNodeAid = String(aid);
         cell.dataset.skillNodeLevel = String(g.level);
-        cell.title = g.tooltipText;
+        cell.title = g.tooltipText + markHint;
         cell.innerHTML = g.kind === 'unlock'
           ? '<i class="pt-ico"></i>'
           : `<i class="pt-ico"></i><b>${g.totalCost}</b>`;
@@ -5131,10 +5894,15 @@ export function createAdvancedController({
       viewState.prevOriginX = layout.originX;
       applyWorldTransform(layout);
     }
+    applyScaleDragPreviewOverlay(sim, layout);
   }
 
   function clearAdvancedPanelStyle(panelEl) {
+    if (scaleDragPreview && scaleDragPreview.cleanup) {
+      scaleDragPreview.cleanup();
+    }
     setPickingSellNode(null);
+    clearSelectedNodes();
     hideCrosshair();
     if (shellEls && shellEls.vpResizeObs) {
       shellEls.vpResizeObs.disconnect();
@@ -5146,8 +5914,135 @@ export function createAdvancedController({
     lastRenderCtx = null;
   }
 
+  function executeBatchReplace(entry) {
+    if (!entry || !entry.parsed || !entry.build || !store.state.editMode) return false;
+    const sel = viewState.selectedNodes;
+    const srcAids = viewState.replaceSourceAids.slice();
+    if (!sel.nodeIds.length || !srcAids.length) return false;
+
+    const plan = ensureActivePlanForEntry(entry);
+    if (!plan.branches.some((b) => b.id === viewState.activeBranchId)) {
+      viewState.activeBranchId = 1;
+    }
+    viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+    const sellPrioMap = buildSellPriorityMap(entry.build);
+
+    const repRes = planReplaceNodes(
+      plan,
+      sel.branchId,
+      sel.nodeIds,
+      srcAids,
+      itemById,
+      viewState.activeVariants,
+      sellPrioMap,
+    );
+    if (!repRes.ok) {
+      showToast(repRes.message || '无法替换选中物品', 'err', 3800);
+      return false;
+    }
+    const used = store.usedItemMap(entry);
+    for (const aid of repRes.addedAids || []) {
+      if (!used.has(Number(aid))) {
+        const ci = ensureCacheCategory(entry.build);
+        const addRes = store.addModToCategory(entry, ci, aid);
+        if (addRes.ok) used.set(Number(aid), { ci, mi: addRes.mi });
+      }
+    }
+    const firstItem = getItem(itemById, srcAids[0]);
+    const label = srcAids.length === 1 && firstItem
+      ? `已替换为「${firstItem.name}」`
+      : `已批量替换为 ${srcAids.length} 件物品`;
+    clearSelectedNodes();
+    viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
+    audio?.playQuickbuyAdd();
+    commitPlanChange(entry, { rerenderCanvas: true });
+    showToast(repRes.resnapped ? `${label}，并自动重新吸附变体汇入点` : label, 'ok', 2800);
+    return true;
+  }
+
+  function handleSourceItemMultiSelect(entry, item, ev, scopeInfo = null) {
+    if (!item || !entry || !entry.parsed || !entry.build) return false;
+    if (!store.state.editMode || !viewState.selectedNodes.nodeIds.length) return false;
+    if (isItemDisabledForHero && isItemDisabledForHero(entry, item)) {
+      showToast(`当前英雄无法使用「${item.name}」`, 'err');
+      return true;
+    }
+    const aid = Number(item.id);
+    const next = viewState.replaceSourceAids.slice();
+    const isShift = !!(ev && ev.shiftKey);
+    const anchor = viewState.replaceSourceAnchor;
+    let added = false;
+
+    if (
+      isShift
+      && anchor
+      && scopeInfo
+      && scopeInfo.scopeKey
+      && scopeInfo.scopeKey === anchor.scopeKey
+      && Array.isArray(scopeInfo.orderedAids)
+    ) {
+      const aIdx = scopeInfo.orderedAids.indexOf(Number(anchor.aid));
+      const bIdx = scopeInfo.orderedAids.indexOf(aid);
+      if (aIdx >= 0 && bIdx >= 0) {
+        if (aIdx === bIdx) {
+          const exIdx = next.indexOf(aid);
+          if (exIdx >= 0) {
+            next.splice(exIdx, 1);
+            added = false;
+          } else {
+            next.push(aid);
+            added = true;
+          }
+        } else {
+          const lo = Math.min(aIdx, bIdx);
+          const hi = Math.max(aIdx, bIdx);
+          for (let i = lo; i <= hi; i++) {
+            const rangeAid = Number(scopeInfo.orderedAids[i]);
+            if (!Number.isFinite(rangeAid) || rangeAid <= 0) continue;
+            const rangeItem = getItem(itemById, rangeAid);
+            if (!rangeItem || (isItemDisabledForHero && isItemDisabledForHero(entry, rangeItem))) continue;
+            if (!next.includes(rangeAid)) {
+              next.push(rangeAid);
+              added = true;
+            }
+          }
+        }
+        viewState.replaceSourceAnchor = { scopeKey: scopeInfo.scopeKey, aid };
+      } else {
+        const exIdx = next.indexOf(aid);
+        if (exIdx >= 0) {
+          next.splice(exIdx, 1);
+          added = false;
+        } else {
+          next.push(aid);
+          added = true;
+        }
+        viewState.replaceSourceAnchor = { scopeKey: scopeInfo.scopeKey, aid };
+      }
+    } else {
+      const exIdx = next.indexOf(aid);
+      if (exIdx >= 0) {
+        next.splice(exIdx, 1);
+        added = false;
+      } else {
+        next.push(aid);
+        added = true;
+      }
+      viewState.replaceSourceAnchor = (scopeInfo && scopeInfo.scopeKey)
+        ? { scopeKey: scopeInfo.scopeKey, aid }
+        : null;
+    }
+
+    viewState.replaceSourceAids = next;
+    if (added) audio?.playQuickbuyAdd();
+    else audio?.playQuickbuyRemove();
+    if (onReplaceSourceChange) onReplaceSourceChange(next.slice());
+    updateReplaceBanner();
+    return true;
+  }
+
   // 出装页 / 商店页右键卡片：若已加入当前分支路线则仅从轴上移除，否则加入当前激活分支（含自动补前置 & cache 类别维护）
-  function handleSourceItemContextMenu(entry, item, ev) {
+  function handleSourceItemContextMenu(entry, item, ev, scopeInfo = null) {
     if (!item || !entry || !entry.parsed || !entry.build) return false;
     if (!store.state.editMode) {
       showToast('预览模式下不可修改高级路线，请先点击「编辑出装」', 'info');
@@ -5165,8 +6060,11 @@ export function createAdvancedController({
     viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
     const sellPrioMap = buildSellPriorityMap(entry.build);
 
-    // 若已左键选中轴上物品：右键商店/出装物品执行替换（支持多选替换与变体自动重吸附）
+    // 若已左键选中轴上物品：带 Ctrl/Shift 或已有待替换队列时加入/切换多选队列；否则直接单件即时替换
     if (viewState.selectedNodes.nodeIds.length > 0) {
+      if ((ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) || viewState.replaceSourceAids.length > 0) {
+        return handleSourceItemMultiSelect(entry, item, ev, scopeInfo);
+      }
       const sel = viewState.selectedNodes;
       const repRes = planReplaceNodes(
         plan,
@@ -5193,7 +6091,11 @@ export function createAdvancedController({
       viewState.activeVariants = normalizeActiveVariants(plan, viewState.activeVariants);
       audio?.playQuickbuyAdd();
       commitPlanChange(entry, { rerenderCanvas: true });
-      showToast(`已替换为「${item.name}」`, 'ok', 2600);
+      showToast(
+        repRes.resnapped ? `已替换为「${item.name}」，并自动重新吸附变体汇入点` : `已替换为「${item.name}」`,
+        'ok',
+        2600,
+      );
       return true;
     }
 
@@ -5308,13 +6210,37 @@ export function createAdvancedController({
     return collectActiveBranchItemIds(plan, bid);
   }
 
+  function clearSkillMarksForEntry(entry) {
+    if (!entry || !entry.parsed || !entry.build) return false;
+    const plan = (curEntryKey === entry.key) ? curPlan : readPlanFromBuild(entry.build);
+    if (!planClearSkillMarks(plan).changed) return false;
+    writePlanToBuild(entry.build, plan);
+    if (curEntryKey === entry.key) curPlan = plan;
+    return true;
+  }
+
+  function syncSkillMarksAfterOrderChange(entry) {
+    if (!entry || !entry.parsed || !entry.build) return false;
+    const plan = (curEntryKey === entry.key) ? curPlan : readPlanFromBuild(entry.build);
+    const nextPlaces = store.computePlacements(entry, store.changesOf(entry.build));
+    if (!pruneOrphanSkillMarks(plan, nextPlaces).changed) return false;
+    writePlanToBuild(entry.build, plan);
+    if (curEntryKey === entry.key) curPlan = plan;
+    return true;
+  }
+
   return {
     render,
     syncPlanFromEntry,
     clearAdvancedPanelStyle,
     hideCrosshair,
     handleSourceItemContextMenu,
+    handleSourceItemMultiSelect,
+    hasSelectedNodes: () => !!(store.state.editMode && viewState.selectedNodes.nodeIds.length > 0),
+    getReplaceSourceAids: () => viewState.replaceSourceAids.slice(),
     removeAidFromBuildSync,
+    clearSkillMarksForEntry,
+    syncSkillMarksAfterOrderChange,
     getActiveBranchItemIds,
     getPersistedConfig,
     applyPersistedConfig,

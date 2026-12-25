@@ -605,6 +605,7 @@ export function createBuildStore() {
     onlyWithBuilds: true,
     openGroups: {},
     sideCollapsed: false,
+    theme: 'warm',
     inspectorCollapsed: false,
     heroSort: 0,
     buildSort: 0,
@@ -1477,6 +1478,9 @@ export function createBuildStore() {
     if (typeof ui.buildSort === 'number') state.buildSort = Math.max(0, Math.min(3, ui.buildSort));
     state.openGroups = Object.assign({}, ui.openGroups || {});
     state.sideCollapsed = ui.sideCollapsed === true;
+    state.theme = (ui.theme === 'warm' || ui.theme === 'graphite' || ui.theme === 'classic')
+      ? ui.theme
+      : 'warm';
     state.skillDockOpen = false;
     state.audioUi = (ui.audio && typeof ui.audio === 'object' && !Array.isArray(ui.audio))
       ? { ...ui.audio }
@@ -1541,6 +1545,7 @@ export function createBuildStore() {
         buildSort: state.buildSort,
         openGroups: state.openGroups,
         sideCollapsed: state.sideCollapsed,
+        theme: state.theme,
       };
       if (state.audioUi && typeof state.audioUi === 'object') {
         payload.audio = state.audioUi;

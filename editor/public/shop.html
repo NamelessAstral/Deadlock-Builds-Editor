@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Deadlock 高级出装编辑器 - Bili UID 675652</title>
-  <link rel="icon" type="image/png" href="/assets/shop/ui/catalog_shop_tab_icon_builds.png">
+  <link rel="icon" type="image/svg+xml" href="/assets/app-icon.svg">
   <link rel="stylesheet" href="css/shop.css">
   <link rel="stylesheet" href="css/tooltip.css">
   <link rel="stylesheet" href="css/builds.css">
@@ -38,7 +38,7 @@
                   </svg>
                   <svg class="audio-ico audio-ico-off" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                     <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" opacity="0.72"/>
-                    <line x1="2.5" y1="2.5" x2="21.5" y2="21.5" stroke="#1E2430" stroke-width="4.4" stroke-linecap="round"/>
+                    <line x1="2.5" y1="2.5" x2="21.5" y2="21.5" stroke="var(--th-btn-bg, #202632)" stroke-width="4.4" stroke-linecap="round"/>
                     <line x1="2.5" y1="2.5" x2="21.5" y2="21.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
                   </svg>
                 </button>
@@ -53,6 +53,33 @@
                 </svg>
                 <span>GitHub</span>
               </a>
+              <div class="theme-ctrl" id="themeCtrl">
+                <button type="button" class="util-btn theme-btn" id="themeBtn" title="切换界面主题" aria-label="切换界面主题" aria-haspopup="true" aria-expanded="false">
+                  <svg class="theme-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3a9 9 0 0 0 0 18h1.4a2.2 2.2 0 0 0 1.6-3.7 2.2 2.2 0 0 1 1.6-3.7H18a3 3 0 0 0 3-3A7.6 7.6 0 0 0 12 3Z"/>
+                    <circle cx="7.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/>
+                    <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" stroke="none"/>
+                    <circle cx="14.5" cy="7.5" r="1.1" fill="currentColor" stroke="none"/>
+                  </svg>
+                </button>
+                <div class="theme-pop" id="themePop" hidden role="menu" aria-label="选择界面主题">
+                  <button type="button" class="theme-opt" data-theme-choice="warm" role="menuitemradio">
+                    <span class="theme-swatches"><i style="background:#24221E"></i><i style="background:#B8AC99"></i></span>
+                    <span class="theme-opt-label">暖炭墨</span>
+                    <span class="theme-check" aria-hidden="true">✓</span>
+                  </button>
+                  <button type="button" class="theme-opt" data-theme-choice="graphite" role="menuitemradio">
+                    <span class="theme-swatches"><i style="background:#26282C"></i><i style="background:#848C9C"></i></span>
+                    <span class="theme-opt-label">石墨灰</span>
+                    <span class="theme-check" aria-hidden="true">✓</span>
+                  </button>
+                  <button type="button" class="theme-opt" data-theme-choice="classic" role="menuitemradio">
+                    <span class="theme-swatches"><i style="background:#181C24"></i><i style="background:#6C89B2"></i></span>
+                    <span class="theme-opt-label">深海蓝</span>
+                    <span class="theme-check" aria-hidden="true">✓</span>
+                  </button>
+                </div>
+              </div>
               <button type="button" class="util-btn help-btn" id="helpBtn" title="使用说明" aria-label="使用说明">?</button>
             </div>
             <div class="bs-action-row">

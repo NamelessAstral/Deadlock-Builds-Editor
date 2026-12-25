@@ -53,6 +53,28 @@ export function formatSouls(n) {
   return `${k}k`;
 }
 
+export const SKILL_MARK_BITS = Object.freeze({ '解锁': 1, T1: 2, T2: 4, T3: 8 });
+
+function cloneSkillMarks(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const aid = Number(k) >>> 0;
+    if (!Number.isFinite(Number(k)) || aid === 0) continue;
+    const mask = Number(v) & 0x0f;
+    if (mask > 0) out[String(aid)] = mask;
+  }
+  return out;
+}
+
+export function hasSkillMarks(plan) {
+  if (!plan || !plan.skillMarks || typeof plan.skillMarks !== 'object') return false;
+  for (const v of Object.values(plan.skillMarks)) {
+    if ((Number(v) & 0x0f) > 0) return true;
+  }
+  return false;
+}
+
 export function createEmptyPlan() {
   return {
     v: 1,
@@ -69,6 +91,7 @@ export function createEmptyPlan() {
         items: [],
       },
     ],
+    skillMarks: {},
   };
 }
 
@@ -107,19 +130,25 @@ export function clonePlan(plan) {
           sellNodeId: it.sellNodeId == null ? null : Number(it.sellNodeId),
           sellManual: !!(it.sellNodeId != null && it.sellManual),
         };
+        if (it.core) cloned.core = true;
         const ov = cloneSellOverrides(it.sellOverrides);
         if (ov) cloned.sellOverrides = ov;
         return cloned;
       }),
     })),
+    skillMarks: cloneSkillMarks(src.skillMarks),
   };
 }
 
-export function isPlanEmpty(plan) {
+export function isPlanItemsEmpty(plan) {
   if (!plan || !Array.isArray(plan.branches) || !plan.branches.length) return true;
   if (plan.branches.length > 1) return false;
   const root = plan.branches[0];
   return !root || !Array.isArray(root.items) || root.items.length === 0;
+}
+
+export function isPlanEmpty(plan) {
+  return isPlanItemsEmpty(plan) && !hasSkillMarks(plan);
 }
 
 export function collectPlanItemIds(plan) {
@@ -205,9 +234,20 @@ function planUsesVariantFeatures(norm) {
   return false;
 }
 
+function planUsesMarkFeatures(norm) {
+  if (hasSkillMarks(norm)) return true;
+  for (const br of norm.branches) {
+    for (const it of br.items) {
+      if (it.core) return true;
+    }
+  }
+  return false;
+}
+
 function encodeAbe2Bytes(norm) {
   const te = new TextEncoder();
-  const useV3 = planUsesVariantFeatures(norm);
+  const useV4 = planUsesMarkFeatures(norm);
+  const useV3Plus = useV4 || planUsesVariantFeatures(norm);
   const dict = [];
   const dictIdxByAid = new Map();
   const newNodeIdByOld = new Map();
@@ -229,7 +269,7 @@ function encodeAbe2Bytes(norm) {
   });
 
   const out = [];
-  out.push(useV3 ? 3 : 2); // version = 2 (兼容) / 3 (含变体字段)
+  out.push(useV4 ? 4 : (useV3Plus ? 3 : 2)); // version = 2 (兼容) / 3 (含变体字段) / 4 (含核心物品与技能标记)
   writeVarint(out, dict.length);
   for (const aid of dict) {
     out.push(aid & 0xff, (aid >>> 8) & 0xff, (aid >>> 16) & 0xff, (aid >>> 24) & 0xff);
@@ -244,7 +284,7 @@ function encodeAbe2Bytes(norm) {
         : 0;
       writeVarint(out, parentIdx);
       writeVarint(out, forkId);
-      if (useV3) {
+      if (useV3Plus) {
         const mergeId = (br.mergeAfterNodeId != null && newNodeIdByOld.has(br.mergeAfterNodeId))
           ? newNodeIdByOld.get(br.mergeAfterNodeId)
           : 0;
@@ -265,7 +305,7 @@ function encodeAbe2Bytes(norm) {
         ? newNodeIdByOld.get(it.sellNodeId)
         : 0;
       const hasSell = sellId > 0 ? 1 : 0;
-      if (!useV3) {
+      if (!useV3Plus) {
         writeVarint(out, (dIdx << 1) | hasSell);
         if (hasSell) {
           writeVarint(out, (sellId << 1) | (it.sellManual ? 1 : 0));
@@ -289,7 +329,12 @@ function encodeAbe2Bytes(norm) {
           }
         }
         const hasOv = ovEntries.length > 0 ? 2 : 0;
-        writeVarint(out, (dIdx << 2) | hasSell | hasOv);
+        if (useV4) {
+          const isCore = it.core ? 4 : 0;
+          writeVarint(out, (dIdx << 3) | hasSell | hasOv | isCore);
+        } else {
+          writeVarint(out, (dIdx << 2) | hasSell | hasOv);
+        }
         if (hasSell) {
           writeVarint(out, (sellId << 1) | (it.sellManual ? 1 : 0));
         }
@@ -305,13 +350,25 @@ function encodeAbe2Bytes(norm) {
       }
     }
   }
+  if (useV4) {
+    const smEntries = Object.entries(norm.skillMarks || {})
+      .map(([k, v]) => [Number(k) >>> 0, Number(v) & 0x0f])
+      .filter(([aid, mask]) => aid > 0 && mask > 0)
+      .sort((a, b) => a[0] - b[0]);
+    writeVarint(out, smEntries.length);
+    for (const [aid, mask] of smEntries) {
+      out.push(aid & 0xff, (aid >>> 8) & 0xff, (aid >>> 16) & 0xff, (aid >>> 24) & 0xff);
+      writeVarint(out, mask);
+    }
+  }
   return new Uint8Array(out);
 }
 
 function decodeAbe2Bytes(bytes) {
-  if (!bytes || bytes.length < 3 || (bytes[0] !== 2 && bytes[0] !== 3)) return null;
+  if (!bytes || bytes.length < 3 || (bytes[0] !== 2 && bytes[0] !== 3 && bytes[0] !== 4)) return null;
   const ver = bytes[0];
-  const isV3 = ver === 3;
+  const isV3Plus = ver >= 3;
+  const isV4 = ver >= 4;
   const td = new TextDecoder();
   const cursor = { pos: 1 };
   const dictLen = readVarint(bytes, cursor);
@@ -341,7 +398,7 @@ function decodeAbe2Bytes(bytes) {
       parentId = readVarint(bytes, cursor) + 1;
       const rawFork = readVarint(bytes, cursor);
       forkAfterNodeId = rawFork > 0 ? rawFork : null;
-      if (isV3) {
+      if (isV3Plus) {
         const rawMerge = readVarint(bytes, cursor);
         mergeAfterNodeId = rawMerge > 0 ? rawMerge : null;
         const rawCont = readVarint(bytes, cursor);
@@ -357,9 +414,10 @@ function decodeAbe2Bytes(bytes) {
     const items = [];
     for (let j = 0; j < itemCount; j++) {
       const packed = readVarint(bytes, cursor);
-      const dIdx = isV3 ? (packed >>> 2) : (packed >>> 1);
+      const dIdx = isV4 ? (packed >>> 3) : (isV3Plus ? (packed >>> 2) : (packed >>> 1));
       const hasSell = (packed & 1) === 1;
-      const hasOv = isV3 && (packed & 2) === 2;
+      const hasOv = isV3Plus && (packed & 2) === 2;
+      const isCore = isV4 && (packed & 4) === 4;
       const aid = dict[dIdx];
       let sellNodeId = null;
       let sellManual = false;
@@ -387,6 +445,7 @@ function decodeAbe2Bytes(bytes) {
         if (!Object.keys(sellOverrides).length) sellOverrides = null;
       }
       const node = { id: nextId++, aid, sellNodeId, sellManual };
+      if (isCore) node.core = true;
       if (sellOverrides) node.sellOverrides = sellOverrides;
       items.push(node);
     }
@@ -400,7 +459,23 @@ function decodeAbe2Bytes(bytes) {
       items,
     });
   }
-  return normalizePlan({ branches });
+  const skillMarks = {};
+  if (isV4 && cursor.pos < bytes.length) {
+    const smCount = readVarint(bytes, cursor);
+    for (let i = 0; i < smCount; i++) {
+      if (cursor.pos + 4 > bytes.length) throw new Error('skillMarks eof');
+      const aid = (
+        bytes[cursor.pos]
+        | (bytes[cursor.pos + 1] << 8)
+        | (bytes[cursor.pos + 2] << 16)
+        | (bytes[cursor.pos + 3] << 24)
+      ) >>> 0;
+      cursor.pos += 4;
+      const mask = readVarint(bytes, cursor) & 0x0f;
+      if (aid > 0 && mask > 0) skillMarks[String(aid)] = mask;
+    }
+  }
+  return normalizePlan({ branches, skillMarks });
 }
 
 export function encodePlanToDesc(plan, existingDesc = '') {
@@ -412,8 +487,11 @@ export function encodePlanToDesc(plan, existingDesc = '') {
 }
 
 export function normalizePlan(rawPlan) {
+  const skillMarks = cloneSkillMarks(rawPlan && rawPlan.skillMarks);
   if (!rawPlan || !Array.isArray(rawPlan.branches) || !rawPlan.branches.length) {
-    return createEmptyPlan();
+    const empty = createEmptyPlan();
+    empty.skillMarks = skillMarks;
+    return empty;
   }
   const byId = new Map();
   let maxBrId = 1;
@@ -441,6 +519,7 @@ export function normalizePlan(rawPlan) {
       maxNodeId = Math.max(maxNodeId, nid);
       const sellId = it.sellNodeId != null && Number(it.sellNodeId) > 0 ? Number(it.sellNodeId) : null;
       const node = { id: nid, aid, sellNodeId: sellId, sellManual: !!(sellId && it.sellManual) };
+      if (it.core) node.core = true;
       const ov = cloneSellOverrides(it.sellOverrides);
       if (ov) node.sellOverrides = ov;
       items.push(node);
@@ -548,6 +627,7 @@ export function normalizePlan(rawPlan) {
     nextBranchId: Math.max(Number(rawPlan.nextBranchId) || 2, maxBrId + 1),
     nextNodeId: Math.max(Number(rawPlan.nextNodeId) || 1, maxNodeId + 1),
     branches: ordered,
+    skillMarks,
   };
 }
 
@@ -1341,6 +1421,7 @@ export function simulatePlan(plan, itemById, activeVariants = null, sellPriority
       catSpend: { ...nextCatSpend },
       starEvents,
       replaceLabel,
+      core: !!rawNode.core,
       inactiveOnActiveVariant: !!opts.inactiveOnActiveVariant,
       dimmedByVariant: !!opts.dimmedByVariant,
     };
@@ -2519,40 +2600,54 @@ export function planReplaceNodes(
   plan,
   branchId,
   nodeIds,
-  targetAid,
+  targetAidOrAids,
   itemById,
   activeVariants = null,
   sellPriorityByAid = null,
 ) {
-  const aid = Number(targetAid);
-  const item = getItem(itemById, aid);
-  if (!item) return { ok: false, reason: 'unknown_item', message: '未找到装备信息' };
+  const rawTargets = Array.isArray(targetAidOrAids) ? targetAidOrAids : [targetAidOrAids];
+  const uniqueTargetAids = [];
+  const targetAidSet = new Set();
+  for (const raw of rawTargets) {
+    const tAid = Number(raw);
+    if (!Number.isFinite(tAid) || tAid <= 0 || targetAidSet.has(tAid)) continue;
+    if (!getItem(itemById, tAid)) {
+      return { ok: false, reason: 'unknown_item', message: '未找到装备信息' };
+    }
+    targetAidSet.add(tAid);
+    uniqueTargetAids.push(tAid);
+  }
+  if (!uniqueTargetAids.length) {
+    return { ok: false, reason: 'empty_targets', message: '未选择用于替换的新装备' };
+  }
 
   const uniqueIds = [...new Set((nodeIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!uniqueIds.length) return { ok: false, reason: 'empty_selection', message: '未选中要替换的物品' };
   const removeSet = new Set(uniqueIds);
 
-  const cand = clonePlan(plan);
-  const br = cand.branches.find((b) => b.id === Number(branchId));
-  if (!br) return { ok: false, reason: 'unknown_branch', message: '目标分支不存在' };
+  const baseCand = clonePlan(plan);
+  const baseBr = baseCand.branches.find((b) => b.id === Number(branchId));
+  if (!baseBr) return { ok: false, reason: 'unknown_branch', message: '目标分支不存在' };
 
   const selIndices = [];
-  for (let i = 0; i < br.items.length; i++) {
-    if (removeSet.has(br.items[i].id)) selIndices.push(i);
+  for (let i = 0; i < baseBr.items.length; i++) {
+    if (removeSet.has(baseBr.items[i].id)) selIndices.push(i);
   }
   if (selIndices.length !== uniqueIds.length) {
     return { ok: false, reason: 'mixed_branches', message: '只能替换同一段分支内的物品' };
   }
 
+  // 保留当前变体及其轨道，同时保留同轴其他不重叠激活变体，避免 sellOverrides 丢失
+  const checkAv = (baseBr.mergeAfterNodeId != null || baseBr.continuationOfId != null)
+    ? activateVariantChoice(baseCand, activeVariants, baseBr.id).activeVariants
+    : normalizeActiveVariants(baseCand, activeVariants);
+
   // 检查被移除的物品是否被非选中下游节点作为前置占用
-  const checkAv = br.mergeAfterNodeId != null
-    ? new Set(getTrackBranchIds(cand, br.id))
-    : activeVariants;
-  const simBefore = simulatePlan(cand, itemById, checkAv, sellPriorityByAid);
+  const simBefore = simulatePlan(baseCand, itemById, checkAv, sellPriorityByAid);
   for (const bSim of simBefore.branches) {
     for (const sn of bSim.nodes) {
       if (removeSet.has(sn.nodeId)) continue;
-      const usedRemoved = sn.consumedNodes.find((c) => removeSet.has(c.nodeId) && Number(c.aid) !== aid);
+      const usedRemoved = sn.consumedNodes.find((c) => removeSet.has(c.nodeId) && !targetAidSet.has(Number(c.aid)));
       if (usedRemoved) {
         return {
           ok: false,
@@ -2563,98 +2658,325 @@ export function planReplaceNodes(
     }
   }
 
-  const leftmostIdx = selIndices[0];
-  const prevNodeId = leftmostIdx > 0 ? br.items[leftmostIdx - 1].id : null;
-  for (const child of cand.branches) {
-    if (child.parentId === br.id && child.forkAfterNodeId != null && removeSet.has(child.forkAfterNodeId)) {
-      child.forkAfterNodeId = prevNodeId;
+  // 提取被替换节点的有效出向汰换包与入向汰换引用
+  const removedNodes = selIndices.map((idx) => baseBr.items[idx]);
+  const sellPackets = [];
+  for (let pos = 0; pos < removedNodes.length; pos++) {
+    const rn = removedNodes[pos];
+    const directSell = (rn.sellNodeId != null && !removeSet.has(rn.sellNodeId))
+      ? { sellNodeId: Number(rn.sellNodeId), sellManual: !!rn.sellManual }
+      : null;
+    let overrides = null;
+    if (rn.sellOverrides && typeof rn.sellOverrides === 'object') {
+      const ovEntries = {};
+      for (const [k, v] of Object.entries(rn.sellOverrides)) {
+        if (!v || v.sellNodeId == null || removeSet.has(Number(v.sellNodeId))) continue;
+        ovEntries[k] = { sellNodeId: Number(v.sellNodeId), sellManual: !!v.sellManual };
+      }
+      if (Object.keys(ovEntries).length) overrides = ovEntries;
+    }
+    if (directSell || overrides) {
+      sellPackets.push({ origPosInSel: pos, directSell, overrides });
     }
   }
 
-  // 移除选中节点
-  const kept = [];
-  for (const it of br.items) {
-    if (!removeSet.has(it.id)) kept.push(it);
-  }
-  br.items = kept;
-
-  // 计算插入前置与目标物品（仅补当前位置之前缺失的前置）
-  const simMid = simulatePlan(cand, itemById, checkAv, sellPriorityByAid);
-  let seenBefore = new Set();
-  if (leftmostIdx > 0 && br.items[leftmostIdx - 1] && simMid.afterNodeStates.has(br.items[leftmostIdx - 1].id)) {
-    seenBefore = new Set(simMid.afterNodeStates.get(br.items[leftmostIdx - 1].id).seenOnPath);
-  } else if (simMid.branchEntryStates.has(br.id)) {
-    seenBefore = new Set(simMid.branchEntryStates.get(br.id).seenOnPath);
-  }
-  const seenAfter = new Set(seenBefore);
-  for (let i = leftmostIdx; i < br.items.length; i++) seenAfter.add(Number(br.items[i].aid));
-  if (seenBefore.has(aid) || seenAfter.has(aid)) {
-    return { ok: false, reason: 'duplicate_on_path', message: `「${item.name}」已在当前分支路线上` };
-  }
-
-  const toInsert = [];
-  collectMissingPrereqs(aid, new Set(seenBefore), itemById, toInsert);
-  toInsert.push(aid);
-
-  const insertedNodes = toInsert.map((insAid) => ({
-    id: cand.nextNodeId++,
-    aid: insAid,
-    sellNodeId: null,
-    sellManual: false,
-  }));
-  br.items.splice(leftmostIdx, 0, ...insertedNodes);
-
-  // 若替换影响了某个原轴合并区间的结束节点，先把 mergeAfterNodeId 保持在区间内末尾节点上
-  if (br.mergeAfterNodeId == null) {
-    for (const child of cand.branches) {
-      if (child.parentId === br.id && child.mergeAfterNodeId != null && removeSet.has(child.mergeAfterNodeId)) {
-        const lastIns = insertedNodes[insertedNodes.length - 1];
-        child.mergeAfterNodeId = lastIns ? lastIns.id : prevNodeId;
+  let hasIncomingSellRefs = false;
+  for (const b of baseCand.branches) {
+    for (const it of b.items) {
+      if (removeSet.has(it.id)) continue;
+      if (it.sellNodeId != null && removeSet.has(it.sellNodeId)) {
+        hasIncomingSellRefs = true;
+      }
+      if (it.sellOverrides && typeof it.sellOverrides === 'object') {
+        for (const v of Object.values(it.sellOverrides)) {
+          if (v && v.sellNodeId != null && removeSet.has(Number(v.sellNodeId))) {
+            hasIncomingSellRefs = true;
+          }
+        }
       }
     }
   }
 
-  const invCheck = validatePlanInvariants(cand, itemById);
-  if (!invCheck.ok) return invCheck;
+  const leftmostIdx = selIndices[0];
+  const prevNodeId = leftmostIdx > 0 ? baseBr.items[leftmostIdx - 1].id : null;
+  const keptBase = baseBr.items.filter((it) => !removeSet.has(it.id));
+  baseBr.items = keptBase;
 
-  // 若当前是被汇入变体或替换落在原轴变体区间内，要求替换后变体依然满足汇入条件（允许自动重吸附）
-  const wasMerged = br.mergeAfterNodeId != null;
-  const affectedParentId = wasMerged ? br.parentId : br.id;
-  const hadVariantsBefore = (plan.branches || []).some((b) => b.parentId === affectedParentId && b.mergeAfterNodeId != null);
-  if (wasMerged || hadVariantsBefore) {
-    const rec = reconcileMergedVariantsAfterEdit(cand, affectedParentId, itemById, checkAv, sellPriorityByAid);
-    if (wasMerged && rec.unmergedIds.includes(br.id)) {
-      return {
-        ok: false,
-        reason: 'breaks_variant',
-        message: '替换后变体总价无法与原轴上的任何节点对齐，已取消替换（可先取消汇入）',
-      };
+  // 计算插入位置之前/之后的既有装备，逐项拦截重复并按序生成补前置序列
+  const simMid = simulatePlan(baseCand, itemById, checkAv, sellPriorityByAid);
+  let seenBefore = new Set();
+  if (leftmostIdx > 0 && baseBr.items[leftmostIdx - 1] && simMid.afterNodeStates.has(baseBr.items[leftmostIdx - 1].id)) {
+    seenBefore = new Set(simMid.afterNodeStates.get(baseBr.items[leftmostIdx - 1].id).seenOnPath);
+  } else if (simMid.branchEntryStates.has(baseBr.id)) {
+    seenBefore = new Set(simMid.branchEntryStates.get(baseBr.id).seenOnPath);
+  }
+  const seenAfter = new Set(seenBefore);
+  for (let i = leftmostIdx; i < baseBr.items.length; i++) seenAfter.add(Number(baseBr.items[i].aid));
+  for (const tAid of uniqueTargetAids) {
+    if (seenBefore.has(tAid) || seenAfter.has(tAid)) {
+      const dupItem = getItem(itemById, tAid);
+      return { ok: false, reason: 'duplicate_on_path', message: `「${dupItem.name}」已在当前分支路线上` };
     }
-    if (!wasMerged && rec.unmergedIds.length > 0) {
-      // 检查是否是因为替换了变体覆盖区间内的节点导致原变体失效
-      const touchedVariant = (plan.branches || []).some((v) => {
-        if (!rec.unmergedIds.includes(v.id)) return false;
-        const sp = getMergedVariantSpan(plan, v);
-        return sp && selIndices.some((si) => si >= sp.startIdx && si <= sp.endIdx);
-      });
-      if (touchedVariant) {
+  }
+
+  const batchSeen = new Set(seenBefore);
+  const toInsert = [];
+  const targetInsertedIndices = [];
+  for (const tAid of uniqueTargetAids) {
+    if (batchSeen.has(tAid)) {
+      const existingIdx = toInsert.indexOf(tAid);
+      if (existingIdx >= 0) targetInsertedIndices.push(existingIdx);
+      continue;
+    }
+    collectMissingPrereqs(tAid, batchSeen, itemById, toInsert);
+    batchSeen.add(tAid);
+    targetInsertedIndices.push(toInsert.length);
+    toInsert.push(tAid);
+  }
+
+  // 计算从 hostIdx 起（含自身及后续新增节点）会消费的组件 aid，避免继承的汰换误卖本批前置
+  const futureCompAidsByIdx = toInsert.map((_, startIdx) => {
+    const compSet = new Set();
+    for (let j = startIdx; j < toInsert.length; j++) {
+      const it = getItem(itemById, toInsert[j]);
+      for (const c of (it && it.components) || []) {
+        compSet.add(Number(c.id));
+      }
+    }
+    return compSet;
+  });
+
+  const buildCandidateOrder = (pkt, strategy, insertedLen, insertedNodes, cand) => {
+    const order = [];
+    const pushUnique = (idx) => {
+      if (idx >= 0 && idx < insertedLen && !order.includes(idx)) order.push(idx);
+    };
+    if (strategy === 'earliest') {
+      for (let i = 0; i < insertedLen; i++) pushUnique(i);
+      return order;
+    }
+    // 'positional'
+    if (removedNodes.length === insertedLen) {
+      pushUnique(pkt.origPosInSel);
+    } else if (removedNodes.length === 1 && targetInsertedIndices.length === 1 && insertedLen > 1) {
+      // 单换单但自动补了前置：检查首节点是否强制汰换，或所卖物品价值超过净升级差价，若是优先挂到首节点避免 xSouls 虚高或双重汰换
+      let preferFirst = false;
+      const simCheck = simulatePlan(cand, itemById, checkAv, sellPriorityByAid);
+      const firstSn = simCheck.nodeMap.get(insertedNodes[0].id);
+      if (firstSn && firstSn.mandatorySell) {
+        preferFirst = true;
+      } else if (pkt.directSell) {
+        const soldSn = simCheck.nodeMap.get(pkt.directSell.sellNodeId);
+        const soldCost = Number(soldSn && soldSn.item && soldSn.item.cost) || 0;
+        const targetItem = getItem(itemById, toInsert[insertedLen - 1]);
+        const prereqItem = getItem(itemById, toInsert[0]);
+        const targetNet = (Number(targetItem && targetItem.cost) || 0) - (Number(prereqItem && prereqItem.cost) || 0);
+        if (soldCost > Math.max(0, targetNet)) preferFirst = true;
+      }
+      pushUnique(preferFirst ? 0 : insertedLen - 1);
+    } else if (removedNodes.length === 1 && insertedLen > 1) {
+      pushUnique(0);
+    } else {
+      const mapped = Math.min(insertedLen - 1, Math.floor((pkt.origPosInSel * insertedLen) / removedNodes.length));
+      pushUnique(mapped);
+    }
+    for (let i = 0; i < insertedLen; i++) pushUnique(i);
+    return order;
+  };
+
+  const tryApplyReplacement = (sellStrategy) => {
+    const cand = clonePlan(plan);
+    const br = cand.branches.find((b) => b.id === Number(branchId));
+    for (const child of cand.branches) {
+      if (child.parentId === br.id && child.forkAfterNodeId != null && removeSet.has(child.forkAfterNodeId)) {
+        child.forkAfterNodeId = prevNodeId;
+      }
+    }
+
+    br.items = br.items.filter((it) => !removeSet.has(it.id));
+    const insertedNodes = toInsert.map((insAid) => ({
+      id: cand.nextNodeId++,
+      aid: insAid,
+      sellNodeId: null,
+      sellManual: false,
+    }));
+    br.items.splice(leftmostIdx, 0, ...insertedNodes);
+
+    // 若替换影响了原轴合并区间的结束节点，先把 mergeAfterNodeId 保持在区间内末尾节点上
+    if (br.mergeAfterNodeId == null) {
+      for (const child of cand.branches) {
+        if (child.parentId === br.id && child.mergeAfterNodeId != null && removeSet.has(child.mergeAfterNodeId)) {
+          const lastIns = insertedNodes[insertedNodes.length - 1];
+          child.mergeAfterNodeId = lastIns ? lastIns.id : prevNodeId;
+        }
+      }
+    }
+
+    // 处理入向汰换引用：1 对 1（目标数 === 被移除数）且非 'none' 时重定向到新节点，否则清理悬空指向
+    const incomingMap = new Map();
+    if (sellStrategy !== 'none' && removedNodes.length === targetInsertedIndices.length) {
+      for (let i = 0; i < removedNodes.length; i++) {
+        incomingMap.set(removedNodes[i].id, insertedNodes[targetInsertedIndices[i]].id);
+      }
+    }
+    for (const b of cand.branches) {
+      for (const it of b.items) {
+        if (it.sellNodeId != null && removeSet.has(it.sellNodeId)) {
+          if (incomingMap.has(it.sellNodeId)) {
+            it.sellNodeId = incomingMap.get(it.sellNodeId);
+          } else {
+            it.sellNodeId = null;
+            it.sellManual = false;
+          }
+        }
+        if (it.sellOverrides && typeof it.sellOverrides === 'object') {
+          for (const [k, v] of Object.entries(it.sellOverrides)) {
+            if (!v || v.sellNodeId == null || !removeSet.has(Number(v.sellNodeId))) continue;
+            if (incomingMap.has(Number(v.sellNodeId))) {
+              it.sellOverrides[k] = {
+                sellNodeId: incomingMap.get(Number(v.sellNodeId)),
+                sellManual: !!v.sellManual,
+              };
+            } else {
+              delete it.sellOverrides[k];
+            }
+          }
+          if (!Object.keys(it.sellOverrides).length) delete it.sellOverrides;
+        }
+      }
+    }
+
+    // 继承出向汰换关系
+    let inheritedSellCount = 0;
+    if (sellStrategy !== 'none' && sellPackets.length > 0) {
+      const usedHostIndices = new Set();
+      const simInserted = simulatePlan(cand, itemById, checkAv, sellPriorityByAid);
+      const sellTargetAidCache = new Map();
+      const getAidOfNode = (nid) => {
+        if (sellTargetAidCache.has(nid)) return sellTargetAidCache.get(nid);
+        const sn = simInserted.nodeMap.get(nid);
+        const foundAid = sn ? Number(sn.aid) : null;
+        sellTargetAidCache.set(nid, foundAid);
+        return foundAid;
+      };
+
+      for (const pkt of sellPackets) {
+        const order = buildCandidateOrder(pkt, sellStrategy, insertedNodes.length, insertedNodes, cand);
+        const checkDirect = (hostIdx) => {
+          if (!pkt.directSell) return true;
+          const host = insertedNodes[hostIdx];
+          const hostSn = simInserted.nodeMap.get(host.id);
+          if (!hostSn) return false;
+          const targetId = pkt.directSell.sellNodeId;
+          const targetAid = getAidOfNode(targetId);
+          if (targetAid != null && futureCompAidsByIdx[hostIdx].has(targetAid)) return false;
+          return hostSn.eligibleSellTargets.some((t) => t.nodeId === targetId);
+        };
+        const checkOverrides = (hostIdx) => {
+          if (!pkt.overrides) return {};
+          const host = insertedNodes[hostIdx];
+          const valid = {};
+          for (const [ovKey, ovVal] of Object.entries(pkt.overrides)) {
+            const ovSellId = Number(ovVal.sellNodeId);
+            const ovAid = getAidOfNode(ovSellId);
+            if (ovAid != null && futureCompAidsByIdx[hostIdx].has(ovAid)) continue;
+            const ovIds = ovKey.split(',').map(Number).filter((bid) => Number.isInteger(bid) && bid > 0);
+            const simOv = simulatePlan(cand, itemById, new Set(ovIds), sellPriorityByAid);
+            const hostSnOv = simOv.nodeMap.get(host.id);
+            if (hostSnOv && hostSnOv.eligibleSellTargets.some((t) => t.nodeId === ovSellId)) {
+              valid[ovKey] = { sellNodeId: ovSellId, sellManual: !!ovVal.sellManual };
+            }
+          }
+          return valid;
+        };
+
+        for (const hostIdx of order) {
+          if (usedHostIndices.has(hostIdx)) continue;
+          const directOk = pkt.directSell ? checkDirect(hostIdx) : false;
+          const validOverrides = pkt.overrides ? checkOverrides(hostIdx) : {};
+          const hasOv = Object.keys(validOverrides).length > 0;
+          if (!directOk && !hasOv) continue;
+          const host = insertedNodes[hostIdx];
+          if (directOk) {
+            host.sellNodeId = pkt.directSell.sellNodeId;
+            host.sellManual = !!pkt.directSell.sellManual;
+            inheritedSellCount++;
+          }
+          if (hasOv) {
+            host.sellOverrides = validOverrides;
+            inheritedSellCount++;
+          }
+          usedHostIndices.add(hostIdx);
+          break;
+        }
+      }
+    }
+
+    const invCheck = validatePlanInvariants(cand, itemById);
+    if (!invCheck.ok) return invCheck;
+
+    // 必须先结算继承汰换与 12 格强制自动汰换，再判断变体总价是否对齐原轴！
+    reconcileAutoSells(cand, itemById, sellPriorityByAid, checkAv);
+
+    let resnapped = false;
+    const wasMerged = br.mergeAfterNodeId != null;
+    const affectedParentId = wasMerged ? br.parentId : br.id;
+    const hadVariantsBefore = (plan.branches || []).some((b) => b.parentId === affectedParentId && b.mergeAfterNodeId != null);
+    if (wasMerged || hadVariantsBefore) {
+      const rec = reconcileMergedVariantsAfterEdit(cand, affectedParentId, itemById, checkAv, sellPriorityByAid);
+      if (wasMerged && rec.unmergedIds.includes(br.id)) {
         return {
           ok: false,
           reason: 'breaks_variant',
-          message: '替换后无法维持原轴变体的总价对齐条件，已取消替换',
+          message: '替换后变体总价无法与原轴上的任何节点对齐，已取消替换（可先取消汇入）',
         };
       }
+      if (!wasMerged && rec.unmergedIds.length > 0) {
+        const touchedVariant = (plan.branches || []).some((v) => {
+          if (!rec.unmergedIds.includes(v.id)) return false;
+          const sp = getMergedVariantSpan(plan, v);
+          return sp && selIndices.some((si) => si >= sp.startIdx && si <= sp.endIdx);
+        });
+        if (touchedVariant) {
+          return {
+            ok: false,
+            reason: 'breaks_variant',
+            message: '替换后无法维持原轴变体的总价对齐条件，已取消替换',
+          };
+        }
+      }
+      resnapped = rec.resnappedIds.length > 0;
     }
-  }
 
-  reconcileAutoSells(cand, itemById, sellPriorityByAid, activeVariants);
-  plan.branches = cand.branches;
-  plan.nextBranchId = cand.nextBranchId;
-  plan.nextNodeId = cand.nextNodeId;
+    reconcileAutoSells(cand, itemById, sellPriorityByAid, activeVariants);
+    return {
+      ok: true,
+      cand,
+      insertedNodes,
+      addedAids: insertedNodes.map((n) => n.aid),
+      resnapped,
+      inheritedSellCount,
+    };
+  };
+
+  let result = tryApplyReplacement('positional');
+  if (!result.ok && result.reason === 'breaks_variant' && sellPackets.length > 0 && toInsert.length > 1) {
+    result = tryApplyReplacement('earliest');
+  }
+  if (!result.ok && result.reason === 'breaks_variant' && (sellPackets.length > 0 || hasIncomingSellRefs)) {
+    result = tryApplyReplacement('none');
+  }
+  if (!result.ok) return result;
+
+  plan.branches = result.cand.branches;
+  plan.nextBranchId = result.cand.nextBranchId;
+  plan.nextNodeId = result.cand.nextNodeId;
   return {
     ok: true,
-    insertedNodes,
-    addedAids: insertedNodes.map((n) => n.aid),
+    insertedNodes: result.insertedNodes,
+    addedAids: result.addedAids,
+    resnapped: result.resnapped,
+    inheritedSellCount: result.inheritedSellCount,
   };
 }
 
@@ -2881,6 +3203,201 @@ export function planClearItems(plan) {
     root.name = '';
   }
   plan.branches = root ? [root] : createEmptyPlan().branches;
+  if (!plan.skillMarks || typeof plan.skillMarks !== 'object') {
+    plan.skillMarks = {};
+  }
+}
+
+export function planSetNodesCore(plan, branchId, nodeIds, isCore) {
+  if (!plan || !Array.isArray(plan.branches)) {
+    return { ok: false, changedCount: 0, isCore: !!isCore };
+  }
+  const targetIds = new Set((nodeIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0));
+  if (!targetIds.size) {
+    return { ok: false, changedCount: 0, isCore: !!isCore };
+  }
+  const next = !!isCore;
+  const bid = branchId == null ? null : Number(branchId);
+  let changedCount = 0;
+  for (const br of plan.branches) {
+    if (bid != null && br.id !== bid) continue;
+    for (const it of br.items || []) {
+      if (!targetIds.has(Number(it.id))) continue;
+      const cur = !!it.core;
+      if (cur !== next) {
+        if (next) it.core = true;
+        else delete it.core;
+        changedCount++;
+      }
+    }
+  }
+  return { ok: true, changedCount, isCore: next };
+}
+
+export function planToggleNodeCore(plan, branchId, nodeId) {
+  if (!plan || !Array.isArray(plan.branches)) {
+    return { ok: false, nodeId: Number(nodeId), core: false };
+  }
+  const bid = branchId == null ? null : Number(branchId);
+  const nid = Number(nodeId);
+  for (const br of plan.branches) {
+    if (bid != null && br.id !== bid) continue;
+    const it = (br.items || []).find((x) => Number(x.id) === nid);
+    if (!it) continue;
+    const next = !it.core;
+    if (next) it.core = true;
+    else delete it.core;
+    return { ok: true, nodeId: nid, core: next };
+  }
+  return { ok: false, nodeId: nid, core: false };
+}
+
+function ensureSkillMarksObj(plan) {
+  if (!plan.skillMarks || typeof plan.skillMarks !== 'object' || Array.isArray(plan.skillMarks)) {
+    plan.skillMarks = {};
+  }
+  return plan.skillMarks;
+}
+
+export function isSkillTierMarked(plan, abilityId, tier) {
+  const bit = SKILL_MARK_BITS[tier] || 0;
+  if (!bit || !plan || !plan.skillMarks) return false;
+  const aid = Number(abilityId) >>> 0;
+  if (!aid) return false;
+  return ((Number(plan.skillMarks[String(aid)]) || 0) & bit) !== 0;
+}
+
+export function getMarkedSkillTiers(plan, abilityId, tiers) {
+  if (!plan || !plan.skillMarks || !Array.isArray(tiers)) return [];
+  const aid = Number(abilityId) >>> 0;
+  if (!aid) return [];
+  const mask = Number(plan.skillMarks[String(aid)]) || 0;
+  if (!mask) return [];
+  return tiers.filter((t) => {
+    const bit = SKILL_MARK_BITS[t] || 0;
+    return bit > 0 && (mask & bit) !== 0;
+  });
+}
+
+export function planSetSkillTierMark(plan, abilityId, tier, marked) {
+  const bit = SKILL_MARK_BITS[tier] || 0;
+  const aid = Number(abilityId) >>> 0;
+  if (!plan || !bit || !aid) return { ok: false, changed: false, marked: false };
+  const sm = ensureSkillMarksObj(plan);
+  const key = String(aid);
+  const prev = (Number(sm[key]) || 0) & 0x0f;
+  const next = marked ? (prev | bit) : (prev & ~bit);
+  if (next > 0) sm[key] = next;
+  else delete sm[key];
+  return { ok: true, changed: next !== prev, marked: (next & bit) !== 0 };
+}
+
+export function planToggleSkillTierMark(plan, abilityId, tier) {
+  const cur = isSkillTierMarked(plan, abilityId, tier);
+  return planSetSkillTierMark(plan, abilityId, tier, !cur);
+}
+
+export function planSetSkillTiersMark(plan, abilityId, tiers, marked) {
+  const aid = Number(abilityId) >>> 0;
+  if (!plan || !aid || !Array.isArray(tiers)) return { ok: false, changed: false, marked: !!marked };
+  let bits = 0;
+  for (const t of tiers) bits |= (SKILL_MARK_BITS[t] || 0);
+  if (!bits) return { ok: false, changed: false, marked: !!marked };
+  const sm = ensureSkillMarksObj(plan);
+  const key = String(aid);
+  const prev = (Number(sm[key]) || 0) & 0x0f;
+  const next = marked ? (prev | bits) : (prev & ~bits);
+  if (next > 0) sm[key] = next;
+  else delete sm[key];
+  return { ok: true, changed: next !== prev, marked: !!marked };
+}
+
+export function planClearSkillMarks(plan) {
+  if (!plan) return { changed: false };
+  const had = hasSkillMarks(plan);
+  plan.skillMarks = {};
+  return { changed: had };
+}
+
+export function planSwapSkillMarks(plan, aidA, aidB, { upgradeOnly = false } = {}) {
+  const a = Number(aidA) >>> 0;
+  const b = Number(aidB) >>> 0;
+  if (!plan || !a || !b || a === b) return { changed: false };
+  const sm = ensureSkillMarksObj(plan);
+  const keyA = String(a);
+  const keyB = String(b);
+  const prevA = (Number(sm[keyA]) || 0) & 0x0f;
+  const prevB = (Number(sm[keyB]) || 0) & 0x0f;
+  let nextA;
+  let nextB;
+  if (upgradeOnly) {
+    const upMask = 2 | 4 | 8;
+    const unMask = 1;
+    nextA = (prevA & unMask) | (prevB & upMask);
+    nextB = (prevB & unMask) | (prevA & upMask);
+  } else {
+    nextA = prevB;
+    nextB = prevA;
+  }
+  if (nextA > 0) sm[keyA] = nextA;
+  else delete sm[keyA];
+  if (nextB > 0) sm[keyB] = nextB;
+  else delete sm[keyB];
+  return { changed: nextA !== prevA || nextB !== prevB };
+}
+
+export function planTransferSkillMarks(plan, sourceAid, targetAid, tierNums) {
+  const src = Number(sourceAid) >>> 0;
+  const dst = Number(targetAid) >>> 0;
+  if (!plan || !src || !dst || src === dst || !Array.isArray(tierNums)) return { changed: false };
+  let moveBits = 0;
+  for (const n of tierNums) {
+    const bit = SKILL_MARK_BITS[`T${Number(n)}`] || 0;
+    moveBits |= bit;
+  }
+  if (!moveBits) return { changed: false };
+  const sm = ensureSkillMarksObj(plan);
+  const keyS = String(src);
+  const keyD = String(dst);
+  const prevS = (Number(sm[keyS]) || 0) & 0x0f;
+  const prevD = (Number(sm[keyD]) || 0) & 0x0f;
+  const moved = prevS & moveBits;
+  const nextS = prevS & ~moveBits;
+  const nextD = prevD | moved;
+  if (nextS > 0) sm[keyS] = nextS;
+  else delete sm[keyS];
+  if (nextD > 0) sm[keyD] = nextD;
+  else delete sm[keyD];
+  return { changed: nextS !== prevS || nextD !== prevD };
+}
+
+export function pruneOrphanSkillMarks(plan, places) {
+  if (!plan || !plan.skillMarks || typeof plan.skillMarks !== 'object') {
+    return { changed: false };
+  }
+  const allowedByAid = new Map();
+  for (const p of places || []) {
+    const aid = Number(p && p.aid) >>> 0;
+    const bit = SKILL_MARK_BITS[p && p.tier] || 0;
+    if (!aid || !bit) continue;
+    allowedByAid.set(aid, (allowedByAid.get(aid) || 0) | bit);
+  }
+  let changed = false;
+  const next = {};
+  for (const [k, v] of Object.entries(plan.skillMarks)) {
+    const aid = Number(k) >>> 0;
+    const prevMask = Number(v) & 0x0f;
+    if (!aid || !prevMask) {
+      changed = true;
+      continue;
+    }
+    const allowed = allowedByAid.get(aid) || 0;
+    const nextMask = prevMask & allowed;
+    if (nextMask !== prevMask) changed = true;
+    if (nextMask > 0) next[String(aid)] = nextMask;
+  }
+  if (changed) plan.skillMarks = next;
+  return { changed };
 }
 
 export function getSkillStateAtLevel(places, abilityId, maxLevel) {

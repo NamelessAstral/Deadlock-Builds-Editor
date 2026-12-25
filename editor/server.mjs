@@ -196,6 +196,7 @@ const ADVANCED_UI_DEFAULTS = {
   catSpendScale: 1.0,
   starScale: 1.0,
   priceDeltaScale: 1.0,
+  branchNameScale: 1.0,
   hoverSoulScale: 1.0,
   cursorSoulScale: 1.0,
   tickScaleIdx: 3,
@@ -227,7 +228,7 @@ function sanitizeAdvancedUi(raw, base = ADVANCED_UI_DEFAULTS) {
   if (az != null) out.axisZoom = az;
   const us = clampNum(raw.uiScale, 0.5, 1.6, 3);
   if (us != null) out.uiScale = us;
-  for (const k of ['soulsScale', 'boonScale', 'skillIconScale', 'itemScale', 'sellChipScale', 'nodeToolScale', 'catSpendScale', 'starScale', 'priceDeltaScale', 'hoverSoulScale', 'cursorSoulScale']) {
+  for (const k of ['soulsScale', 'boonScale', 'skillIconScale', 'itemScale', 'sellChipScale', 'nodeToolScale', 'catSpendScale', 'starScale', 'priceDeltaScale', 'branchNameScale', 'hoverSoulScale', 'cursorSoulScale']) {
     const pv = clampNum(raw[k], 0.5, 2.0, 3);
     if (pv != null) out[k] = pv;
   }
@@ -239,6 +240,7 @@ function sanitizeAdvancedUi(raw, base = ADVANCED_UI_DEFAULTS) {
   }
   return out;
 }
+const VALID_UI_THEMES = new Set(['warm', 'graphite', 'classic']);
 const UI_DEFAULTS = {
   onlyOfficial: true,
   onlyWithBuilds: true,
@@ -246,6 +248,7 @@ const UI_DEFAULTS = {
   buildSort: 0,
   openGroups: {},
   sideCollapsed: false,
+  theme: 'warm',
   audio: { ...AUDIO_UI_DEFAULTS },
   advanced: { ...ADVANCED_UI_DEFAULTS },
 };
@@ -256,6 +259,7 @@ try { Object.assign(cfg, JSON.parse(fs.readFileSync(configFile, 'utf8'))); } cat
 const rawUi = cfg.ui || {};
 cfg.ui = Object.assign({}, UI_DEFAULTS, rawUi);
 delete cfg.ui.skillDockOpen;
+cfg.ui.theme = (typeof rawUi.theme === 'string' && VALID_UI_THEMES.has(rawUi.theme)) ? rawUi.theme : UI_DEFAULTS.theme;
 cfg.ui.audio = sanitizeAudioUi(rawUi.audio, AUDIO_UI_DEFAULTS);
 cfg.ui.advanced = sanitizeAdvancedUi(rawUi.advanced, ADVANCED_UI_DEFAULTS);
 if (typeof cfg.backupDir !== 'string') {
@@ -718,6 +722,7 @@ const server = http.createServer(async (req, res) => {
       if (Number.isInteger(body.heroSort)) cfg.ui.heroSort = Math.max(0, Math.min(3, body.heroSort));
       if (Number.isInteger(body.buildSort)) cfg.ui.buildSort = Math.max(0, Math.min(3, body.buildSort));
       if (typeof body.sideCollapsed === 'boolean') cfg.ui.sideCollapsed = body.sideCollapsed;
+      if (typeof body.theme === 'string' && VALID_UI_THEMES.has(body.theme)) cfg.ui.theme = body.theme;
       if (body.audio && typeof body.audio === 'object' && !Array.isArray(body.audio)) {
         cfg.ui.audio = sanitizeAudioUi(body.audio, cfg.ui.audio);
       }

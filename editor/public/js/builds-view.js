@@ -186,6 +186,7 @@ export function createBuildsController({
       const ok = await askConfirm(`清空「${e.build.name || ('#' + e.buildId)}」的所有技能点解锁与升级？`, '清空技能点');
       if (ok) {
         store.clearSkillOrder(e);
+        advancedCtrl.clearSkillMarksForEntry(e);
         renderSkillDock();
         renderStatus();
       }
@@ -209,6 +210,9 @@ export function createBuildsController({
     onSourceHighlightPulse: (aid) => {
       applySourceAxisPulse(aid);
     },
+    onReplaceSourceChange: () => {
+      syncReplaceSourceHighlights();
+    },
     isItemDisabledForHero,
     createItemCard,
     getEls: () => els,
@@ -222,10 +226,70 @@ export function createBuildsController({
     }
   }
 
+  function syncReplaceSourceHighlights() {
+    if (!els.shopCanvas) return;
+    const pickedAids = (advancedModeOn && S.editMode) ? advancedCtrl.getReplaceSourceAids() : [];
+    const idxMap = new Map();
+    pickedAids.forEach((aid, i) => idxMap.set(Number(aid), i + 1));
+    for (const el of els.shopCanvas.querySelectorAll('.mod-card-outer')) {
+      const idx = idxMap.get(Number(el.dataset.id));
+      if (idx != null) {
+        el.classList.add('adv-replace-picked');
+        el.dataset.advReplaceIdx = String(idx);
+      } else {
+        el.classList.remove('adv-replace-picked');
+        delete el.dataset.advReplaceIdx;
+      }
+    }
+  }
+
+  function resolveSourceScopeInfo(ev) {
+    const tgt = ev && ev.target;
+    if (!tgt || !tgt.closest) return null;
+    const buildCat = tgt.closest('.build-cat[data-ci]');
+    if (buildCat) {
+      const orderedAids = Array.from(buildCat.querySelectorAll('.build-mod-entry .mod-card-outer'))
+        .filter((el) => !el.classList.contains('hero-disabled'))
+        .map((el) => Number(el.dataset.id))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      return { scopeKey: `build-cat:${buildCat.dataset.ci}`, orderedAids };
+    }
+    const tierCol = tgt.closest('.tier-mod-col');
+    const tierRow = tgt.closest('.tier-row[data-tier]');
+    if (tierCol && tierRow) {
+      const cat = ['Weapon', 'Spirit', 'Vitality'].find((c) => tierCol.classList.contains(c)) || '';
+      const orderedAids = Array.from(tierCol.querySelectorAll('.mod-card-outer'))
+        .filter((el) => !el.classList.contains('filter-dimmed') && !el.classList.contains('hero-disabled'))
+        .map((el) => Number(el.dataset.id))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      return { scopeKey: `shop-all:${tierRow.dataset.tier}:${cat}`, orderedAids };
+    }
+    const viewCat = tgt.closest('#viewCategory');
+    if (viewCat) {
+      const orderedAids = Array.from(viewCat.querySelectorAll('.mod-card-outer'))
+        .filter((el) => !el.classList.contains('filter-dimmed') && !el.classList.contains('hero-disabled'))
+        .map((el) => Number(el.dataset.id))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      return { scopeKey: `shop-cat:${viewCat.dataset.cat || ''}`, orderedAids };
+    }
+    return null;
+  }
+
+  function isAdvReplaceSelectActive() {
+    return !!(advancedModeOn && S.editMode && advancedCtrl.hasSelectedNodes());
+  }
+
+  function handleSourceItemClick(item, ev) {
+    if (!item || !isAdvReplaceSelectActive()) return false;
+    if (!ev || !(ev.ctrlKey || ev.metaKey || ev.shiftKey)) return false;
+    const e = store.currentEntry();
+    return advancedCtrl.handleSourceItemMultiSelect(e, item, ev, resolveSourceScopeInfo(ev));
+  }
+
   function handleSourceItemContextMenu(item, ev) {
     if (!advancedModeOn || !item) return false;
     const e = store.currentEntry();
-    return advancedCtrl.handleSourceItemContextMenu(e, item, ev);
+    return advancedCtrl.handleSourceItemContextMenu(e, item, ev, resolveSourceScopeInfo(ev));
   }
 
   // ---- Toast & Status ----
@@ -249,6 +313,39 @@ export function createBuildsController({
       els.saveBtn.disabled = !S.dirty;
       els.saveBtn.title = S.dirty ? 'Ctrl+S 保存至 cached_hero_builds.kv3' : '暂无未保存的更改';
     }
+  }
+
+  const THEME_LABELS = {
+    warm: '暖炭墨',
+    graphite: '石墨灰',
+    classic: '深海蓝',
+  };
+
+  function setThemePopOpen(open) {
+    const isOpen = !!open;
+    if (els.themePop) els.themePop.hidden = !isOpen;
+    if (els.themeBtn) {
+      els.themeBtn.classList.toggle('open', isOpen);
+      els.themeBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+  }
+
+  function applyTheme(theme, { persist = false } = {}) {
+    const next = Object.prototype.hasOwnProperty.call(THEME_LABELS, theme) ? theme : 'warm';
+    S.theme = next;
+    document.documentElement.dataset.uiTheme = next;
+    try { localStorage.setItem('dbe.ui.theme', next); } catch { /* ignore */ }
+    if (els.themeBtn) {
+      els.themeBtn.title = `切换界面主题 · 当前：${THEME_LABELS[next]}`;
+    }
+    if (els.themePop) {
+      for (const opt of els.themePop.querySelectorAll('.theme-opt[data-theme-choice]')) {
+        const active = opt.dataset.themeChoice === next;
+        opt.classList.toggle('active', active);
+        opt.setAttribute('aria-checked', active ? 'true' : 'false');
+      }
+    }
+    if (persist) store.persistUi();
   }
 
   function applyPanelsState() {
@@ -323,8 +420,8 @@ export function createBuildsController({
           <div class="help-list">
             <div class="help-row">
               <span class="help-where">装备卡片（高级模式）</span>
-              <span class="help-kbd">右键</span>
-              <span class="help-desc">加入当前激活的购买轴；已在当前轴上则移出；若已在轴上选中装备卡片，右键商店或出装卡片可直接替换所选装备</span>
+              <span class="help-kbd">右键 / Ctrl·Shift+左键</span>
+              <span class="help-desc">加入当前激活的购买轴；已在当前轴上则移出。轴上选中装备后，右键单件即时替换；按住 Ctrl 或 Shift 多选商店/出装卡片，在底部提示栏点「确认替换」（或按 Enter）批量替换</span>
             </div>
             <div class="help-row">
               <span class="help-where">全部物品筛选器</span>
@@ -364,7 +461,12 @@ export function createBuildsController({
             <div class="help-row">
               <span class="help-where">轴上装备卡片</span>
               <span class="help-kbd">左键</span>
-              <span class="help-desc">点击激活分支并选中装备；Ctrl + 左键多选、Shift + 左键区间选（选中后右键商店/出装卡可替换，按 Delete 直接批量移出）；按住拖拽可实时重排插入卡片之间、跨分支移动，拖出分支外松手移出</span>
+              <span class="help-desc">点击激活分支并选中装备；Ctrl + 左键多选、Shift + 左键区间选（选中后右键单件或 Ctrl/Shift 多选商店/出装卡并确认批量替换，按 Delete 直接批量移出）；按住拖拽可实时重排插入卡片之间、跨分支移动，拖出分支外松手移出</span>
+            </div>
+            <div class="help-row">
+              <span class="help-where">轴上装备 / 技能节点</span>
+              <span class="help-kbd">中键</span>
+              <span class="help-desc">编辑模式下切换核心物品标记（金框 + 金垂线，未选中分支悬停时显示）或重点技能标记（多阶合并格弹逐阶勾选菜单）</span>
             </div>
             <div class="help-row">
               <span class="help-where">轴上装备卡片</span>
@@ -1225,6 +1327,7 @@ export function createBuildsController({
     if (savedBuildsScrollTop > 0) {
       container.scrollTop = savedBuildsScrollTop;
     }
+    syncReplaceSourceHighlights();
   }
 
   // ---- Right Collapsible Build Inspector ----
@@ -1491,6 +1594,7 @@ export function createBuildsController({
       }
     }
     if (onSyncShopHighlights) onSyncShopHighlights(isPicking);
+    syncReplaceSourceHighlights();
   }
 
   function handleShopCardClick(item) {
@@ -1653,6 +1757,7 @@ export function createBuildsController({
         closeContextMenu();
         const cloned = store.cloneBuildToHero(entry, Number(sendTo));
         if (!cloned) return;
+        advancedCtrl.clearSkillMarksForEntry(cloned);
         const targetLabel = cloned.heroZh || cloned.heroEn || cloned.heroName;
         renderAll();
         showToast(`已复制并发送到「${targetLabel}」（已清空技能加点顺序与强化技能指向）`, 'ok', 4200);
@@ -1821,6 +1926,7 @@ export function createBuildsController({
         }
       }
       if (playSound) audio?.playFileOpen();
+      applyTheme(S.theme, { persist: false });
       favDropdownOpen = false;
       advancedCtrl.syncPlanFromEntry(store.currentEntry());
       renderAll();
@@ -1927,6 +2033,7 @@ export function createBuildsController({
         if (ev.defaultPrevented) return;
         if (els.modalBackdrop && !els.modalBackdrop.hidden) { closeModal(false); return; }
         if (els.tagPickerModal && !els.tagPickerModal.hidden) { els.tagPickerModal.hidden = true; return; }
+        if (els.themePop && !els.themePop.hidden) { setThemePopOpen(false); return; }
         if (els.ctxMenu && !els.ctxMenu.hidden) { closeContextMenu(); return; }
         if (favDropdownOpen) { favDropdownOpen = false; renderBuildsCanvas(); return; }
         if (window.__dbeFullScreen && window.chrome && window.chrome.webview) {
@@ -1944,6 +2051,7 @@ export function createBuildsController({
     });
     document.addEventListener('mousedown', (ev) => {
       if (els.ctxMenu && !els.ctxMenu.hidden && !ev.target.closest('#ctxMenu')) closeContextMenu();
+      if (els.themePop && !els.themePop.hidden && !ev.target.closest('#themeCtrl')) setThemePopOpen(false);
       if (favDropdownOpen && !ev.target.closest('.build-fav-dropdown') && !ev.target.closest('[data-act="toggle-fav-dropdown"]')) {
         favDropdownOpen = false;
         renderBuildsCanvas();
@@ -1969,6 +2077,19 @@ export function createBuildsController({
     });
     els.saveBtn?.addEventListener('click', handleSave);
     els.backupDirBtn?.addEventListener('click', handlePickBackupDir);
+    els.themeBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const willOpen = !!(els.themePop && els.themePop.hidden);
+      setThemePopOpen(willOpen);
+    });
+    els.themePop?.addEventListener('click', (ev) => {
+      const opt = ev.target.closest('.theme-opt[data-theme-choice]');
+      if (!opt) return;
+      ev.stopPropagation();
+      const next = opt.dataset.themeChoice;
+      applyTheme(next, { persist: true });
+      setThemePopOpen(false);
+    });
     els.helpBtn?.addEventListener('click', openHelpDialog);
     audio?.onChange((snap) => {
       if (!snap || snap.fromHydrate) return;
@@ -2158,6 +2279,17 @@ export function createBuildsController({
       if (e && e.parsed && S.editMode) {
         const modEntry = ev.target.closest('.build-mod-entry');
         if (modEntry) {
+          if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && isAdvReplaceSelectActive()) {
+            const cat = store.catsOf(e.build)[Number(modEntry.dataset.ci)];
+            const mod = cat && store.modsOf(cat)[Number(modEntry.dataset.mi)];
+            const shopItem = mod && itemById.get(String(mod.ability_id));
+            if (shopItem) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              advancedCtrl.handleSourceItemMultiSelect(e, shopItem, ev, resolveSourceScopeInfo(ev));
+              return;
+            }
+          }
           S.pickMode = null;
           store.focusMod(Number(modEntry.dataset.ci), Number(modEntry.dataset.mi));
           expandInspectorIfCollapsed();
@@ -2413,6 +2545,10 @@ export function createBuildsController({
     // Pointer resize handle on categories (divided by CSS transform stageScale)
     els.viewBuilds?.addEventListener('mousedown', (ev) => {
       if (!S.editMode) return;
+      if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && isAdvReplaceSelectActive() && ev.target.closest('.build-mod-entry')) {
+        ev.preventDefault();
+        return;
+      }
       const handle = ev.target.closest('[data-resize-ci]');
       if (!handle) return;
       const e = store.currentEntry();
@@ -2648,7 +2784,12 @@ export function createBuildsController({
         if (act === 'clear' && e && e.build) {
           if (!S.editMode) return;
           const ok = await askConfirm(`清空「${e.build.name || ('#' + e.buildId)}」的所有技能点解锁与升级？`, '清空技能点');
-          if (ok) { store.clearSkillOrder(e); renderSkillDock(); renderStatus(); }
+          if (ok) {
+            store.clearSkillOrder(e);
+            advancedCtrl.clearSkillMarksForEntry(e);
+            renderSkillDock();
+            renderStatus();
+          }
         }
         return;
       }
@@ -2695,6 +2836,7 @@ export function createBuildsController({
         showToast(res.reason, 'info');
         return;
       }
+      advancedCtrl.syncSkillMarksAfterOrderChange(e);
       renderSkillDock();
       renderStatus();
     });
@@ -3414,7 +3556,9 @@ export function createBuildsController({
     applyPanelsState,
     syncShopPickHighlights,
     handleShopCardClick,
+    handleSourceItemClick,
     handleSourceItemContextMenu,
+    isAdvReplaceSelectActive,
     isPickingMode: () => !!getActivePickState(),
     getCurrentHeroId: () => {
       const e = store.currentEntry();

@@ -136,7 +136,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #070B0B;
+  background: var(--th-backdrop-bg, #070B0B);
   color: #F3F0E7;
   font-family: var(--font-sans);
   user-select: none;
@@ -150,7 +150,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 45%, rgba(28, 34, 38, 0.85), rgba(7, 11, 11, 0.96));
+  background: var(--th-shop-vp-bg, radial-gradient(circle at 50% 45%, rgba(28, 34, 38, 0.85), rgba(7, 11, 11, 0.96)));
   overflow: hidden;
   position: relative;
 }
