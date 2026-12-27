@@ -18,18 +18,47 @@ namespace DeadlockBuildsEditor
         private const string WindowTitle = "Deadlock 离线配装编辑器";
 
         [STAThread]
-        private static void Main(string[] args)
+        private static int Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            // 更新助手 / 哈希探针模式：必须在获取单实例 Mutex 之前处理
+            bool applyUpdate = false;
+            bool checkHashes = false;
             bool enableDevTools = false;
-            foreach (string a in args)
+            string postCleanupDir = null;
+            string hashTargetDir = null;
+            string hashOutFile = null;
+            for (int i = 0; i < args.Length; i++)
             {
-                if (string.Equals(a, "--devtools", StringComparison.OrdinalIgnoreCase))
+                string a = args[i];
+                if (string.Equals(a, "--apply-update", StringComparison.OrdinalIgnoreCase))
+                {
+                    applyUpdate = true;
+                }
+                else if (string.Equals(a, "--check-local-hashes", StringComparison.OrdinalIgnoreCase))
+                {
+                    checkHashes = true;
+                    if (i + 1 < args.Length) hashTargetDir = args[++i];
+                    if (i + 1 < args.Length) hashOutFile = args[++i];
+                }
+                else if (string.Equals(a, "--post-update-cleanup", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    postCleanupDir = args[++i];
+                }
+                else if (string.Equals(a, "--devtools", StringComparison.OrdinalIgnoreCase))
                 {
                     enableDevTools = true;
                 }
+            }
+            if (applyUpdate)
+            {
+                return Updater.RunApplyUpdate(args);
+            }
+            if (checkHashes)
+            {
+                return Updater.DumpLocalHashes(hashTargetDir, hashOutFile);
             }
 
             string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
@@ -41,11 +70,15 @@ namespace DeadlockBuildsEditor
                 if (!createdNew)
                 {
                     NativeMethods.ActivateExistingWindow(WindowTitle);
-                    return;
+                    return 0;
                 }
 
                 try
                 {
+                    if (!string.IsNullOrEmpty(postCleanupDir))
+                    {
+                        Updater.StartPostUpdateCleanup(postCleanupDir);
+                    }
                     var paths = ResolveRuntimePaths(exeDir);
                     using (var form = new EditorWindow(paths, enableDevTools))
                     {
@@ -60,8 +93,10 @@ namespace DeadlockBuildsEditor
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error
                     );
+                    return 1;
                 }
             }
+            return 0;
         }
 
         private static RuntimePaths ResolveRuntimePaths(string exeDir)
@@ -87,6 +122,8 @@ namespace DeadlockBuildsEditor
                     WorkingDir = Path.Combine(exeDir, "app"),
                     ConfigPath = appConfigPath,
                     BackupDir = appBackupDir,
+                    PortableDir = exeDir,
+                    IsPortable = true,
                 };
             }
 
@@ -105,6 +142,8 @@ namespace DeadlockBuildsEditor
                         WorkingDir = editorDir,
                         ConfigPath = Path.Combine(editorDir, "config.json"),
                         BackupDir = Path.Combine(editorDir, "backups"),
+                        PortableDir = dir,
+                        IsPortable = false,
                     };
                 }
                 var parent = Directory.GetParent(dir);
@@ -188,6 +227,8 @@ namespace DeadlockBuildsEditor
         public string WorkingDir { get; set; }
         public string ConfigPath { get; set; }
         public string BackupDir { get; set; }
+        public string PortableDir { get; set; }
+        public bool IsPortable { get; set; }
     }
 
     internal sealed class WindowStateStore
@@ -267,6 +308,7 @@ namespace DeadlockBuildsEditor
         private readonly bool _enableDevTools;
         private readonly WebView2 _webView;
         private readonly JobObjectGuard _job;
+        private readonly UpdaterService _updater;
         private readonly StringBuilder _stderrBuf = new StringBuilder();
         private readonly object _stderrLock = new object();
         private Process _nodeProc;
@@ -280,6 +322,7 @@ namespace DeadlockBuildsEditor
             _paths = paths;
             _enableDevTools = enableDevTools;
             _job = new JobObjectGuard();
+            _updater = new UpdaterService(paths, PostJsonToWeb);
 
             Text = "Deadlock 离线配装编辑器";
             BackColor = Color.FromArgb(18, 20, 24);
@@ -399,18 +442,86 @@ namespace DeadlockBuildsEditor
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        private void PostJsonToWeb(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return;
+            try
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        if (_webView != null && _webView.CoreWebView2 != null)
+                        {
+                            _webView.CoreWebView2.PostWebMessageAsJson(json);
+                        }
+                    }
+                    catch { }
+                }));
+            }
+            catch { }
+        }
+
         private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             try
             {
                 string raw = e.WebMessageAsJson ?? "";
-                if (raw.IndexOf("exitFullscreen", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (string.IsNullOrWhiteSpace(raw)) return;
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                var msg = ser.Deserialize<System.Collections.Generic.Dictionary<string, object>>(raw);
+                string type = Updater.GetString(msg, "type") ?? "";
+
+                if (string.Equals(type, "exitFullscreen", StringComparison.OrdinalIgnoreCase))
                 {
                     BeginInvoke(new Action(ExitFullScreen));
                 }
-                else if (raw.IndexOf("toggleFullscreen", StringComparison.OrdinalIgnoreCase) >= 0)
+                else if (string.Equals(type, "toggleFullscreen", StringComparison.OrdinalIgnoreCase))
                 {
                     BeginInvoke(new Action(ToggleFullScreen));
+                }
+                else if (string.Equals(type, "updater:getState", StringComparison.OrdinalIgnoreCase))
+                {
+                    _updater?.EmitState();
+                }
+                else if (string.Equals(type, "updater:check", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool manual = msg != null && msg.ContainsKey("manual") && Convert.ToBoolean(msg["manual"]);
+                    _updater?.TriggerCheck(manual);
+                }
+                else if (string.Equals(type, "updater:download", StringComparison.OrdinalIgnoreCase))
+                {
+                    _updater?.StartDownload();
+                }
+                else if (string.Equals(type, "updater:cancel", StringComparison.OrdinalIgnoreCase))
+                {
+                    _updater?.CancelDownload();
+                }
+                else if (string.Equals(type, "updater:install", StringComparison.OrdinalIgnoreCase))
+                {
+                    BeginInvoke(new Action(() =>
+                    {
+                        string err = null;
+                        if (_updater != null && _updater.TryLaunchInstall(out err))
+                        {
+                            Close();
+                        }
+                        else
+                        {
+                            MessageBox.Show(
+                                string.IsNullOrEmpty(err) ? "启动更新助手失败。" : err,
+                                Updater.UpdateMessageTitle,
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning
+                            );
+                        }
+                    }));
+                }
+                else if (string.Equals(type, "updater:openUrl", StringComparison.OrdinalIgnoreCase))
+                {
+                    string url = Updater.GetString(msg, "url");
+                    if (Updater.IsAllowedRepoUrl(url)) OpenExternalUrl(url);
                 }
             }
             catch { }
@@ -465,7 +576,11 @@ namespace DeadlockBuildsEditor
                 _webView.CoreWebView2.NewWindowRequested += OnNewWindowRequested;
                 _webView.CoreWebView2.NavigationStarting += OnNavigationStarting;
                 _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
-                _webView.CoreWebView2.NavigationCompleted += (s, e) => SyncFullScreenStateToWeb();
+                _webView.CoreWebView2.NavigationCompleted += (s, e) =>
+                {
+                    SyncFullScreenStateToWeb();
+                    _updater?.EmitState();
+                };
 
                 _webView.CoreWebView2.Navigate(_serverUrl);
             }
@@ -619,6 +734,7 @@ namespace DeadlockBuildsEditor
             }
             catch { }
 
+            _updater?.Dispose();
             StopBackendServer();
             _job.Dispose();
         }

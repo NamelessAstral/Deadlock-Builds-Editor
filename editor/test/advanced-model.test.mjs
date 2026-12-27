@@ -1,13 +1,20 @@
 // 离线单元测试：验证高级模式纯数据引擎的全部规则与真实 shop-items.json 兼容
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import {
   readKV3File,
+  encodeBinaryKV5,
   encodeTextKV3,
   parseTextKV3,
 } from '../lib/kv3.mjs';
+import {
+  LAST_SAVED_BACKUP_NAME,
+  listBackupFilesForRecovery,
+  recoverMissingModMetaFromDir,
+} from '../lib/backup-recovery.mjs';
 import {
   decode as protoDecode,
   encode as protoEncode,
@@ -19,6 +26,7 @@ import {
   CACHE_HEADER,
   MAX_SOULS_AXIS,
   PROG_SOULS_NUM,
+  collectMissingPlanItemIds,
   computeAbilityModifiersAtSnapshot,
   computeItemModifiersAtSnapshot,
   computeRemainingSkillPoints,
@@ -38,6 +46,7 @@ import {
   isPlanItemsEmpty,
   isSkillTierMarked,
   getMarkedSkillTiers,
+  migrateModsToCache,
   planAddItem,
   planClearItems,
   planClearSkillMarks,
@@ -57,9 +66,11 @@ import {
   planToggleSkillTierMark,
   planTransferSkillMarks,
   pruneOrphanSkillMarks,
+  pruneRemovedPlanCacheMods,
   pruneUnusedCacheMods,
   readPlanFromBuild,
   resolveItemHoverSnapshot,
+  restoreMissingPlanModsToCache,
   simulatePlan,
   soulsToBoonLevel,
   stripAbeMarkersFromDesc,
@@ -92,6 +103,14 @@ import {
 } from '../public/js/build-store.js';
 import { applyUpgradesToStat } from '../public/js/ability-tooltip.js';
 import { applyItemModifiersToStat, buildItemTooltipHtml } from '../public/js/item-tooltip.js';
+import {
+  compareSemver,
+  describeUpdatePlan,
+  formatBytes,
+  formatSpeed,
+  normalizeVersion,
+  shouldHighlightUpdate,
+} from '../public/js/updater-utils.js';
 import {
   buildRibbonMetrics,
   trimSharedVerticalHits,
@@ -2976,6 +2995,339 @@ test('恩赐治疗缩放分类、实时演算与复合图标渲染（不治魔�
   const necroDash = findSkillStat('故人之罐', 'TargetDashRadius');
   assert.ok(necroDash);
   assert.equal(necroDash.scaling, null);
+});
+
+test('updater-utils：semver 比较、字节与速度格式化、增量方案文案及忽略提示判断', () => {
+  assert.equal(normalizeVersion('v1.2.0-beta.1'), '1.2.0');
+  assert.equal(normalizeVersion(' 1.1.6+build.2 '), '1.1.6');
+  assert.equal(compareSemver('v1.1.6', '1.2.0'), -1);
+  assert.equal(compareSemver('1.10.0', '1.2.9'), 1);
+  assert.equal(compareSemver('1.2.0', 'v1.2.0'), 0);
+  assert.equal(compareSemver('1.2', '1.2.0'), 0);
+
+  assert.equal(formatBytes(0), '0 B');
+  assert.equal(formatBytes(512), '512 B');
+  assert.equal(formatBytes(2048), '2.0 KB');
+  assert.equal(formatBytes(1024 * 1024 * 1.5), '1.5 MB');
+  assert.equal(formatSpeed(1024 * 1024 * 2), '2.0 MB/s');
+  assert.equal(formatSpeed(0), '');
+
+  assert.equal(describeUpdatePlan('incremental-core', 1024 * 1024), '增量更新 · 仅核心 约 1.0 MB');
+  assert.equal(describeUpdatePlan('incremental-assets', 44 * 1024 * 1024), '增量更新 · 核心 + 素材 约 44.0 MB');
+  assert.equal(describeUpdatePlan('full', 83 * 1024 * 1024), '完整更新包 · 约 83.0 MB');
+  assert.equal(describeUpdatePlan('', 0), '');
+
+  assert.equal(shouldHighlightUpdate({ status: 'up-to-date', latestVersion: '1.2.0' }), false);
+  assert.equal(shouldHighlightUpdate({ status: 'available', latestVersion: '1.2.0' }, ''), true);
+  assert.equal(shouldHighlightUpdate({ status: 'available', latestVersion: '1.2.0' }, 'v1.2.0'), false);
+  assert.equal(shouldHighlightUpdate({ status: 'available', latestVersion: '1.2.1' }, '1.2.0'), true);
+  assert.equal(shouldHighlightUpdate({ status: 'ready', latestVersion: '1.2.0' }, '1.2.0'), true);
+  assert.equal(shouldHighlightUpdate({ status: 'downloading', latestVersion: '1.2.0' }, '1.2.0'), true);
+});
+
+test('pruneRemovedPlanCacheMods：仅清理 Cache 类别中已移出方案的物品，不动常规类别与其他分支仍用项', () => {
+  const clonePlan = (p) => JSON.parse(JSON.stringify(p));
+  const pure800 = shopJson.items.filter((i) => i.cost === 800 && !(i.components && i.components.length));
+  const [itA, itB, itC, itD, itE, itManual] = pure800;
+  assert.ok(itA && itB && itC && itD && itE && itManual);
+
+  const plan = createEmptyPlan();
+  const rA = planAddItem(plan, 1, itA.id, itemById);
+  const rB = planAddItem(plan, 1, itB.id, itemById);
+  const rC = planAddItem(plan, 1, itC.id, itemById);
+  assert.ok(rA.ok && rB.ok && rC.ok);
+
+  const fk = planForkBranch(plan, 1, null, '分支1');
+  assert.ok(fk.ok);
+  const rShared = planAddItem(plan, fk.branch.id, itC.id, itemById);
+  const rD = planAddItem(plan, fk.branch.id, itD.id, itemById);
+  assert.ok(rShared.ok && rD.ok);
+
+  const build = {
+    details: {
+      mod_categories: [
+        { name: '前期装备', description: '', width: 196, height: 112, mods: [{ ability_id: itA.id }] },
+        {
+          name: CACHE_CAT_NAME,
+          description: '',
+          width: 196,
+          height: 112,
+          optional: true,
+          mods: [
+            { ability_id: itA.id },
+            { ability_id: itB.id },
+            { ability_id: itC.id },
+            { ability_id: itManual.id },
+          ],
+        },
+        {
+          name: `${CACHE_CAT_NAME} 2`,
+          description: '',
+          width: 196,
+          height: 112,
+          optional: true,
+          mods: [{ ability_id: itD.id }],
+        },
+      ],
+    },
+  };
+  writePlanToBuild(build, plan);
+  const cacheIds = () => build.details.mod_categories
+    .filter((c) => c.name.startsWith(CACHE_CAT_NAME))
+    .flatMap((c) => (c.mods || []).map((m) => m.ability_id));
+  const normalIds = () => (build.details.mod_categories[0]?.mods || []).map((m) => m.ability_id);
+
+  // 1. 主轴移除 itA（同时在常规类别与 Cache 中）：仅从 Cache 移除，常规类别保留
+  let prev = clonePlan(plan);
+  assert.equal(planRemoveNode(plan, 1, rA.addedNodes[0].id, itemById).ok, true);
+  let res = pruneRemovedPlanCacheMods(build, prev, plan);
+  assert.equal(res.removedCount, 1);
+  assert.deepEqual(normalIds(), [itA.id]);
+  assert.deepEqual(cacheIds(), [itB.id, itC.id, itManual.id, itD.id]);
+
+  // 2. 多分支共用 itC：仅移除主轴 itC 时，分支1 仍持有，Cache 保留 itC
+  prev = clonePlan(plan);
+  assert.equal(planRemoveNode(plan, 1, rC.addedNodes[0].id, itemById).ok, true);
+  res = pruneRemovedPlanCacheMods(build, prev, plan);
+  assert.equal(res.removedCount, 0);
+  assert.ok(cacheIds().includes(itC.id));
+
+  // 3. 删除分支1：itC 与溢出分片中的 itD 彻底消失，均自动从 Cache 移除；手动暂存 itManual 保留
+  prev = clonePlan(plan);
+  assert.equal(planDeleteBranch(plan, fk.branch.id, itemById), true);
+  res = pruneRemovedPlanCacheMods(build, prev, plan);
+  assert.equal(res.removedCount, 2);
+  assert.deepEqual(cacheIds(), [itB.id, itManual.id]);
+
+  // 4. planReplaceNodes 将 itB 替换为 itE：旧物品 itB 自动从 Cache 移除，新物品 itE（若已在 Cache）保留
+  const mainCache = build.details.mod_categories.find((c) => c.name === CACHE_CAT_NAME);
+  mainCache.mods.push({ ability_id: itE.id });
+  prev = clonePlan(plan);
+  const rep = planReplaceNodes(plan, 1, [rB.addedNodes[0].id], itE.id, itemById);
+  assert.equal(rep.ok, true);
+  res = pruneRemovedPlanCacheMods(build, prev, plan);
+  assert.equal(res.removedCount, 1);
+  assert.deepEqual(cacheIds(), [itManual.id, itE.id]);
+
+  // 5. 全量 pruneUnusedCacheMods 仍可清理未曾出现在 prevPlan 的手动暂存物品 itManual
+  const fullPrune = pruneUnusedCacheMods(build, plan);
+  assert.equal(fullPrune.removedCount, 1);
+  assert.deepEqual(cacheIds(), [itE.id]);
+
+  // 6a. planClearItems 且存在技能标记：清理 Cache 物品但保留 Cache 类别载体
+  planSetSkillTierMark(plan, 98765, 'T1', true);
+  writePlanToBuild(build, plan);
+  prev = clonePlan(plan);
+  planClearItems(plan);
+  res = pruneRemovedPlanCacheMods(build, prev, plan);
+  writePlanToBuild(build, plan);
+  assert.equal(res.removedCount, 1);
+  assert.equal(res.removedCategory, false);
+  assert.equal(build.details.mod_categories.some((c) => c.name === CACHE_CAT_NAME), true);
+
+  // 6b. 无技能标记且清空全部物品：同步移除空 Cache 类别，保留常规类别
+  const build2 = {
+    details: {
+      mod_categories: [
+        { name: '前期装备', description: '', width: 196, height: 112, mods: [{ ability_id: itA.id }] },
+        { name: CACHE_CAT_NAME, description: '', width: 196, height: 112, optional: true, mods: [{ ability_id: itE.id }] },
+      ],
+    },
+  };
+  const plan2 = createEmptyPlan();
+  planAddItem(plan2, 1, itE.id, itemById);
+  writePlanToBuild(build2, plan2);
+  const prev2 = clonePlan(plan2);
+  planClearItems(plan2);
+  const res2 = pruneRemovedPlanCacheMods(build2, prev2, plan2);
+  writePlanToBuild(build2, plan2);
+  assert.equal(res2.removedCount, 1);
+  assert.equal(res2.removedCategory, true);
+  assert.equal(build2.details.mod_categories.length, 1);
+  assert.equal(build2.details.mod_categories[0].name, '前期装备');
+});
+
+test('migrateModsToCache、collectMissingPlanItemIds 与 restoreMissingPlanModsToCache', () => {
+  const pure800 = shopJson.items.filter((i) => i.cost === 800 && !(i.components && i.components.length));
+  const [itA, itB, itC] = pure800;
+  assert.ok(itA && itB && itC);
+
+  const build = {
+    details: {
+      mod_categories: [
+        { name: '前期装备', description: '', width: 196, height: 112, mods: [{ ability_id: itA.id }] },
+      ],
+    },
+  };
+
+  // migrateModsToCache：保留完整元数据且跳过已存在装备
+  const mRes = migrateModsToCache(build, [
+    { ability_id: itA.id, annotation: '不应重复加入' },
+    {
+      ability_id: itB.id,
+      annotation: '前期神器',
+      sell_priority: 2,
+      required_flex_slots: 1,
+      imbue_target_ability_id: 491391007,
+    },
+  ]);
+  assert.equal(mRes.migratedCount, 1);
+  const cacheCat = build.details.mod_categories[mRes.cacheIndex];
+  assert.equal(cacheCat.name, CACHE_CAT_NAME);
+  assert.deepEqual(cacheCat.mods, [{
+    ability_id: itB.id,
+    annotation: '前期神器',
+    sell_priority: 2,
+    required_flex_slots: 1,
+    imbue_target_ability_id: 491391007,
+  }]);
+
+  // collectMissingPlanItemIds 与 restoreMissingPlanModsToCache（含 imbue 过滤）
+  const plan = createEmptyPlan();
+  planAddItem(plan, 1, itA.id, itemById);
+  planAddItem(plan, 1, itB.id, itemById);
+  planAddItem(plan, 1, itC.id, itemById);
+  assert.deepEqual(collectMissingPlanItemIds(build, plan), [itC.id]);
+
+  // 补齐 itC 并模拟备份中存在非法强化技能 ID 被过滤
+  const build2 = { details: { mod_categories: [] } };
+  const missing2 = collectMissingPlanItemIds(build2, plan);
+  assert.equal(missing2.length, 3);
+  const rRes = restoreMissingPlanModsToCache(
+    build2,
+    plan,
+    {
+      [String(itA.id)]: { annotation: '保命备注', sell_priority: 3 },
+      [String(itB.id)]: { imbue_target_ability_id: 999999999 }, // 无效技能 ID 应过滤
+      [String(itC.id)]: { imbue_target_ability_id: 491391007 }, // 有效技能 ID
+    },
+    {
+      validateImbue: (_aid, imbueId) => imbueId === 491391007,
+    },
+  );
+  assert.equal(rRes.addedCount, 3);
+  assert.equal(rRes.restoredMetaCount, 2);
+  const mods2 = build2.details.mod_categories[0].mods;
+  assert.equal(mods2.find((m) => m.ability_id === itA.id).annotation, '保命备注');
+  assert.equal(mods2.find((m) => m.ability_id === itA.id).sell_priority, 3);
+  assert.equal(mods2.find((m) => m.ability_id === itB.id).imbue_target_ability_id, undefined);
+  assert.equal(mods2.find((m) => m.ability_id === itC.id).imbue_target_ability_id, 491391007);
+});
+
+test('backup-recovery：_last_saved 优先、严格三项匹配、跨分区递归找非空、技能校验与损坏跳过', () => {
+  const skillsJson = JSON.parse(fs.readFileSync(path.join(dir, '../lib/skills.json'), 'utf8'));
+  const infernoSkills = skillsJson['1'];
+  assert.ok(Array.isArray(infernoSkills) && infernoSkills.length === 4);
+  const nonUltSkill = infernoSkills.find((s) => !s.isUltimate);
+  const ultSkill = infernoSkills.find((s) => s.isUltimate);
+  const echoShard = must('回音碎片');
+  const pure800 = shopJson.items.filter((i) => i.cost === 800 && !(i.components && i.components.length));
+  const [itA, itB, itC] = pure800;
+
+  const makeBlob = (heroId, buildId, name, mods) => protoEncode({
+    hero_build: {
+      hero_build_id: buildId,
+      hero_id: heroId,
+      author_account_id: 0,
+      last_updated_timestamp: 1700000000,
+      name,
+      description: '',
+      language: 6,
+      version: 1,
+      details: {
+        mod_categories: [{ name: '前期装备', description: '', width: 196, height: 112, mods }],
+        ability_order: {},
+      },
+      tags: [],
+    },
+    __unknown: [],
+  }, BUILD_ENTRY);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dbe-recovery-'));
+  try {
+    const oldFile = path.join(tmpDir, 'cached_hero_builds.20260101_100000.kv3');
+    const midFile = path.join(tmpDir, 'cached_hero_builds.20260102_100000.kv3');
+    const lastFile = path.join(tmpDir, LAST_SAVED_BACKUP_NAME);
+    const badFile = path.join(tmpDir, 'cached_hero_builds.20260103_100000.kv3');
+
+    // 最旧备份：在 Favorites 分区里有 itA 备注、echoShard 合法非大招强化、itC 备注
+    fs.writeFileSync(oldFile, encodeBinaryKV5({
+      Unpublished: [
+        makeBlob(2, 10, '测试出装', [{ ability_id: itA.id, annotation: '错英雄' }]),
+        makeBlob(1, 11, '测试出装', [{ ability_id: itA.id, annotation: '错ID' }]),
+        makeBlob(1, 10, '改名出装', [{ ability_id: itA.id, annotation: '错名字' }]),
+      ],
+      Favorites: [
+        makeBlob(1, 10, '测试出装', [
+          { ability_id: itA.id, annotation: '老版本A备注', sell_priority: 1 },
+          { ability_id: echoShard.id, imbue_target_ability_id: nonUltSkill.abilityId },
+          { ability_id: itC.id, annotation: '老版本C备注' },
+        ]),
+      ],
+      SavedLastUsed: [],
+      LastUsedBuilds: {},
+    }));
+    const tOld = new Date('2026-01-01T10:00:00Z');
+    fs.utimesSync(oldFile, tOld, tOld);
+
+    // 较新备份：itA 为空备注（应继续往 oldFile 找非空），itB 有新备注，echoShard 错绑大招（应被过滤并继续往 oldFile 找合法项）
+    fs.writeFileSync(midFile, encodeBinaryKV5({
+      Unpublished: [
+        makeBlob(1, 10, '测试出装', [
+          { ability_id: itA.id, annotation: '' },
+          { ability_id: itB.id, annotation: '中版本B备注' },
+          { ability_id: echoShard.id, imbue_target_ability_id: ultSkill.abilityId },
+        ]),
+      ],
+      Favorites: [],
+      SavedLastUsed: [],
+      LastUsedBuilds: {},
+    }));
+    const tMid = new Date('2026-01-02T10:00:00Z');
+    fs.utimesSync(midFile, tMid, tMid);
+
+    // _last_saved.kv3：优先最高，覆盖 itB 为最新备注（不应再被 midFile 覆盖）
+    fs.writeFileSync(lastFile, encodeBinaryKV5({
+      Unpublished: [],
+      Favorites: [],
+      SavedLastUsed: [
+        makeBlob(1, 10, '测试出装', [{ ability_id: itB.id, annotation: '最新快照B备注' }]),
+      ],
+      LastUsedBuilds: {},
+    }));
+    const tLast = new Date('2026-01-01T09:00:00Z'); // 故意设早时间验证 _last_saved 仍然最优先
+    fs.utimesSync(lastFile, tLast, tLast);
+
+    // 损坏文件：时间最新但应被安全跳过
+    fs.writeFileSync(badFile, Buffer.from('not-a-valid-kv3-file'));
+    const tBad = new Date('2026-01-03T10:00:00Z');
+    fs.utimesSync(badFile, tBad, tBad);
+
+    const ordered = listBackupFilesForRecovery(tmpDir).map((p) => path.basename(p));
+    assert.equal(ordered[0], LAST_SAVED_BACKUP_NAME);
+
+    const validSkillIds = new Set(infernoSkills.map((s) => Number(s.abilityId)));
+    const nonUltSkillIds = new Set(infernoSkills.filter((s) => !s.isUltimate).map((s) => Number(s.abilityId)));
+    const itemImbueRuleByAid = new Map([[Number(echoShard.id), 'signatureNonUlt']]);
+
+    const res = recoverMissingModMetaFromDir(tmpDir, {
+      heroId: 1,
+      buildId: 10,
+      buildName: '测试出装',
+      abilityIds: [itA.id, itB.id, echoShard.id, itC.id],
+      validSkillIds,
+      nonUltSkillIds,
+      itemImbueRuleByAid,
+    });
+    assert.equal(res.recovered[String(itB.id)].annotation, '最新快照B备注');
+    assert.equal(res.recovered[String(itB.id)].sourceFile, LAST_SAVED_BACKUP_NAME);
+    assert.equal(res.recovered[String(itA.id)].annotation, '老版本A备注');
+    assert.equal(res.recovered[String(itA.id)].sell_priority, 1);
+    assert.equal(res.recovered[String(echoShard.id)].imbue_target_ability_id, nonUltSkill.abilityId);
+    assert.equal(res.recovered[String(itC.id)].annotation, '老版本C备注');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 console.log(`\n全部通过（${passed} 项）`);

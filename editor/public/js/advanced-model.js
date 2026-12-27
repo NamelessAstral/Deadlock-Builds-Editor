@@ -958,13 +958,23 @@ export function writePlanToBuild(build, plan) {
   return true;
 }
 
-export function pruneUnusedCacheMods(build, plan) {
+export function pruneUnusedCacheMods(build, plan, onlyAids = null) {
   if (!build || !build.details || !Array.isArray(build.details.mod_categories)) {
     return { removedCount: 0, removedCategory: false };
   }
   const cats = build.details.mod_categories;
   const allIndices = findAllCacheCategoryIndices(cats);
   if (!allIndices.length) return { removedCount: 0, removedCategory: false };
+
+  let filterSet = null;
+  if (onlyAids != null) {
+    filterSet = new Set();
+    for (const raw of onlyAids) {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n > 0) filterSet.add(n);
+    }
+    if (filterSet.size === 0) return { removedCount: 0, removedCategory: false };
+  }
 
   const usedIds = collectPlanItemIds(plan);
   const norm = normalizePlan(plan);
@@ -976,7 +986,13 @@ export function pruneUnusedCacheMods(build, plan) {
     const ci = allIndices[k];
     const cat = cats[ci];
     const before = Array.isArray(cat.mods) ? cat.mods.length : 0;
-    cat.mods = (cat.mods || []).filter((m) => m && usedIds.has(Number(m.ability_id)));
+    cat.mods = (cat.mods || []).filter((m) => {
+      if (!m) return false;
+      const aid = Number(m.ability_id);
+      if (usedIds.has(aid)) return true;
+      if (filterSet && !filterSet.has(aid)) return true;
+      return false;
+    });
     removedCount += Math.max(0, before - cat.mods.length);
 
     if (
@@ -989,6 +1005,123 @@ export function pruneUnusedCacheMods(build, plan) {
     }
   }
   return { removedCount, removedCategory };
+}
+
+export function pruneRemovedPlanCacheMods(build, prevPlan, nextPlan) {
+  const prevAids = collectPlanItemIds(prevPlan);
+  const nextAids = collectPlanItemIds(nextPlan);
+  const removedAids = [];
+  for (const aid of prevAids) {
+    if (!nextAids.has(aid)) removedAids.push(aid);
+  }
+  if (!removedAids.length) {
+    return { removedCount: 0, removedCategory: false, removedAids: [] };
+  }
+  const res = pruneUnusedCacheMods(build, nextPlan, removedAids);
+  return { ...res, removedAids };
+}
+
+function collectBuildModIds(build) {
+  const set = new Set();
+  const cats = build && build.details && Array.isArray(build.details.mod_categories) ? build.details.mod_categories : [];
+  for (const cat of cats) {
+    for (const m of (cat && Array.isArray(cat.mods) ? cat.mods : [])) {
+      const aid = Number(m && m.ability_id);
+      if (Number.isInteger(aid) && aid > 0) set.add(aid);
+    }
+  }
+  return set;
+}
+
+function cloneModRecord(mod) {
+  const out = { ability_id: Number(mod.ability_id) };
+  if (typeof mod.annotation === 'string' && mod.annotation.length > 0) out.annotation = mod.annotation;
+  if (Number.isInteger(Number(mod.required_flex_slots)) && Number(mod.required_flex_slots) > 0) {
+    out.required_flex_slots = Number(mod.required_flex_slots);
+  }
+  if (Number.isInteger(Number(mod.sell_priority)) && Number(mod.sell_priority) > 0) {
+    out.sell_priority = Number(mod.sell_priority);
+  }
+  if (Number.isInteger(Number(mod.imbue_target_ability_id)) && Number(mod.imbue_target_ability_id) > 0) {
+    out.imbue_target_ability_id = Number(mod.imbue_target_ability_id);
+  }
+  if (Array.isArray(mod.__unknown) && mod.__unknown.length > 0) {
+    out.__unknown = JSON.parse(JSON.stringify(mod.__unknown));
+  }
+  return out;
+}
+
+export function migrateModsToCache(build, mods) {
+  if (!build || !Array.isArray(mods) || !mods.length) {
+    return { migratedCount: 0, cacheIndex: -1 };
+  }
+  const existing = collectBuildModIds(build);
+  const toAdd = [];
+  for (const m of mods) {
+    const aid = Number(m && m.ability_id);
+    if (!Number.isInteger(aid) || aid <= 0 || existing.has(aid)) continue;
+    existing.add(aid);
+    toAdd.push(cloneModRecord(m));
+  }
+  if (!toAdd.length) {
+    return { migratedCount: 0, cacheIndex: -1 };
+  }
+  const cacheIndex = ensureCacheCategory(build);
+  const cat = build.details.mod_categories[cacheIndex];
+  if (!Array.isArray(cat.mods)) cat.mods = [];
+  for (const rec of toAdd) cat.mods.push(rec);
+  return { migratedCount: toAdd.length, cacheIndex };
+}
+
+export function collectMissingPlanItemIds(build, plan) {
+  const existing = collectBuildModIds(build);
+  const missing = [];
+  for (const aid of collectPlanItemIds(plan)) {
+    if (!existing.has(aid)) missing.push(aid);
+  }
+  return missing;
+}
+
+export function restoreMissingPlanModsToCache(build, plan, recoveredMetaByAid = null, options = null) {
+  const missingIds = collectMissingPlanItemIds(build, plan);
+  if (!missingIds.length) {
+    return { addedCount: 0, restoredMetaCount: 0, addedAids: [] };
+  }
+  const cacheIndex = ensureCacheCategory(build);
+  const cat = build.details.mod_categories[cacheIndex];
+  if (!Array.isArray(cat.mods)) cat.mods = [];
+  const validateImbue = options && typeof options.validateImbue === 'function' ? options.validateImbue : null;
+  let restoredMetaCount = 0;
+
+  for (const aid of missingIds) {
+    const rec = { ability_id: aid };
+    const meta = recoveredMetaByAid && recoveredMetaByAid[String(aid)];
+    let restoredAny = false;
+    if (meta && typeof meta === 'object') {
+      if (typeof meta.annotation === 'string' && meta.annotation.trim().length > 0) {
+        rec.annotation = meta.annotation;
+        restoredAny = true;
+      }
+      if (Number.isInteger(Number(meta.sell_priority)) && Number(meta.sell_priority) > 0) {
+        rec.sell_priority = Number(meta.sell_priority);
+        restoredAny = true;
+      }
+      if (Number.isInteger(Number(meta.required_flex_slots)) && Number(meta.required_flex_slots) > 0) {
+        rec.required_flex_slots = Number(meta.required_flex_slots);
+        restoredAny = true;
+      }
+      if (Number.isInteger(Number(meta.imbue_target_ability_id)) && Number(meta.imbue_target_ability_id) > 0) {
+        const imbueId = Number(meta.imbue_target_ability_id);
+        if (!validateImbue || validateImbue(aid, imbueId)) {
+          rec.imbue_target_ability_id = imbueId;
+          restoredAny = true;
+        }
+      }
+    }
+    if (restoredAny) restoredMetaCount++;
+    cat.mods.push(rec);
+  }
+  return { addedCount: missingIds.length, restoredMetaCount, addedAids: missingIds };
 }
 
 // ---- 经济推演与分支状态快照 ----

@@ -9,8 +9,39 @@ import os from 'node:os';
 import { readKV3File, encodeBinaryKV5, encodeTextKV3 } from './lib/kv3.mjs';
 import { decode as decodeProto, encode as encodeProto, BUILD_ENTRY } from './lib/proto.mjs';
 import { inspectEntry } from './lib/entries.mjs';
+import { LAST_SAVED_BACKUP_NAME, recoverMissingModMetaFromDir } from './lib/backup-recovery.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+function readAppVersion() {
+  for (const fp of [
+    path.join(__dirname, 'version.json'),
+    path.join(__dirname, '..', 'package.json'),
+  ]) {
+    try {
+      const obj = JSON.parse(fs.readFileSync(fp, 'utf8'));
+      if (obj && typeof obj.version === 'string' && obj.version.trim()) {
+        return obj.version.trim().replace(/^v/i, '');
+      }
+    } catch { /* ignore */ }
+  }
+  return '1.2.1';
+}
+const APP_VERSION = readAppVersion();
+const UPDATE_REPO_SLUG = 'NamelessAstral/Deadlock-Builds-Editor';
+function compareSemverStr(a, b) {
+  const parse = (v) => String(v || '').trim().replace(/^v/i, '').split(/[+-]/)[0].split('.').map((x) => {
+    const n = Number.parseInt(x, 10);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  });
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < 3; i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
 let configFile = path.join(__dirname, 'config.json');
 for (let i = 2; i < process.argv.length; i++) {
   if (process.argv[i] === '--config' && process.argv[i + 1]) {
@@ -249,6 +280,8 @@ const UI_DEFAULTS = {
   openGroups: {},
   sideCollapsed: false,
   theme: 'warm',
+  autoCheckUpdate: true,
+  ignoredUpdateVersion: '',
   audio: { ...AUDIO_UI_DEFAULTS },
   advanced: { ...ADVANCED_UI_DEFAULTS },
 };
@@ -260,6 +293,10 @@ const rawUi = cfg.ui || {};
 cfg.ui = Object.assign({}, UI_DEFAULTS, rawUi);
 delete cfg.ui.skillDockOpen;
 cfg.ui.theme = (typeof rawUi.theme === 'string' && VALID_UI_THEMES.has(rawUi.theme)) ? rawUi.theme : UI_DEFAULTS.theme;
+cfg.ui.autoCheckUpdate = typeof rawUi.autoCheckUpdate === 'boolean' ? rawUi.autoCheckUpdate : UI_DEFAULTS.autoCheckUpdate;
+cfg.ui.ignoredUpdateVersion = (typeof rawUi.ignoredUpdateVersion === 'string' && rawUi.ignoredUpdateVersion.length <= 32)
+  ? rawUi.ignoredUpdateVersion.trim()
+  : '';
 cfg.ui.audio = sanitizeAudioUi(rawUi.audio, AUDIO_UI_DEFAULTS);
 cfg.ui.advanced = sanitizeAdvancedUi(rawUi.advanced, ADVANCED_UI_DEFAULTS);
 if (typeof cfg.backupDir !== 'string') {
@@ -396,6 +433,7 @@ function toModel() {
   const counts = {};
   for (const [k] of SECTIONS) counts[k] = state.entries.filter((e) => e.section === k).length;
   return {
+    appVersion: APP_VERSION,
     file: state.file,
     format: state.format,
     fileSize: state.fileSize,
@@ -540,6 +578,15 @@ function saveModel(model) {
   }
   fs.renameSync(tmp, state.file);
 
+  // 3) 额外原子写入最新保存后快照（不占 20 份轮转配额，用于游戏删装后恢复备注与配置）
+  try {
+    fs.mkdirSync(backupDirPath(), { recursive: true });
+    const lastSavedPath = path.join(backupDirPath(), LAST_SAVED_BACKUP_NAME);
+    const lastSavedTmp = lastSavedPath + '.tmp';
+    fs.writeFileSync(lastSavedTmp, out);
+    fs.renameSync(lastSavedTmp, lastSavedPath);
+  } catch (e) { /* 快照写入失败不影响已完成的保存 */ }
+
   const counts = SECTIONS.map(([k]) => check.root[k].length).join('/');
   return { ok: true, bytes: out.length, backup, counts, file: state.file };
 }
@@ -547,7 +594,8 @@ function saveModel(model) {
 function pruneBackups(keepCount) {
   const keep = keepCount || 20;
   try {
-    const files = fs.readdirSync(backupDirPath()).filter((f) => f.endsWith('.kv3'))
+    const files = fs.readdirSync(backupDirPath())
+      .filter((f) => f.endsWith('.kv3') && f.toLowerCase() !== LAST_SAVED_BACKUP_NAME)
       .map((f) => ({ f, t: fs.statSync(path.join(backupDirPath(), f)).mtimeMs }))
       .sort((a, b) => b.t - a.t);
     for (const x of files.slice(keep)) { try { fs.rmSync(path.join(backupDirPath(), x.f)); } catch {} }
@@ -689,6 +737,19 @@ const server = http.createServer(async (req, res) => {
           for (const f of fs.readdirSync(oldDir)) {
             if (!f.endsWith('.kv3')) continue;
             const src = path.join(oldDir, f);
+            if (f.toLowerCase() === LAST_SAVED_BACKUP_NAME) {
+              const dstLast = path.join(dir, LAST_SAVED_BACKUP_NAME);
+              try {
+                let shouldCopy = !fs.existsSync(dstLast);
+                if (!shouldCopy) {
+                  shouldCopy = fs.statSync(src).mtimeMs >= fs.statSync(dstLast).mtimeMs;
+                }
+                if (shouldCopy) fs.copyFileSync(src, dstLast);
+                fs.unlinkSync(src);
+                if (shouldCopy) migrated++;
+              } catch (e) { skipped++; }
+              continue;
+            }
             let dst = path.join(dir, f);
             let n = 1;
             while (fs.existsSync(dst)) {
@@ -715,6 +776,92 @@ const server = http.createServer(async (req, res) => {
       if (!state.root) return json(res, 400, { error: '尚未加载文件' });
       return json(res, 200, saveModel(body));
     }
+    if (req.method === 'POST' && url.pathname === '/api/recover-mod-meta') {
+      const body = JSON.parse(await readBody(req));
+      const heroId = Number(body && body.heroId);
+      const buildId = Number(body && body.buildId);
+      const buildName = typeof (body && body.buildName) === 'string' ? body.buildName : '';
+      const rawIds = Array.isArray(body && body.abilityIds) ? body.abilityIds : [];
+      const abilityIds = [];
+      const seen = new Set();
+      for (const raw of rawIds) {
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n <= 0 || seen.has(n)) continue;
+        seen.add(n);
+        abilityIds.push(n);
+        if (abilityIds.length >= 200) break;
+      }
+      const heroSkills = Array.isArray(skillMap[String(heroId)]) ? skillMap[String(heroId)] : null;
+      const validSkillIds = heroSkills ? new Set(heroSkills.map((s) => Number(s.abilityId)).filter((n) => Number.isInteger(n) && n > 0)) : null;
+      const nonUltSkillIds = heroSkills ? new Set(heroSkills.filter((s) => !s.isUltimate).map((s) => Number(s.abilityId)).filter((n) => Number.isInteger(n) && n > 0)) : null;
+      const itemImbueRuleByAid = new Map();
+      for (const it of ITEMS_CATALOG) {
+        if (!it || !Number.isInteger(Number(it.id))) continue;
+        itemImbueRuleByAid.set(Number(it.id), it.imbueTargetRule || (it.imbue ? 'signature' : ''));
+      }
+      const result = recoverMissingModMetaFromDir(backupDirPath(), {
+        heroId,
+        buildId,
+        buildName,
+        abilityIds,
+        validSkillIds,
+        nonUltSkillIds,
+        itemImbueRuleByAid,
+      });
+      return json(res, 200, { ok: true, ...result });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/update-check') {
+      try {
+        const apiUrl = `https://api.github.com/repos/${UPDATE_REPO_SLUG}/releases/latest`;
+        const upRes = await fetch(apiUrl, {
+          headers: {
+            'User-Agent': `Deadlock-Builds-Editor/${APP_VERSION}`,
+            Accept: 'application/vnd.github+json',
+          },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!upRes.ok) {
+          return json(res, 200, {
+            ok: false,
+            status: 'error',
+            currentVersion: APP_VERSION,
+            releaseUrl: `https://github.com/${UPDATE_REPO_SLUG}/releases/latest`,
+            canSelfUpdate: false,
+            isPortable: false,
+            error: `检查更新失败：HTTP ${upRes.status}`,
+          });
+        }
+        const rel = await upRes.json();
+        const latestVersion = String((rel && rel.tag_name) || '').trim().replace(/^v/i, '');
+        const rawUrl = String((rel && rel.html_url) || '');
+        const releaseUrl = rawUrl.startsWith(`https://github.com/${UPDATE_REPO_SLUG}`)
+          ? rawUrl
+          : `https://github.com/${UPDATE_REPO_SLUG}/releases/latest`;
+        const hasUpdate = !!latestVersion && compareSemverStr(latestVersion, APP_VERSION) > 0;
+        return json(res, 200, {
+          ok: true,
+          status: hasUpdate ? 'available' : 'up-to-date',
+          currentVersion: APP_VERSION,
+          latestVersion,
+          hasUpdate,
+          releaseUrl,
+          releaseNotes: String((rel && rel.body) || ''),
+          publishedAt: String((rel && rel.published_at) || ''),
+          canSelfUpdate: false,
+          isPortable: false,
+        });
+      } catch (e) {
+        return json(res, 200, {
+          ok: false,
+          status: 'error',
+          currentVersion: APP_VERSION,
+          releaseUrl: `https://github.com/${UPDATE_REPO_SLUG}/releases/latest`,
+          canSelfUpdate: false,
+          isPortable: false,
+          error: `无法连接 GitHub：${String((e && e.message) || e)}`,
+        });
+      }
+    }
     if (req.method === 'POST' && url.pathname === '/api/ui') {
       const body = JSON.parse(await readBody(req));
       if (typeof body.onlyOfficial === 'boolean') cfg.ui.onlyOfficial = body.onlyOfficial;
@@ -723,6 +870,10 @@ const server = http.createServer(async (req, res) => {
       if (Number.isInteger(body.buildSort)) cfg.ui.buildSort = Math.max(0, Math.min(3, body.buildSort));
       if (typeof body.sideCollapsed === 'boolean') cfg.ui.sideCollapsed = body.sideCollapsed;
       if (typeof body.theme === 'string' && VALID_UI_THEMES.has(body.theme)) cfg.ui.theme = body.theme;
+      if (typeof body.autoCheckUpdate === 'boolean') cfg.ui.autoCheckUpdate = body.autoCheckUpdate;
+      if (typeof body.ignoredUpdateVersion === 'string' && body.ignoredUpdateVersion.length <= 32) {
+        cfg.ui.ignoredUpdateVersion = body.ignoredUpdateVersion.trim();
+      }
       if (body.audio && typeof body.audio === 'object' && !Array.isArray(body.audio)) {
         cfg.ui.audio = sanitizeAudioUi(body.audio, cfg.ui.audio);
       }

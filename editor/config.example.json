@@ -10,6 +10,7 @@
     "openGroups": {},
     "sideCollapsed": false,
     "theme": "warm",
+    "autoCheckUpdate": true,
     "audio": {
       "volume": 1,
       "muted": false

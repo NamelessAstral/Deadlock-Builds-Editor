@@ -1,9 +1,17 @@
 import { createItemCard } from './item-card.js';
 import { createAdvancedController } from './advanced-view.js';
 import {
+  describeUpdatePlan,
+  formatBytes,
+  formatSpeed,
+  normalizeVersion,
+  shouldHighlightUpdate,
+} from './updater-utils.js';
+import {
   ABE_ANY_RE,
   createEmptyPlan,
   isCacheCategory,
+  migrateModsToCache,
   getSkillStateAtLevel,
   stripAbeMarkersFromDesc,
   writePlanToBuild,
@@ -102,6 +110,28 @@ export function createBuildsController({
   let lastRenderedBuildsKey = null;
   let savedBuildsScrollTop = 0;
   let lastRenderedInspKey = null;
+  const hasDesktopUpdater = !!(window.chrome && window.chrome.webview);
+  const updateState = {
+    status: 'idle', // idle | checking | up-to-date | available | downloading | verifying | extracting | ready | error
+    currentVersion: '',
+    latestVersion: '',
+    releaseUrl: 'https://github.com/NamelessAstral/Deadlock-Builds-Editor/releases/latest',
+    releaseNotes: '',
+    publishedAt: '',
+    planMode: '',
+    canSelfUpdate: false,
+    isPortable: hasDesktopUpdater,
+    downloadBytes: 0,
+    downloadedBytes: 0,
+    percent: 0,
+    speedBps: 0,
+    error: '',
+    checkedAt: '',
+  };
+  let updateAutoChecked = false;
+  let updateNotifiedVer = '';
+  let updatePopOpen = false;
+  let updateNotesExpanded = false;
 
   function schedulePersistAdvancedUi(advCfg, { immediate = false } = {}) {
     if (!advCfg) return;
@@ -194,8 +224,11 @@ export function createBuildsController({
     onPlanCommitted: (entry, { rerenderCanvas = true } = {}) => {
       const allScrollEl = document.getElementById('allTiersScroll');
       const prevAllScrollTop = allScrollEl ? allScrollEl.scrollTop : 0;
-      if (entry && entry.build && S.selection.type === 'category' && !store.catsOf(entry.build)[S.selection.ci]) {
-        store.focusBuild();
+      if (entry && entry.build) {
+        if (S.pickMode && !store.catsOf(entry.build)[S.pickMode.ci]) {
+          S.pickMode = null;
+        }
+        store.validateSelection();
       }
       renderStatus();
       if (rerenderCanvas) {
@@ -313,6 +346,7 @@ export function createBuildsController({
       els.saveBtn.disabled = !S.dirty;
       els.saveBtn.title = S.dirty ? 'Ctrl+S 保存至 cached_hero_builds.kv3' : '暂无未保存的更改';
     }
+    if (updatePopOpen && updateState.status === 'ready') renderUpdateUi();
   }
 
   const THEME_LABELS = {
@@ -323,11 +357,204 @@ export function createBuildsController({
 
   function setThemePopOpen(open) {
     const isOpen = !!open;
+    if (isOpen && updatePopOpen) setUpdatePopOpen(false);
     if (els.themePop) els.themePop.hidden = !isOpen;
     if (els.themeBtn) {
       els.themeBtn.classList.toggle('open', isOpen);
       els.themeBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     }
+  }
+
+  function escUpdate(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function sendDesktopMessage(msg) {
+    if (!hasDesktopUpdater) return false;
+    try {
+      window.chrome.webview.postMessage(msg);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function setUpdatePopOpen(open) {
+    const isOpen = !!open;
+    if (isOpen && els.themePop && !els.themePop.hidden) setThemePopOpen(false);
+    updatePopOpen = isOpen;
+    if (els.updatePop) els.updatePop.hidden = !isOpen;
+    if (els.updateBtn) {
+      els.updateBtn.classList.toggle('open', isOpen);
+      els.updateBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (isOpen) renderUpdateUi();
+  }
+
+  function applyIncomingUpdateState(payload, { silentAuto = false } = {}) {
+    if (!payload || typeof payload !== 'object') return;
+    Object.assign(updateState, payload);
+    if (!updateState.currentVersion && S.model && S.model.appVersion) {
+      updateState.currentVersion = S.model.appVersion;
+    }
+    const highlight = shouldHighlightUpdate(updateState, S.ignoredUpdateVersion);
+    if (
+      highlight
+      && updateState.latestVersion
+      && updateState.latestVersion !== updateNotifiedVer
+      && (S.sideCollapsed || silentAuto)
+    ) {
+      updateNotifiedVer = updateState.latestVersion;
+      if (S.sideCollapsed && !updatePopOpen) {
+        showToast(`发现新版本 v${normalizeVersion(updateState.latestVersion)}，展开左侧栏可查看更新`, 'info', 4200);
+      }
+    }
+    renderUpdateUi();
+  }
+
+  async function triggerUpdateCheck({ manual = true } = {}) {
+    if (hasDesktopUpdater) {
+      sendDesktopMessage({ type: 'updater:check', manual: !!manual });
+      return;
+    }
+    if (updateState.status === 'checking') return;
+    if (manual) {
+      updateState.status = 'checking';
+      updateState.error = '';
+      renderUpdateUi();
+    }
+    try {
+      const res = await fetch('/api/update-check', { cache: 'no-store' });
+      const data = await res.json();
+      if (!data.ok) {
+        if (manual) {
+          updateState.status = 'error';
+          updateState.error = data.error || '检查更新失败';
+          if (data.releaseUrl) updateState.releaseUrl = data.releaseUrl;
+        }
+      } else {
+        applyIncomingUpdateState(data, { silentAuto: !manual });
+        return;
+      }
+    } catch (err) {
+      if (manual) {
+        updateState.status = 'error';
+        updateState.error = '无法连接本地更新接口：' + (err && err.message ? err.message : err);
+      }
+    }
+    renderUpdateUi();
+  }
+
+  function renderUpdateUi() {
+    const curVer = normalizeVersion(updateState.currentVersion || (S.model && S.model.appVersion) || '');
+    const latestVer = updateState.latestVersion ? normalizeVersion(updateState.latestVersion) : '';
+    const highlight = shouldHighlightUpdate(updateState, S.ignoredUpdateVersion);
+    const busy = updateState.status === 'checking'
+      || updateState.status === 'downloading'
+      || updateState.status === 'verifying'
+      || updateState.status === 'extracting';
+
+    if (els.updateBtn) {
+      els.updateBtn.classList.toggle('has-update', highlight);
+      els.updateBtn.classList.toggle('is-busy', busy);
+      els.updateBtn.title = highlight && latestVer
+        ? `发现新版本 v${latestVer}（点击查看更新）`
+        : (curVer && curVer !== '0.0.0' ? `当前版本 v${curVer}（点击检查更新）` : '检查更新');
+    }
+    if (els.updateDot) els.updateDot.hidden = !highlight;
+    if (els.sideUpdateDot) els.sideUpdateDot.hidden = !highlight;
+    if (els.updateVerLabel) {
+      if (highlight && latestVer) {
+        els.updateVerLabel.textContent = `v${latestVer} ↑`;
+      } else if (curVer && curVer !== '0.0.0') {
+        els.updateVerLabel.textContent = `v${curVer}`;
+      } else {
+        els.updateVerLabel.textContent = '版本';
+      }
+    }
+
+    if (!els.updatePop || els.updatePop.hidden) return;
+    const st = updateState.status;
+    let statusCls = '';
+    let statusText = '点击「检查更新」查询 GitHub 最新版本。';
+    if (st === 'checking') statusText = '正在检查 GitHub 最新版本…';
+    else if (st === 'up-to-date') { statusCls = 'is-ok'; statusText = '当前已是最新版本。'; }
+    else if (st === 'available') {
+      statusCls = 'is-ok';
+      statusText = updateState.canSelfUpdate
+        ? '发现新版本，可下载并在本地安全替换安装。'
+        : (updateState.isPortable
+          ? '发现新版本（当前版本未提供可校验增量包，请前往 GitHub 下载）。'
+          : '发现新版本（源码运行模式不支持原地覆盖，请前往 GitHub 获取）。');
+    } else if (st === 'downloading') statusText = '正在下载更新包…';
+    else if (st === 'verifying') statusText = '正在校验 SHA256 文件完整性…';
+    else if (st === 'extracting') statusText = '正在解压更新包到暂存目录…';
+    else if (st === 'ready') { statusCls = 'is-ok'; statusText = '更新已就绪，点击「重启并安装」即可生效。'; }
+    else if (st === 'error') { statusCls = 'is-err'; statusText = updateState.error || '更新失败，请稍后重试。'; }
+
+    const planDesc = (st === 'available' || st === 'downloading' || st === 'verifying' || st === 'extracting' || st === 'ready')
+      ? describeUpdatePlan(updateState.planMode, updateState.downloadBytes)
+      : '';
+    const showProgress = st === 'downloading' || st === 'verifying' || st === 'extracting';
+    const pct = Math.max(0, Math.min(100, Number(updateState.percent) || 0));
+    const progLeft = updateState.downloadBytes > 0
+      ? `${formatBytes(updateState.downloadedBytes)} / ${formatBytes(updateState.downloadBytes)}`
+      : `${pct}%`;
+    const speedTxt = st === 'downloading' ? formatSpeed(updateState.speedBps) : (st === 'verifying' ? '校验中' : (st === 'extracting' ? '解压中' : ''));
+    const hasNotes = !!(updateState.releaseNotes && String(updateState.releaseNotes).trim());
+    const relUrl = updateState.releaseUrl || 'https://github.com/NamelessAstral/Deadlock-Builds-Editor/releases/latest';
+    const ignoredThis = !!(S.ignoredUpdateVersion && latestVer && normalizeVersion(S.ignoredUpdateVersion) === latestVer);
+
+    const actions = [];
+    if (st === 'ready') {
+      actions.push('<button type="button" class="util-btn update-install" data-upd-act="install">重启并安装</button>');
+      actions.push('<button type="button" class="util-btn" data-upd-act="check">重新检查</button>');
+    } else if (st === 'downloading' || st === 'verifying' || st === 'extracting') {
+      actions.push(`<button type="button" class="util-btn" data-upd-act="cancel"${st === 'downloading' ? '' : ' disabled'}>取消下载</button>`);
+    } else if (st === 'available') {
+      if (updateState.canSelfUpdate) {
+        actions.push('<button type="button" class="util-btn primary" data-upd-act="download">下载并更新</button>');
+      }
+      actions.push('<button type="button" class="util-btn" data-upd-act="check">重新检查</button>');
+      if (latestVer && !ignoredThis) {
+        actions.push('<button type="button" class="util-btn" data-upd-act="ignore">忽略此版本</button>');
+      }
+    } else {
+      actions.push(`<button type="button" class="util-btn primary" data-upd-act="check"${st === 'checking' ? ' disabled' : ''}>${st === 'checking' ? '检查中…' : '检查更新'}</button>`);
+    }
+    if (hasNotes && (st === 'available' || st === 'ready' || st === 'up-to-date')) {
+      actions.push(`<button type="button" class="util-btn" data-upd-act="toggle-notes">${updateNotesExpanded ? '收起日志' : '更新日志'}</button>`);
+    }
+
+    const verPairHtml = latestVer && latestVer !== curVer
+      ? `v${escUpdate(curVer || '—')} → <span class="is-new">v${escUpdate(latestVer)}</span>`
+      : `当前 v${escUpdate(curVer || '—')}`;
+
+    els.updatePop.innerHTML = `
+      <div class="update-pop-head">
+        <span class="update-pop-title">软件更新</span>
+        <span class="update-ver-pair">${verPairHtml}</span>
+      </div>
+      <div class="update-status-line ${statusCls}">${escUpdate(statusText)}</div>
+      ${planDesc ? `<div class="update-plan-chip">${escUpdate(planDesc)}</div>` : ''}
+      ${showProgress ? `
+        <div class="update-progress-wrap">
+          <div class="update-progress-track"><div class="update-progress-fill" style="width:${pct}%"></div></div>
+          <div class="update-progress-meta"><span>${escUpdate(progLeft)}</span><span>${escUpdate(speedTxt)}</span></div>
+        </div>` : ''}
+      ${st === 'ready' && S.dirty ? '<div class="update-dirty-warn">检测到未保存的配装改动，建议先点「保存」再重启安装。</div>' : ''}
+      ${hasNotes && updateNotesExpanded ? `<div class="update-notes">${escUpdate(String(updateState.releaseNotes).trim())}</div>` : ''}
+      <div class="update-actions">${actions.join('')}</div>
+      <div class="update-foot">
+        <label title="启动后延迟数秒在后台静默检查更新，有新版本时仅亮绿点提醒">
+          <input type="checkbox" data-upd-act="auto-check"${S.autoCheckUpdate !== false ? ' checked' : ''}> 启动时自动检查更新
+        </label>
+        <a href="${escUpdate(relUrl)}" target="_blank" rel="noopener noreferrer" data-upd-act="open-release">GitHub Releases</a>
+      </div>`;
   }
 
   function applyTheme(theme, { persist = false } = {}) {
@@ -471,7 +698,7 @@ export function createBuildsController({
             <div class="help-row">
               <span class="help-where">轴上装备卡片</span>
               <span class="help-kbd">右键</span>
-              <span class="help-desc">编辑模式下从购买轴移出装备（不影响出装页）</span>
+              <span class="help-desc">编辑模式下从购买轴移出装备（同步清理 Cache 暂存类别中不再使用的对应物品，不影响其他常规出装类别）</span>
             </div>
             <div class="help-row">
               <span class="help-where">分支 / 变体丝带</span>
@@ -1597,6 +1824,17 @@ export function createBuildsController({
     syncReplaceSourceHighlights();
   }
 
+  function cleanupEmptyCacheCategory(e, cat) {
+    if (!e || !e.build || !cat || !isCacheCategory(cat)) return false;
+    if (store.modsOf(cat).length > 0) return false;
+    if (stripAbeMarkersFromDesc(cat.description) || ABE_ANY_RE.test(String(cat.description || ''))) return false;
+    const cats = store.catsOf(e.build);
+    const ci = cats.indexOf(cat);
+    if (ci < 0) return false;
+    store.deleteCategory(e, ci);
+    return true;
+  }
+
   function handleShopCardClick(item) {
     const pm = getActivePickState();
     if (!pm || !item) return false;
@@ -1609,6 +1847,36 @@ export function createBuildsController({
       if (where) {
         const whereCat = store.catsOf(e.build)[where.ci];
         const pmCat = store.catsOf(e.build)[pm.ci];
+        const isCacheWhere = isCacheCategory(whereCat);
+        const onPlan = advancedCtrl.getAllPlanItemIds(e).has(Number(item.id));
+        if (!isCacheWhere) {
+          const origMod = whereCat && store.modsOf(whereCat)[where.mi];
+          const modCopy = (onPlan && origMod) ? JSON.parse(JSON.stringify(origMod)) : null;
+          const liveWhereCi = store.catsOf(e.build).indexOf(whereCat);
+          if (liveWhereCi >= 0) {
+            store.removeModFromCategory(e, liveWhereCi, where.mi);
+          }
+          if (modCopy) {
+            migrateModsToCache(e.build, [modCopy]);
+            store.markDirty();
+          }
+          audio?.playModActivate(item);
+          if (modCopy) {
+            showToast(
+              whereCat === pmCat
+                ? `已从当前类别移出「${item.name}」，因高级路线仍在使用已转存至 Cache 类别`
+                : `已从「${where.catName}」移除「${item.name}」，因高级路线仍在使用已转存至 Cache 类别`,
+              'info',
+              3200,
+            );
+          } else if (whereCat === pmCat) {
+            showToast(`已从当前类别移出「${item.name}」`);
+          } else {
+            showToast(`已从「${where.catName}」类别移除此装备`);
+          }
+          renderAll();
+          return true;
+        }
         const syncRes = advancedCtrl.removeAidFromBuildSync(e, item.id);
         if (!syncRes.ok) {
           showToast(syncRes.message, 'err', 3600);
@@ -1618,6 +1886,7 @@ export function createBuildsController({
         if (liveWhereCi >= 0) {
           store.removeModFromCategory(e, liveWhereCi, where.mi);
         }
+        cleanupEmptyCacheCategory(e, whereCat);
         audio?.playModActivate(item);
         if (whereCat === pmCat) {
           showToast(`已从当前类别移出「${item.name}」`);
@@ -1648,7 +1917,44 @@ export function createBuildsController({
       showToast(`当前英雄无法使用「${item.name}」`, 'err');
       return true;
     }
-    const res = store.replaceModInCategory(e, pm.ci, pm.mi, item.id, item);
+    const targetCat = store.catsOf(e.build)[pm.ci];
+    const oldMod = targetCat && store.modsOf(targetCat)[pm.mi];
+    if (!oldMod) {
+      showToast('槽位不存在', 'err');
+      return true;
+    }
+    const used = store.usedItemMap(e);
+    const dup = used.get(Number(item.id));
+    if (dup && !(dup.ci === pm.ci && dup.mi === pm.mi)) {
+      showToast(`「${item.name}」已存在于「${dup.catName}」，不可重复替换`, 'err');
+      return true;
+    }
+    const oldAid = Number(oldMod.ability_id);
+    const changingAid = oldAid !== Number(item.id);
+    const isCacheTarget = isCacheCategory(targetCat);
+    const oldOnPlan = changingAid && advancedCtrl.getAllPlanItemIds(e).has(oldAid);
+
+    if (changingAid && isCacheTarget) {
+      const syncRes = advancedCtrl.removeAidFromBuildSync(e, oldAid);
+      if (!syncRes.ok) {
+        showToast(syncRes.message, 'err', 3600);
+        return true;
+      }
+      const liveCi = store.catsOf(e.build).indexOf(targetCat);
+      const res = store.replaceModInCategory(e, liveCi, pm.mi, item.id, item);
+      if (!res.ok) {
+        showToast(res.reason, 'err');
+        return true;
+      }
+      audio?.playModActivate(item);
+      S.pickMode = null;
+      showToast(`已替换为「${item.name}」`, 'ok');
+      renderAll();
+      return true;
+    }
+
+    const oldModCopy = (oldOnPlan && !isCacheTarget) ? JSON.parse(JSON.stringify(oldMod)) : null;
+    const res = store.replaceModInCategory(e, pm.ci, pm.mi, item.id, item, { resetMeta: !!oldModCopy });
     if (!res.ok) {
       if (res.existing) {
         showToast(`「${item.name}」已存在于「${res.existing.catName}」，不可重复替换`, 'err');
@@ -1657,9 +1963,16 @@ export function createBuildsController({
       }
       return true;
     }
+    if (oldModCopy) {
+      migrateModsToCache(e.build, [oldModCopy]);
+      store.markDirty();
+      const oldItem = itemById.get(String(oldAid));
+      showToast(`已替换为「${item.name}」，原「${oldItem ? oldItem.name : ('#' + oldAid)}」仍在高级路线中已转存至 Cache 类别`, 'info', 3400);
+    } else {
+      showToast(`已替换为「${item.name}」`, 'ok');
+    }
     audio?.playModActivate(item);
     S.pickMode = null;
-    showToast(`已替换为「${item.name}」`, 'ok');
     renderAll();
     return true;
   }
@@ -1927,9 +2240,22 @@ export function createBuildsController({
       }
       if (playSound) audio?.playFileOpen();
       applyTheme(S.theme, { persist: false });
+      if (S.model && S.model.appVersion && !updateState.currentVersion) {
+        updateState.currentVersion = S.model.appVersion;
+      }
       favDropdownOpen = false;
       advancedCtrl.syncPlanFromEntry(store.currentEntry());
       renderAll();
+      renderUpdateUi();
+      if (!updateAutoChecked) {
+        updateAutoChecked = true;
+        if (hasDesktopUpdater) sendDesktopMessage({ type: 'updater:getState' });
+        if (S.autoCheckUpdate !== false) {
+          setTimeout(() => {
+            if (S.autoCheckUpdate !== false) triggerUpdateCheck({ manual: false });
+          }, 2500);
+        }
+      }
     } catch (err) {
       store.setStatus('加载存档失败：' + err.message, 'err');
       renderStatus();
@@ -2034,6 +2360,7 @@ export function createBuildsController({
         if (els.modalBackdrop && !els.modalBackdrop.hidden) { closeModal(false); return; }
         if (els.tagPickerModal && !els.tagPickerModal.hidden) { els.tagPickerModal.hidden = true; return; }
         if (els.themePop && !els.themePop.hidden) { setThemePopOpen(false); return; }
+        if (els.updatePop && !els.updatePop.hidden) { setUpdatePopOpen(false); return; }
         if (els.ctxMenu && !els.ctxMenu.hidden) { closeContextMenu(); return; }
         if (favDropdownOpen) { favDropdownOpen = false; renderBuildsCanvas(); return; }
         if (window.__dbeFullScreen && window.chrome && window.chrome.webview) {
@@ -2052,6 +2379,7 @@ export function createBuildsController({
     document.addEventListener('mousedown', (ev) => {
       if (els.ctxMenu && !els.ctxMenu.hidden && !ev.target.closest('#ctxMenu')) closeContextMenu();
       if (els.themePop && !els.themePop.hidden && !ev.target.closest('#themeCtrl')) setThemePopOpen(false);
+      if (els.updatePop && !els.updatePop.hidden && !ev.target.closest('#updateCtrl') && !ev.target.closest('#updatePop')) setUpdatePopOpen(false);
       if (favDropdownOpen && !ev.target.closest('.build-fav-dropdown') && !ev.target.closest('[data-act="toggle-fav-dropdown"]')) {
         favDropdownOpen = false;
         renderBuildsCanvas();
@@ -2089,6 +2417,63 @@ export function createBuildsController({
       const next = opt.dataset.themeChoice;
       applyTheme(next, { persist: true });
       setThemePopOpen(false);
+    });
+    if (hasDesktopUpdater && window.chrome.webview.addEventListener) {
+      window.chrome.webview.addEventListener('message', (ev) => {
+        const msg = ev && ev.data;
+        if (msg && msg.type === 'updater:state' && msg.payload) {
+          applyIncomingUpdateState(msg.payload, { silentAuto: !updatePopOpen });
+        }
+      });
+    }
+    els.updateBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      setUpdatePopOpen(!updatePopOpen);
+    });
+    els.updatePop?.addEventListener('change', (ev) => {
+      const chk = ev.target.closest('input[data-upd-act="auto-check"]');
+      if (!chk) return;
+      S.autoCheckUpdate = !!chk.checked;
+      store.persistUi();
+    });
+    els.updatePop?.addEventListener('click', async (ev) => {
+      const link = ev.target.closest('a[data-upd-act="open-release"]');
+      if (link && hasDesktopUpdater) {
+        ev.preventDefault();
+        sendDesktopMessage({ type: 'updater:openUrl', url: link.href });
+        return;
+      }
+      const btn = ev.target.closest('[data-upd-act]');
+      if (!btn || btn.tagName === 'INPUT' || btn.tagName === 'A') return;
+      ev.stopPropagation();
+      const act = btn.dataset.updAct;
+      if (act === 'check') {
+        if (S.ignoredUpdateVersion) {
+          S.ignoredUpdateVersion = '';
+          store.persistUi();
+        }
+        triggerUpdateCheck({ manual: true });
+      } else if (act === 'download') {
+        sendDesktopMessage({ type: 'updater:download' });
+      } else if (act === 'cancel') {
+        sendDesktopMessage({ type: 'updater:cancel' });
+      } else if (act === 'toggle-notes') {
+        updateNotesExpanded = !updateNotesExpanded;
+        renderUpdateUi();
+      } else if (act === 'ignore') {
+        if (updateState.latestVersion) {
+          S.ignoredUpdateVersion = normalizeVersion(updateState.latestVersion);
+          store.persistUi();
+          renderUpdateUi();
+          showToast(`已忽略 v${S.ignoredUpdateVersion} 提示（手动检查可恢复）`, 'info', 2600);
+        }
+      } else if (act === 'install') {
+        if (S.dirty) {
+          const ok = await askConfirm('当前有未保存的配装更改。建议先取消并保存再更新。\n\n仍要立即重启并安装更新吗？', '未保存提醒');
+          if (!ok) return;
+        }
+        sendDesktopMessage({ type: 'updater:install' });
+      }
     });
     els.helpBtn?.addEventListener('click', openHelpDialog);
     audio?.onChange((snap) => {
@@ -2252,13 +2637,21 @@ export function createBuildsController({
           const ok = await askConfirm(confirmMsg, '删除类别');
           if (!ok) return;
           if (!isCacheCat && cat) {
-            for (const m of store.modsOf(cat)) {
-              const syncRes = advancedCtrl.removeAidFromBuildSync(e, m.ability_id);
-              if (!syncRes.ok) {
-                showToast(syncRes.message, 'err', 3600);
-                return;
-              }
+            const planIds = advancedCtrl.getAllPlanItemIds(e);
+            const toMigrate = store.modsOf(cat)
+              .filter((m) => m && planIds.has(Number(m.ability_id)))
+              .map((m) => JSON.parse(JSON.stringify(m)));
+            const liveCi = store.catsOf(e.build).indexOf(cat);
+            if (liveCi >= 0) {
+              store.deleteCategory(e, liveCi);
             }
+            if (toMigrate.length > 0) {
+              const mRes = migrateModsToCache(e.build, toMigrate);
+              store.markDirty();
+              showToast(`已删除类别「${dispName}」（其中 ${mRes.migratedCount} 件高级路线装备已转存至 Cache 类别）`, 'info', 3400);
+            }
+            renderAll();
+            return;
           }
           const liveCi = store.catsOf(e.build).indexOf(cat);
           if (liveCi >= 0) {
@@ -2526,17 +2919,41 @@ export function createBuildsController({
       const cat = store.catsOf(e.build)[payload.ci];
       const mod = cat && store.modsOf(cat)[payload.mi];
       if (!mod) return;
+      const shopItem = itemById.get(String(mod.ability_id));
+      const isCacheCat = isCacheCategory(cat);
+      if (!isCacheCat) {
+        const onPlan = advancedCtrl.getAllPlanItemIds(e).has(Number(mod.ability_id));
+        const modCopy = onPlan ? JSON.parse(JSON.stringify(mod)) : null;
+        const liveCi = store.catsOf(e.build).indexOf(cat);
+        if (liveCi >= 0) {
+          store.removeModFromCategory(e, liveCi, payload.mi);
+        }
+        if (modCopy) {
+          migrateModsToCache(e.build, [modCopy]);
+          store.markDirty();
+        }
+        audio?.playQuickbuyRemove();
+        renderAll();
+        showToast(
+          modCopy
+            ? `已移出「${shopItem ? shopItem.name : ('#' + mod.ability_id)}」，因高级路线仍在使用已转存至 Cache 类别`
+            : `已移出「${shopItem ? shopItem.name : ('#' + mod.ability_id)}」`,
+          modCopy ? 'info' : undefined,
+          modCopy ? 3200 : undefined,
+        );
+        return;
+      }
       const syncRes = advancedCtrl.removeAidFromBuildSync(e, mod.ability_id);
       if (!syncRes.ok) {
         showToast(syncRes.message, 'err', 3600);
         renderBuildsCanvas();
         return;
       }
-      const shopItem = itemById.get(String(mod.ability_id));
       const liveCi = store.catsOf(e.build).indexOf(cat);
       if (liveCi >= 0) {
         store.removeModFromCategory(e, liveCi, payload.mi);
       }
+      cleanupEmptyCacheCategory(e, cat);
       audio?.playQuickbuyRemove();
       renderAll();
       showToast(`已移出「${shopItem ? shopItem.name : ('#' + mod.ability_id)}」`);

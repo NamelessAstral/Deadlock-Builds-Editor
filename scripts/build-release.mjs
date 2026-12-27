@@ -52,15 +52,69 @@ for (const f of requiredBins) {
   if (!fs.existsSync(fp)) throw new Error(`缺少编译产物: ${fp}`);
 }
 
+function sha256File(filePath) {
+  const buf = fs.readFileSync(filePath);
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+function walkFilesRecursive(dir, out = []) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walkFilesRecursive(full, out);
+    else if (ent.isFile()) out.push(full);
+  }
+  return out;
+}
+
+// 与 launcher/Updater.cs ComputeAssetsContentHash 严格对齐：
+// 小写 POSIX 相对路径按码点序（Ordinal）排序，拼接 "${rel}:${sha256}\n" 后计算 UTF-8 SHA256
+function computeAssetsContentHash(assetsDir) {
+  const files = walkFilesRecursive(assetsDir, []);
+  const entries = files.map((fp) => ({
+    rel: path.relative(assetsDir, fp).split(path.sep).join('/').toLowerCase(),
+    sha: sha256File(fp),
+  }));
+  entries.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  const h = crypto.createHash('sha256');
+  for (const e of entries) {
+    h.update(`${e.rel}:${e.sha}\n`, 'utf8');
+  }
+  return { contentHash: h.digest('hex'), fileCount: entries.length };
+}
+
+function createZipFromDir(srcDir, dstZip, includeBaseDir) {
+  if (fs.existsSync(dstZip)) fs.rmSync(dstZip, { force: true });
+  const psLines = [
+    "$ProgressPreference = 'SilentlyContinue'",
+    "$ErrorActionPreference = 'Stop'",
+    'Add-Type -AssemblyName System.IO.Compression',
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem',
+    `$src = '${srcDir.replace(/'/g, "''")}'`,
+    `$dst = '${dstZip.replace(/'/g, "''")}'`,
+    `$inc = $${includeBaseDir ? 'true' : 'false'}`,
+    '[System.IO.Compression.ZipFile]::CreateFromDirectory($src, $dst, [System.IO.Compression.CompressionLevel]::Optimal, $inc)',
+  ].join('\r\n');
+  const encoded = Buffer.from(psLines, 'utf16le').toString('base64');
+  execFileSync('powershell', ['-NoProfile', '-EncodedCommand', encoded], { stdio: 'inherit' });
+}
+
+const folderName = 'Deadlock-Builds-Editor';
 const bundleName = `Deadlock-Builds-Editor-v${version}-win-x64`;
-const stageDir = path.join(outDir, bundleName);
+const coreZipName = `Deadlock-Builds-Editor-v${version}-core.zip`;
+const assetsZipName = `Deadlock-Builds-Editor-v${version}-assets.zip`;
+const stageDir = path.join(outDir, folderName);
 const zipPath = path.join(outDir, `${bundleName}.zip`);
 const shaPath = `${zipPath}.sha256`;
+const coreZipPath = path.join(outDir, coreZipName);
+const assetsZipPath = path.join(outDir, assetsZipName);
+const manifestPath = path.join(outDir, 'update-manifest.json');
 
-console.log(`2/4 在临时目录组装干净便携包: ${bundleName}`);
+console.log(`2/4 在临时目录组装干净便携包: ${bundleName} (内部目录: ${folderName})`);
 fs.mkdirSync(outDir, { recursive: true });
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dbe-release-'));
-const tmpStage = path.join(tmpRoot, bundleName);
+const tmpStage = path.join(tmpRoot, folderName);
+const tmpCore = path.join(tmpRoot, 'core');
+const tmpAssets = path.join(tmpRoot, 'assets');
 try {
   fs.mkdirSync(path.join(tmpStage, 'runtime'), { recursive: true });
   fs.mkdirSync(path.join(tmpStage, 'app'), { recursive: true });
@@ -99,9 +153,10 @@ try {
     '（源代码与构建流程全部公开在 GitHub 仓库，可自行核验或重编。）',
     '',
     '【版本升级提示】',
+    '支持在编辑器左侧栏顶部点击版本号按钮检查并一键增量更新。',
+    '解压后的 Deadlock-Builds-Editor 文件夹不带版本号，升级后无需改名或搬运配置。',
     '配置文件 config.json 与默认备份目录 backups\\ 均保存在 %LOCALAPPDATA%\\DeadlockBuildsEditor\\，',
-    '不随程序文件夹版本号变化；下载新版覆盖或解压到新文件夹时无需手动复制。',
-    '（首次启动时会自动迁移旧版 exe 同目录的 config.json 和 backups\\。）',
+    '手动覆盖解压新版同样无需复制配置（首次启动会自动迁移旧版 exe 同目录的 config.json 和 backups\\）。',
     '',
     '【项目主页与问题反馈】',
     'https://github.com/NamelessAstral/Deadlock-Builds-Editor',
@@ -111,15 +166,69 @@ try {
   ].join('\r\n');
   fs.writeFileSync(path.join(tmpStage, '使用说明.txt'), '\uFEFF' + readmeTxt, 'utf8');
 
-  console.log(`3/4 压缩生成 Zip: ${zipPath}`);
-  if (fs.existsSync(zipPath)) fs.rmSync(zipPath, { force: true });
-  const psCmd = `$ProgressPreference = 'SilentlyContinue'; Compress-Archive -LiteralPath '${tmpStage.replace(/'/g, "''")}' -DestinationPath '${zipPath.replace(/'/g, "''")}' -CompressionLevel Optimal`;
-  execFileSync('powershell', ['-NoProfile', '-Command', psCmd], { stdio: 'inherit' });
+  // 计算 runtime 与 assets 哈希并写入 app/version.json
+  const publishedAt = new Date().toISOString();
+  const runtimeHash = sha256File(path.join(tmpStage, 'runtime', 'node.exe'));
+  const { contentHash: assetsHash, fileCount: assetsFileCount } = computeAssetsContentHash(
+    path.join(tmpStage, 'app', 'public', 'assets')
+  );
+  const versionMeta = { version, publishedAt, assetsHash, runtimeHash };
+  fs.writeFileSync(path.join(tmpStage, 'app', 'version.json'), JSON.stringify(versionMeta, null, 2) + '\n', 'utf8');
 
-  console.log(`4/4 计算 SHA256 校验文件: ${shaPath}`);
-  const zipBuf = fs.readFileSync(zipPath);
-  const sha = crypto.createHash('sha256').update(zipBuf).digest('hex');
-  fs.writeFileSync(shaPath, `${sha}  ${path.basename(zipPath)}\n`, 'utf8');
+  // 组装 core（排除 runtime/ 与 app/public/assets/）与 assets（仅 app/public/assets/）
+  fs.mkdirSync(tmpCore, { recursive: true });
+  for (const name of fs.readdirSync(tmpStage)) {
+    if (name === 'runtime') continue;
+    fs.cpSync(path.join(tmpStage, name), path.join(tmpCore, name), { recursive: true });
+  }
+  fs.rmSync(path.join(tmpCore, 'app', 'public', 'assets'), { recursive: true, force: true });
+
+  fs.mkdirSync(path.join(tmpAssets, 'app', 'public'), { recursive: true });
+  fs.cpSync(path.join(tmpStage, 'app', 'public', 'assets'), path.join(tmpAssets, 'app', 'public', 'assets'), { recursive: true });
+
+  console.log(`3/4 压缩生成 Zip（全量 / 核心增量 / 素材增量）...`);
+  createZipFromDir(tmpStage, zipPath, true);
+  createZipFromDir(tmpCore, coreZipPath, false);
+  createZipFromDir(tmpAssets, assetsZipPath, false);
+
+  console.log(`4/4 计算 SHA256 并生成 update-manifest.json...`);
+  const fullStat = fs.statSync(zipPath);
+  const coreStat = fs.statSync(coreZipPath);
+  const assetsStat = fs.statSync(assetsZipPath);
+  const fullSha = sha256File(zipPath);
+  const coreSha = sha256File(coreZipPath);
+  const assetsSha = sha256File(assetsZipPath);
+  fs.writeFileSync(shaPath, `${fullSha}  ${path.basename(zipPath)}\n`, 'utf8');
+
+  const manifest = {
+    schemaVersion: 1,
+    version,
+    tag: `v${version}`,
+    publishedAt,
+    releaseUrl: `https://github.com/NamelessAstral/Deadlock-Builds-Editor/releases/tag/v${version}`,
+    core: {
+      file: coreZipName,
+      size: coreStat.size,
+      sha256: coreSha,
+    },
+    assets: {
+      file: assetsZipName,
+      size: assetsStat.size,
+      sha256: assetsSha,
+      contentHash: assetsHash,
+      fileCount: assetsFileCount,
+    },
+    runtime: {
+      sha256: runtimeHash,
+    },
+    full: {
+      file: `${bundleName}.zip`,
+      size: fullStat.size,
+      sha256: fullSha,
+      rootDir: folderName,
+    },
+  };
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
 
   // 同步更新本地展开目录（若已存在则保留用户的 config.json 与 backups/）
   if (!fs.existsSync(stageDir)) {
@@ -154,8 +263,12 @@ try {
   console.log('');
   console.log(`打包完成！`);
   console.log(`  目录: ${stageDir}`);
-  console.log(`  压缩包: ${zipPath} (${(zipBuf.length / 1024 / 1024).toFixed(2)} MB)`);
-  console.log(`  SHA256: ${sha}`);
+  console.log(`  全量包: ${zipPath} (${(fullStat.size / 1024 / 1024).toFixed(2)} MB)`);
+  console.log(`  核心包: ${coreZipPath} (${(coreStat.size / 1024 / 1024).toFixed(2)} MB)`);
+  console.log(`  素材包: ${assetsZipPath} (${(assetsStat.size / 1024 / 1024).toFixed(2)} MB)`);
+  console.log(`  清单: ${manifestPath}`);
+  console.log(`  SHA256 (full): ${fullSha}`);
+  console.log(`  assetsHash (${assetsFileCount} files): ${assetsHash}`);
 } finally {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 }

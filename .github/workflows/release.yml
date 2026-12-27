@@ -56,14 +56,15 @@ jobs:
           files: |
             .local/release/*.zip
             .local/release/*.sha256
+            .local/release/update-manifest.json
           body: |
             ## 下载与使用
 
-            1. 下载下方 `Deadlock-Builds-Editor-v*-win-x64.zip` 并**完整解压**。
+            1. **首次下载或手动升级**请下载下方 `Deadlock-Builds-Editor-v*-win-x64.zip` 并**完整解压**（其余 `*-core.zip` / `*-assets.zip` / `update-manifest.json` 为内置增量更新专用，无需手动下载）。
             2. **编辑前务必关闭 Deadlock 游戏客户端**（游戏仅在启动时读取一次配装文件，运行期间修改不会生效，且游戏内改动配装或触发回写/云同步会覆盖磁盘文件）。
             3. 双击 `DeadlockBuildsEditor.exe` 启动（免装 Node.js，独立 Windows 窗口）。
 
             > **首次启动 SmartScreen 提示**：本工具免费开源且未购买商业代码签名证书，首次双击可能弹出「Windows 已保护你的电脑」，点击「更多信息 → 仍要运行」即可。包内附带 SHA256 校验文件，所有代码与构建流程均在本仓库公开。
             >
-            > **版本升级**：配置文件 `config.json` 与默认备份目录 `backups\` 存储在 `%LOCALAPPDATA%\DeadlockBuildsEditor\`，不随版本目录变化，升级新版无需手动复制（首次启动会自动迁移旧版同目录的配置与备份）。
+            > **版本升级**：从 v1.2.1 起支持在编辑器左侧栏顶部点击版本号按钮一键增量更新；配置文件 `config.json` 与默认备份目录 `backups\` 存储在 `%LOCALAPPDATA%\DeadlockBuildsEditor\`，不随版本目录变化，升级新版无需手动复制（首次启动会自动迁移旧版同目录的配置与备份）。
           generate_release_notes: true

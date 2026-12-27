@@ -606,6 +606,8 @@ export function createBuildStore() {
     openGroups: {},
     sideCollapsed: false,
     theme: 'warm',
+    autoCheckUpdate: true,
+    ignoredUpdateVersion: '',
     inspectorCollapsed: false,
     heroSort: 0,
     buildSort: 0,
@@ -1206,7 +1208,7 @@ export function createBuildStore() {
     return { ok: true, mi: c.mods.length - 1 };
   }
 
-  function replaceModInCategory(entry, ci, mi, abilityId, newItemMeta = null) {
+  function replaceModInCategory(entry, ci, mi, abilityId, newItemMeta = null, { resetMeta = false } = {}) {
     const c = catsOf(entry && entry.build)[ci];
     if (!c || !Array.isArray(c.mods) || !c.mods[mi]) return { ok: false, reason: '槽位不存在' };
     const oldId = Number(c.mods[mi].ability_id);
@@ -1215,9 +1217,13 @@ export function createBuildStore() {
     if (dup && !(dup.ci === ci && dup.mi === mi)) {
       return { ok: false, reason: '重复装备', existing: dup };
     }
-    c.mods[mi].ability_id = Number(abilityId);
-    if (oldId !== Number(abilityId) && (!newItemMeta || !newItemMeta.imbue)) {
-      delete c.mods[mi].imbue_target_ability_id;
+    if (resetMeta && oldId !== Number(abilityId)) {
+      c.mods[mi] = { ability_id: Number(abilityId) };
+    } else {
+      c.mods[mi].ability_id = Number(abilityId);
+      if (oldId !== Number(abilityId) && (!newItemMeta || !newItemMeta.imbue)) {
+        delete c.mods[mi].imbue_target_ability_id;
+      }
     }
     focusMod(ci, mi);
     markDirty();
@@ -1481,6 +1487,10 @@ export function createBuildStore() {
     state.theme = (ui.theme === 'warm' || ui.theme === 'graphite' || ui.theme === 'classic')
       ? ui.theme
       : 'warm';
+    state.autoCheckUpdate = ui.autoCheckUpdate !== false;
+    state.ignoredUpdateVersion = typeof ui.ignoredUpdateVersion === 'string'
+      ? ui.ignoredUpdateVersion.trim()
+      : '';
     state.skillDockOpen = false;
     state.audioUi = (ui.audio && typeof ui.audio === 'object' && !Array.isArray(ui.audio))
       ? { ...ui.audio }
@@ -1546,6 +1556,8 @@ export function createBuildStore() {
         openGroups: state.openGroups,
         sideCollapsed: state.sideCollapsed,
         theme: state.theme,
+        autoCheckUpdate: state.autoCheckUpdate !== false,
+        ignoredUpdateVersion: typeof state.ignoredUpdateVersion === 'string' ? state.ignoredUpdateVersion : '',
       };
       if (state.audioUi && typeof state.audioUi === 'object') {
         payload.audio = state.audioUi;

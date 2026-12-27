@@ -121,6 +121,16 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+.adv-chip-btn.is-restore-missing {
+  border-color: rgba(243, 201, 105, 0.58);
+  color: #FFE8AD;
+  background: rgba(243, 201, 105, 0.12);
+}
+.adv-chip-btn.is-restore-missing:hover:not(:disabled) {
+  border-color: #F3C969;
+  background: rgba(243, 201, 105, 0.22);
+  color: #FFF4D2;
+}
 
 .adv-slot-badge {
   display: inline-flex;

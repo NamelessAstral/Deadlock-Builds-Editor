@@ -5,7 +5,7 @@
 ## 0. 推荐总控入口
 
 - **`node scripts/update-data.mjs --mode patch|major|full-ui [--refresh] [--offline]`** — 一键串联数据拉取（含 `schinese` 与四级中文名回退）、按需增量抓图标、生成商店/技能详情、同步至 `editor/lib/`、运行全部单测并输出变更与待本地化报告。
-- **`node scripts/build-release.mjs [--version <ver>]`** — 一键编译 `launcher/` WebView2 原生桌面壳并组装绿色便携版 `.zip` 与 `.sha256` 到 `.local/release/`。
+- **`node scripts/build-release.mjs [--version <ver>] [--skip-build]`** — 一键编译 `launcher/` WebView2 原生桌面壳并组装绿色便携版全量/核心/资源三层 `.zip`、`.sha256` 与 `update-manifest.json` 到 `.local/release/`。
 
 ## 1. 脚本总览与常用命令
 

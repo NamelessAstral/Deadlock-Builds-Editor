@@ -16,7 +16,11 @@ import {
   findAllCacheCategoryIndices,
   getCacheDescMaxBytes,
   ensureCacheCategory,
+  collectPlanItemIds,
+  collectMissingPlanItemIds,
+  restoreMissingPlanModsToCache,
   pruneUnusedCacheMods,
+  pruneRemovedPlanCacheMods,
   simulatePlan,
   planAddItem,
   planRemoveNode,
@@ -876,6 +880,7 @@ export function createAdvancedController({
   let curEntryKey = null;
   let curPlan = createEmptyPlan();
   let lastRenderCtx = null;
+  let restoringMissingCache = false;
 
   let shellEls = null;
   let worldTransformRaf = 0;
@@ -2172,10 +2177,39 @@ export function createAdvancedController({
   function commitPlanChange(entry, { rerenderCanvas = true } = {}) {
     if (!entry || !entry.build) return;
     const prevStats = getCacheDescMaxBytes(entry.build);
+    const prevPlan = readPlanFromBuild(entry.build);
+    const catsBefore = store.catsOf(entry.build);
+    const sel = store.state.selection;
+    const selCatObj = (sel && (sel.type === 'category' || sel.type === 'mod')) ? (catsBefore[sel.ci] || null) : null;
+    const selModObj = (sel && sel.type === 'mod' && selCatObj) ? (store.modsOf(selCatObj)[sel.mi] || null) : null;
+    const pickCatObj = store.state.pickMode ? (catsBefore[store.state.pickMode.ci] || null) : null;
+
+    const cachePruneRes = pruneRemovedPlanCacheMods(entry.build, prevPlan, curPlan);
     writePlanToBuild(entry.build, curPlan);
+
+    const catsAfter = store.catsOf(entry.build);
+    if (pickCatObj) {
+      const nextPickCi = catsAfter.indexOf(pickCatObj);
+      if (nextPickCi >= 0) store.state.pickMode.ci = nextPickCi;
+      else store.state.pickMode = null;
+    }
+    if (selCatObj) {
+      const nextSelCi = catsAfter.indexOf(selCatObj);
+      if (nextSelCi < 0) {
+        store.focusBuild();
+      } else if (sel.type === 'category') {
+        store.focusCategory(nextSelCi);
+      } else if (sel.type === 'mod') {
+        const nextSelMi = selModObj ? store.modsOf(selCatObj).indexOf(selModObj) : -1;
+        if (nextSelMi >= 0) store.focusMod(nextSelCi, nextSelMi);
+        else store.focusCategory(nextSelCi);
+      }
+    }
+    store.validateSelection();
+
     const nextStats = getCacheDescMaxBytes(entry.build);
     let needRerender = rerenderCanvas;
-    if (nextStats.abeCount !== prevStats.abeCount) {
+    if (cachePruneRes.removedCount > 0 || cachePruneRes.removedCategory || nextStats.abeCount !== prevStats.abeCount) {
       needRerender = true;
     }
     if (nextStats.abeCount > prevStats.abeCount && nextStats.abeCount >= 2) {
@@ -2201,7 +2235,7 @@ export function createAdvancedController({
     const entry = store.currentEntry();
     if (!entry || !entry.parsed || !store.state.editMode) return;
     if (isPlanItemsEmpty(curPlan)) return;
-    askConfirm('清空高级路线中的所有物品节点与分支？（不会删除出装类别里的装备，可用「清理暂存」整理）', '清空物品路线')
+    askConfirm('清空高级路线中的所有物品节点与分支？（将自动移除「Advance Build Editor Cache」中对应的暂存物品，不影响其他常规出装类别）', '清空物品路线')
       .then((ok) => {
         if (!ok) return;
         planClearItems(curPlan);
@@ -2232,6 +2266,56 @@ export function createAdvancedController({
         : '已移除空的暂存类别',
       'ok',
     );
+  }
+
+  async function handleRestoreMissingCache() {
+    if (restoringMissingCache) return;
+    const entry = store.currentEntry();
+    if (!entry || !entry.parsed || !entry.build || !store.state.editMode) return;
+    const missingAids = collectMissingPlanItemIds(entry.build, curPlan);
+    if (!missingAids.length) return;
+
+    restoringMissingCache = true;
+    const entryKey = entry.key;
+    const heroId = entry.heroId;
+    const buildId = entry.buildId;
+    const buildName = String(entry.build.name ?? '');
+    let recovered = {};
+    try {
+      const resp = await fetch('/api/recover-mod-meta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ heroId, buildId, buildName, abilityIds: missingAids }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.ok && data.recovered && typeof data.recovered === 'object') {
+          recovered = data.recovered;
+        }
+      }
+    } catch {
+      recovered = {};
+    } finally {
+      restoringMissingCache = false;
+    }
+
+    const curEntry = store.currentEntry();
+    if (!curEntry || curEntry.key !== entryKey || !store.state.editMode || !curEntry.build) return;
+    const res = restoreMissingPlanModsToCache(curEntry.build, curPlan, recovered, {
+      validateImbue: (aid, imbueId) => {
+        const opts = store.getImbueOptions(curEntry, aid);
+        return Array.isArray(opts) && opts.some((sk) => Number(sk.abilityId) === Number(imbueId));
+      },
+    });
+    if (res.addedCount <= 0) return;
+    store.markDirty();
+    if (onPlanCommitted) onPlanCommitted(curEntry, { rerenderCanvas: true });
+    render(curEntry);
+    if (res.restoredMetaCount > 0) {
+      showToast(`已补回 ${res.addedCount} 件缺失暂存装备（其中 ${res.restoredMetaCount} 件已从历史备份恢复备注与配置）`, 'ok', 3600);
+    } else {
+      showToast(`已补回 ${res.addedCount} 件缺失暂存装备`, 'ok', 2800);
+    }
   }
 
   function wireShellEvents() {
@@ -2423,6 +2507,8 @@ export function createAdvancedController({
         notifyConfigChange(true);
       } else if (act === 'prune-cache') {
         handlePruneCache();
+      } else if (act === 'restore-missing-cache') {
+        handleRestoreMissingCache();
       } else if (act === 'clear-items') {
         handleClearItems();
       }
@@ -5044,6 +5130,7 @@ export function createAdvancedController({
 
     const buildCats = entry && entry.build ? store.catsOf(entry.build) : [];
     const hasCacheMods = findAllCacheCategoryIndices(buildCats).some((ci) => store.modsOf(buildCats[ci]).length > 0);
+    const missingAids = (entry && entry.parsed && entry.build) ? collectMissingPlanItemIds(entry.build, curPlan) : [];
     const boonLabel = BOON_MODE_LABELS[viewState.boonMode] || '技能点余量';
     const scaleRowsHtml = SCALE_CHANNELS.map((ch) => {
       const pct = Math.round(viewState[ch.key] * 100);
@@ -5064,6 +5151,7 @@ export function createAdvancedController({
         <button type="button" class="b-btn sm sd-tool-btn sd-adv-btn active" data-dock-act="advanced" aria-pressed="true" title="切换高级模式">高级模式</button>
         <button type="button" class="adv-chip-btn" data-adv-act="reset-view" title="仅重置横轴比例尺与视口位置">复位</button>
         <button type="button" class="adv-chip-btn" data-adv-act="prune-cache"${(!editMode || !hasCacheMods) ? ' disabled' : ''}>清理暂存物品</button>
+        ${missingAids.length > 0 ? `<button type="button" class="adv-chip-btn is-restore-missing" data-adv-act="restore-missing-cache"${!editMode ? ' disabled' : ''} title="高级路线中有 ${missingAids.length} 件装备不在当前出装中，点击补回 Cache 类别并尝试从历史备份恢复备注与配置">补齐缺失暂存 (${missingAids.length})</button>` : ''}
         <button type="button" class="b-btn sm danger" data-adv-act="clear-items"${(!editMode || itemsEmpty) ? ' disabled' : ''}>清空物品</button>
         <button type="button" class="b-btn sm danger" data-dock-act="clear"${(!editMode || !ch.length) ? ' disabled' : ''}>清空加点</button>
       </div>
@@ -6099,7 +6187,7 @@ export function createAdvancedController({
       return true;
     }
 
-    // 若当前激活路径（含已激活变体）已有该物品，右键从路线移除，不动出装与 cache 类别
+    // 若当前激活路径（含已激活变体）已有该物品，右键从路线移除，并同步清理 Cache 类别中不再使用的对应物品（不动常规出装类别）
     const simCur = simulatePlan(plan, itemById, viewState.activeVariants, sellPrioMap);
     const effCur = resolveEffectiveActivePath(simCur, viewState.activeBranchId, viewState.activeVariants);
     const existingNode = effCur.effectiveChain.find((sn) => Number(sn.aid) === Number(item.id));
@@ -6199,6 +6287,12 @@ export function createAdvancedController({
     return { ok: true, removedCount: res.removedCount };
   }
 
+  function getAllPlanItemIds(entry) {
+    if (!entry || !entry.parsed || !entry.build) return new Set();
+    const plan = (curEntryKey === entry.key) ? curPlan : readPlanFromBuild(entry.build);
+    return collectPlanItemIds(plan);
+  }
+
   function getActiveBranchItemIds(entry) {
     if (!entry || !entry.parsed || !entry.build) return new Set();
     const plan = (curEntryKey === entry.key) ? curPlan : readPlanFromBuild(entry.build);
@@ -6239,6 +6333,7 @@ export function createAdvancedController({
     hasSelectedNodes: () => !!(store.state.editMode && viewState.selectedNodes.nodeIds.length > 0),
     getReplaceSourceAids: () => viewState.replaceSourceAids.slice(),
     removeAidFromBuildSync,
+    getAllPlanItemIds,
     clearSkillMarksForEntry,
     syncSkillMarksAfterOrderChange,
     getActiveBranchItemIds,

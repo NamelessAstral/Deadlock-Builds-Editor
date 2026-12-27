@@ -47,11 +47,11 @@ Deadlock-Builds-Editor/
     public/                 shop.html、css/、js/、assets/（离线图片与 66 个 mp3）
     lib/{kv3,proto,entries}.mjs
     lib/*.json              自动生成的数据表（禁止手改！）
-    test/                   smoke.mjs（6 项）与 advanced-model.test.mjs（57 项）
+    test/                   smoke.mjs（6 项）与 advanced-model.test.mjs（62 项）
   launcher/                 Windows x64 WebView2 原生薄壳（C# / net48）
   scripts/                  数据抓取、详情生成、同步与打包管线
     update-data.mjs         一键总控（支持 patch / major / full-ui + Diff 报告）
-    build-release.mjs       一键编译桌面壳 + 组装绿色便携 Zip + SHA256
+    build-release.mjs       一键编译桌面壳 + 组装全量/核心/资源三层 Zip、SHA256 与 update-manifest.json
     data/                   结构化数据、清单与 snapshot.json
     reference/              自动生成的英雄 / 技能 / 装备对照表 Markdown
   docs/                     深度文档（见文末文档路由）
@@ -76,7 +76,7 @@ deadlock-api /v1/assets/{items,heroes,build-tags} ─┐
 ```powershell
 # 编辑器与自检
 npm start                                                      # 启动服务并打开 http://127.0.0.1:4147
-npm test                                                       # 必过：smoke.mjs 6/6 + advanced-model.test.mjs 57/57
+npm test                                                       # 必过：smoke.mjs 6/6 + advanced-model.test.mjs 62/62
 node editor/server.mjs --file editor/test/binary.kv3 --port 0 --config .local/tmp-config.json  # 临时探活（不污染本机 config.json）
 
 # 数据更新（详细说明见 docs/UPDATING-DATA.md）
@@ -86,7 +86,7 @@ node scripts/update-data.mjs --mode patch --offline            # 纯离线重生
 
 # 桌面版打包
 dotnet build launcher/DeadlockBuildsEditor.csproj -c Release   # 仅编译桌面壳
-npm run build:release                                          # 产出 .local/release/ 下的便携目录、.zip 与 .sha256
+npm run build:release                                          # 产出 .local/release/ 下的便携目录、三层 .zip（win-x64/core/assets）、.sha256 与 update-manifest.json
 ```
 
 ---
@@ -97,7 +97,7 @@ npm run build:release                                          # 产出 .local/r
 2. **图标只存原样字节**：不缩放、不重编码、不转 JPEG；调色板 PNG 只校验签名与 IHDR 尺寸。
 3. **技能图标口径**：只抓 `development_state = release` 的可用英雄 × 4 主图；唯一例外是希尔芙（Silver）狼人开大 1/2/3 技能 3 张变体。
 4. **真实存档写回铁律**：写回前必须关游戏；改动保存或编解码逻辑后必跑 `node editor/test/smoke.mjs` 与 `node editor/test/advanced-model.test.mjs`。
-5. **编辑器离线独立运行**：运行时不联网、不依赖游戏目录（仅 `/game-fonts/*` 按需读取本机字体，缺失时回退系统字体）。
+5. **核心编辑离线独立运行**：编辑过程不联网、不依赖游戏目录（仅 `/game-fonts/*` 按需读取本机字体，缺失时回退系统字体）；联网仅限于可选的检查与下载 GitHub Release 更新。
 6. **端口与配置隔离**：临时探测务必传 `--config <临时路径>`（推荐 `--port 0` 自动分配端口），测试完立即关闭进程，严禁污染本机 `editor/config.json`。
 7. **清理文件走回收站**（Windows 本地维护约定）：使用 `Microsoft.VisualBasic.FileIO.FileSystem` + `SendToRecycleBin`，删前确认路径与大小，删后核验 `$RECYCLE.BIN`。
 

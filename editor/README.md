@@ -2,7 +2,7 @@
 
 在游戏外读写 Deadlock 的 `cached_hero_builds.kv3`：查看/编辑配装内容、收藏、技能加点、装备与标签图标，写回后由游戏加载。
 
-本地网页版：Node.js 起一个只监听 `127.0.0.1` 的 HTTP 服务 + 原生前端界面。**无第三方依赖、无前端构建、不需要联网。**
+本地网页版：Node.js 起一个只监听 `127.0.0.1` 的 HTTP 服务 + 原生前端界面。**无第三方依赖、无前端构建、核心编辑完全离线（仅可选检查更新时访问 GitHub API）。**
 
 > **状态：可用。** 读写全链路已在真实游戏验证（写入 → 游戏读取 → 游戏回写后与原文件逐字节一致）。视觉色值/坐标详见 [`../docs/UI-BLUEPRINT.md`](../docs/UI-BLUEPRINT.md)，业务不变量与当前待办详见 [`../docs/HANDOFF.md`](../docs/HANDOFF.md)。
 
@@ -44,6 +44,8 @@
     "openGroups": { "id64": true },
     "sideCollapsed": false,
     "theme": "warm",
+    "autoCheckUpdate": true,
+    "ignoredUpdateVersion": "",
     "audio": {
       "volume": 1,
       "muted": false
@@ -84,6 +86,8 @@
 | `file` | 配装文件路径；缺失或文件不存在时自动重新探测 |
 | `backupDir` | 备份目录；留空 `""` 时动态跟随默认路径（便携版 `%LOCALAPPDATA%\DeadlockBuildsEditor\backups`，开发态 `editor\backups`；旧版带版本号目录路径启动时自动迁移并清空），仅手动自定义时写入绝对路径 |
 | `ui.theme` | 外围界面主题（`'warm'` 暖炭墨，默认 / `'graphite'` 石墨灰 / `'classic'` 深海蓝）；不影响高级模式语义色与居中商店画布 |
+| `ui.autoCheckUpdate` | 启动后静默检查 GitHub 新版本开关（默认 `true`） |
+| `ui.ignoredUpdateVersion` | 用户选择「忽略此版本」的版本号（默认 `""`） |
 | `ui.audio` | 音效音量与静音开关（`{ volume: 0..1, muted: boolean }`，默认 `{ volume: 1, muted: false }`） |
 | `ui.onlyOfficial` | 「仅显示可用英雄」（按 `playable` 判定，= `development_state = release`；旧数据缺该字段时退回看中文名） |
 | `ui.onlyWithBuilds` | 「仅显示有配装的英雄」 |
@@ -101,7 +105,7 @@
 
 ### 3.1 主界面：复刻商店与「出装」整合页（`/` 与 `/shop.html`）
 - 默认 `/` 与 `/shop.html` 进入无顶栏 `100vh` 整合页（居中 `1200×960` 等比缩放商店 + 左右可折叠浮层边栏 + 默认收起 `#skillDock` 抽屉 + 66 个离线 `.mp3` 音效）。
-- 启动/加载文件默认不选中任何出装（出装页留空），手动选装后默认只读预览态（`editMode: false`）；操作栏最左为「备份目录」，GitHub 右侧为 `?` 帮助按钮（仅说明本编辑器特有鼠标操作）；类别描述禁止输入/粘贴回车换行，按框体尺寸与装备占高动态计算行数并末位省略；`server.mjs` 按需通过 `/game-fonts/*` 提供本机原版字体（缺失自动回退系统无衬线）。
+- 启动/加载文件默认不选中任何出装（出装页留空），手动选装后默认只读预览态（`editMode: false`）；操作栏最左为「备份目录」，GitHub 右侧依次为版本更新胶囊、外围主题切换与 `?` 帮助按钮（仅说明本编辑器特有鼠标操作）；类别描述禁止输入/粘贴回车换行，按框体尺寸与装备占高动态计算行数并末位省略；`server.mjs` 按需通过 `/game-fonts/*` 提供本机原版字体（缺失自动回退系统无衬线）。
 - 高级模式、界面交互不变量与视觉/音效参数分别见 [`../docs/HANDOFF.md`](../docs/HANDOFF.md) 与 [`../docs/UI-BLUEPRINT.md`](../docs/UI-BLUEPRINT.md)。
 
 > 注：旧版纯文字编辑页原 `public/index.html` 已脱钩归档至 `.local/archive-legacy-index/index.html`（已忽略，不再服务或上传）。
@@ -131,7 +135,7 @@ editor/
   public/
     shop.html              复刻商店与「出装」整合页（默认 `/`）
     css/{shop,tooltip,builds,advanced}.css
-    js/{build-store,builds-view,advanced-model,advanced-view,ability-tooltip,item-card,item-tooltip,shop-audio,shop-filters,shop-app}.js
+    js/{build-store,builds-view,advanced-model,advanced-view,ability-tooltip,item-card,item-tooltip,shop-audio,shop-filters,shop-app,updater-utils}.js
     assets/
       app-icon.svg         网页 favicon（纯三色矢量「星包眼」，与 launcher/app-icon.svg 同源）
       ability-ui/{upgrade,frames,tooltip}/  技能加点 UI 46（upgrade 13 / frames 14 / tooltip 19）
@@ -147,6 +151,7 @@ editor/
     kv3.mjs                KV3 文本读写 + 二进制 v5 解码/编码（含 LZ4）
     proto.mjs              CMsgHeroBuild 与外壳的 protobuf 编解码（保留未知字段）
     entries.mjs            从 blob 中提取 buildId / heroId / 标题 / 外壳字段
+    backup-recovery.mjs    从 _last_saved.kv3 与历史备份中递归恢复缺失物品备注与配置
     heroes.json            65 英雄（含 playable / minimapIcon / smallIcon，勿手改）
     items.json             156 标准装备（含 id / cat / imbue / imbueTargetRule，勿手改）
     skills.json            44 可用英雄 × 4 技能（含 numerical abilityId / isUltimate，勿手改）
@@ -156,7 +161,7 @@ editor/
   backups/                 默认备份目录（保留最近 20 份，已忽略）
   test/
     smoke.mjs              编解码自检
-    advanced-model.test.mjs 高级模式引擎单元测试（57 项）
+    advanced-model.test.mjs 高级模式引擎单元测试（62 项）
     binary.kv3             自检样本（游戏写出的二进制 KV3）
     expected-text.kv3      自检基准（游戏验证过的文本 KV3）
 ```
@@ -174,9 +179,11 @@ editor/
 | GET | `/game-fonts/<文件名>` | 按需从本机 Deadlock 目录提供原版 `.ttf/.otf` 字体（白名单单段文件名，未装游戏返回 404） |
 | GET | `/api/shop-data` | 返回中文商店全量装备、46 项过滤树、染色表、`heroBuildupRates`（64 英雄累积量系数）、`scaleMeta`、`statMods`、`costBonuses` 与 `heroStatGrowth`（65 英雄）（读取 `lib/shop-items.json`） |
 | GET | `/api/skill-details` | 返回 179 条技能（176 基础 + 3 狼人变体）离线中文详情、升级文案与 `scaleMeta`（读取 `lib/skill-details.json`） |
-| GET | `/api/state?file=...` | 解析文件并返回完整模型（entries / heroes / items / skills / tagIcons / ui / backupDir） |
+| GET | `/api/state?file=...` | 解析文件并返回完整模型（entries / heroes / items / skills / tagIcons / ui / backupDir / appVersion） |
 | POST | `/api/save` | 接收整个模型，校验后写回 |
-| POST | `/api/ui` | 保存界面状态（`onlyOfficial` / `onlyWithBuilds` / `heroSort` / `buildSort` / `openGroups` / `sideCollapsed` / `theme` / `audio` / `advanced` 22 项经 `sanitizeAdvancedUi` 校验夹取） |
+| POST | `/api/recover-mod-meta` | 严格按 `heroId + buildId + buildName` 从 `_last_saved.kv3` 与历史备份递归恢复缺失物品备注/强化/出售优先级 |
+| POST | `/api/ui` | 保存界面状态（`onlyOfficial` / `onlyWithBuilds` / `heroSort` / `buildSort` / `openGroups` / `sideCollapsed` / `theme` / `autoCheckUpdate` / `ignoredUpdateVersion` / `audio` / `advanced` 22 项经 `sanitizeAdvancedUi` 校验夹取） |
+| GET | `/api/update-check` | 非桌面/浏览器开发态只读检查 GitHub 最新 Release（`canSelfUpdate: false`） |
 | GET | `/api/profiles` | 检测到的 Steam 账号列表（`persona` / `steamId3` / `file` / `exists`） |
 | GET | `/api/browse` | 弹系统文件选择框，返回所选文件路径 |
 | GET | `/api/pick-folder` | 弹系统文件夹选择框，返回所选目录 |
@@ -197,7 +204,7 @@ editor/
 4. **KV3 编码**：`encodeBinaryKV5(root, { compress: true })` 整体序列化。
 5. **安全检查**：输出不足原文件 50%，或所有 blob 总字节为 0 → 中止，原文件不动。
 6. **带时间戳备份**到 `backupDirPath()`（默认 `editor/backups`，保留最近 20 份；文件名日期时间后缀为保存时刻本机本地时间）。
-7. **原子写入**：写 `<文件>.tmp` → 回读解析校验 → `rename` 替换；校验失败删临时文件、原文件不动。
+7. **原子写入**：写 `<文件>.tmp` → 回读解析校验 → `rename` 替换；校验失败删临时文件、原文件不动。成功后额外原子更新 `backupDir/_last_saved.kv3`（不占 20 份轮转配额）供后续恢复游戏内误删装备的备注与配置。
 8. 返回分区计数与备份路径。
 
 > 编辑器写出的文件比游戏写的大（因为游戏引擎跨 blob 共享 LZ4 压缩窗口）。游戏启动读入后会用自身压缩器重写，体积恢复正常。
@@ -271,7 +278,7 @@ node test\advanced-model.test.mjs
 ```
 
 - `smoke.mjs`（6/6 全通过，**改 `kv3.mjs` / `proto.mjs` 后必跑**）：二进制 KV3 解码 → 文本比对、文本再解析一致性、blob protobuf 往返字节一致。
-- `advanced-model.test.mjs`（57/57 全通过，**改 `advanced-model.js` 或 `build-store.js` 加点/历史函数后必跑**）：基于真实 156 装备与 `KV3 + Protobuf` 往返验证复合前置补全、防同路径重复前置、子分支占用拦截、跨系 `4.8k` 双星、12 格 `sellManual` 区分汰换、拖放排序不变量、`ABE2` 单行紧凑压缩率/非 `ABE2` 安全回退、多类别自动分片/乱序读取/自动回收与超长备注溢出、`computeRemainingSkillPoints` 技能点余量计算、技能加点去重/留点落位/同级合并、技能点拖拽换序（双模/`Shift` 拆阶/`useless_delay` 静默拦截）、纵拖同阶互换/半成品自动改点与退高阶找零/左侧按钮整行互换、装备插空排序、撤回/重做历史语义、`getBranchSnapshotAtSouls` 分支快照、技能实时修正（冷却/强化/元灵/范围/充能）、进度游标快照规则（含 `soulSouls < itemSouls` 夹取）、物品实时修正（仅超凡冷却减物品 CD），变体汇入校验、两段式自动续接、无损解绑补前置与手动续接去重、`planSwapWithParent` 互换、`planReplaceNodes` 多选批量替换/变体替换继承手动与自动汰换（含 `sellOverrides`、入向重定向与回退重吸附）、`planRemoveNodes` 批量删除、按变体独立 `sellOverrides`、`ABE2` v3/v2 往返、变体复合路径/悬停主轴平行段、共用竖线命中裁剪、缩回交点 `F`/`E` 形延展竖线、跨分支拖拽变体前置校验与同轨重叠续接拦截，以及核心物品按节点独立标记、技能标记按 `(aid, tier)` 绑定与迁移/清理、零物品仅技能标记载体保护、`ABE2` v4 与高 32 位技能 ID 往返。
+- `advanced-model.test.mjs`（62/62 全通过，**改 `advanced-model.js` 或 `build-store.js` 加点/历史函数后必跑**）：基于真实 156 装备与 `KV3 + Protobuf` 往返验证复合前置补全、防同路径重复前置、子分支占用拦截、跨系 `4.8k` 双星、12 格 `sellManual` 区分汰换、拖放排序不变量、`ABE2` 单行紧凑压缩率/非 `ABE2` 安全回退、多类别自动分片/乱序读取/自动回收与超长备注溢出、`computeRemainingSkillPoints` 技能点余量计算、技能加点去重/留点落位/同级合并、技能点拖拽换序（双模/`Shift` 拆阶/`useless_delay` 静默拦截）、纵拖同阶互换/半成品自动改点与退高阶找零/左侧按钮整行互换、装备插空排序、撤回/重做历史语义、`getBranchSnapshotAtSouls` 分支快照、技能实时修正（冷却/强化/元灵/范围/充能）、进度游标快照规则（含 `soulSouls < itemSouls` 夹取）、物品实时修正（仅超凡冷却减物品 CD），变体汇入校验、两段式自动续接、无损解绑补前置与手动续接去重、`planSwapWithParent` 互换、`planReplaceNodes` 多选批量替换/变体替换继承手动与自动汰换（含 `sellOverrides`、入向重定向与回退重吸附）、`planRemoveNodes` 批量删除、按变体独立 `sellOverrides`、`ABE2` v3/v2 往返、变体复合路径/悬停主轴平行段、共用竖线命中裁剪、缩回交点 `F`/`E` 形延展竖线、跨分支拖拽变体前置校验与同轨重叠续接拦截，以及核心物品按节点独立标记、技能标记按 `(aid, tier)` 绑定与迁移/清理、零物品仅技能标记载体保护、`ABE2` v4 与高 32 位技能 ID 往返，以及 `updater-utils` 版本比较与增量更新计划辅助函数。
 
 ---
 
@@ -293,5 +300,5 @@ node test\advanced-model.test.mjs
 ## 11. 环境
 
 - Windows + Node.js（PATH 里可直接 `node`）
-- 无 npm 依赖，不联网
+- 无 npm 依赖；核心编辑完全离线（仅可选 `/api/update-check` 访问 GitHub API）
 - 默认端口 `4147`（仅监听 `127.0.0.1`）
