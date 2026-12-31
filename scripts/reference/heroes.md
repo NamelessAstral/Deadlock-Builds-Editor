@@ -1,7 +1,7 @@
 # Deadlock 英雄对照表
 
 - 数据源: deadlock-api.com /v1/assets/heroes + 本机游戏本地化
-- 抓取时间: 2026-12-22 01:42:22 UTC
+- 抓取时间: 2026-12-31 12:05:53 UTC
 - 英雄总数: 65；可用 44 个；其余标注 disabled / in development
 - 可用判定: development_state === "release"
 

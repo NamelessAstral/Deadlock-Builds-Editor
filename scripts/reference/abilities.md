@@ -1,7 +1,7 @@
 # Deadlock 英雄技能对照表
 
 - 数据源: deadlock-api.com /v1/assets/heroes（signature1..4）+ /v1/assets/items（技能名 / 数值 ID）+ 本机本地化（中文）
-- 抓取时间: 2026-12-22 01:42:22 UTC
+- 抓取时间: 2026-12-31 12:05:53 UTC
 - 范围: 仅可用英雄（44 个）的 4 个技能；不可用英雄留空
 
 | 英雄编号 | 英雄 | 槽位 | 技能内部开发名 | 英文技能名 | 中文技能名 | 技能ID |
@@ -177,7 +177,7 @@
 | 87 | Nurse Harrow | 1 | ability_nurse_leech_therapy | Leech Therapy | 水蛭疗法 | 267712790 |
 | 87 | Nurse Harrow | 2 | ability_nurse_adrenaline_rush | Wretched Vapors | 污浊蒸汽 | 3621314027 |
 | 87 | Nurse Harrow | 3 | ability_nurse_healing_needles | Healing Needles | 疗伤针头 | 683490631 |
-| 87 | Nurse Harrow | 4 | ability_nurse_fear | Lurking Terrors | 恐惧潜伏 | 3427093887 |
+| 87 | Nurse Harrow | 4 | ability_nurse_fear | Lurking Terrors | 惊惧潜伏 | 3427093887 |
 | 88 | Baba | 1 | ability_baba_bubbling_brew | Threadsap | 丝液 | 1282689113 |
 | 88 | Baba | 2 | ability_baba_bench_run | Granny Long Legs | 长腿老妪 | 3122124161 |
 | 88 | Baba | 3 | ability_baba_hexing_brew | Baba's Brew | 婆婆泡茶 | 2003165630 |

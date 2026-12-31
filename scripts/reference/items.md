@@ -1,8 +1,8 @@
 # Deadlock 装备对照表（标准模式）
 
 - 数据源: deadlock-api.com /v1/assets/items + 本机本地化（中文名）
-- 抓取时间: 2026-12-22 01:42:22 UTC
-- 条目数: 156（武器 53 / 活力 54 / 元灵 49）
+- 抓取时间: 2026-12-31 12:05:53 UTC
+- 条目数: 225（武器 75 / 活力 77 / 元灵 73）
 - 范围: type=upgrade 且 shopable=true 且 item_tier<=4
 
 | 内部开发名 | 英文名 | 中文名 | 类别 | 等级 | 数值ID | 价格 | 主动装备 | 强化技能 |
@@ -14,6 +14,11 @@
 | upgrade_non_player_bonus | Monster Rounds | 猎怪弹 | 武器 (Weapon) | Ⅰ (1) | 1009965641 | 800 |  |  |
 | upgrade_rapid_rounds | Rapid Rounds | 快手连发 | 武器 (Weapon) | Ⅰ (1) | 668299740 | 800 |  |  |
 | upgrade_medic_bullets | Restorative Shot | 疗愈子弹 | 武器 (Weapon) | Ⅰ (1) | 3862866912 | 800 |  |  |
+| upgrade_christmas_cracker | upgrade_christmas_cracker |  | 武器 (Weapon) | Ⅰ (1) | 382309054 | 800 |  |  |
+| upgrade_hand_warmers | upgrade_hand_warmers |  | 武器 (Weapon) | Ⅰ (1) | 3600916897 | 800 |  |  |
+| upgrade_icicle_rounds | upgrade_icicle_rounds |  | 武器 (Weapon) | Ⅰ (1) | 547493558 | 800 |  |  |
+| upgrade_lump_of_coal | upgrade_lump_of_coal |  | 武器 (Weapon) | Ⅰ (1) | 1761002877 | 800 | 是(instant_cast) |  |
+| upgrade_stocking_stuffer | upgrade_stocking_stuffer |  | 武器 (Weapon) | Ⅰ (1) | 1941450526 | 800 |  |  |
 | upgrade_active_reload | Active Reload | 高速装填 | 武器 (Weapon) | Ⅱ (2) | 381961617 | 1600 |  |  |
 | upgrade_fleetfoot_boots | Fleetfoot | 轻盈飞步 | 武器 (Weapon) | Ⅱ (2) | 3403085434 | 1600 | 是(instant_cast) |  |
 | upgrade_intensifying_clip | Intensifying Magazine | 火力渐升 | 武器 (Weapon) | Ⅱ (2) | 2407033488 | 1600 |  |  |
@@ -29,6 +34,12 @@
 | upgrade_weapon_backstabber | Stalker | 追猎 | 武器 (Weapon) | Ⅱ (2) | 98582110 | 1600 |  |  |
 | upgrade_blitz_bullets | Swift Striker | 迅捷突击 | 武器 (Weapon) | Ⅱ (2) | 4104549924 | 1600 |  |  |
 | upgrade_titan_round | Titanic Magazine | 巨型弹匣 | 武器 (Weapon) | Ⅱ (2) | 2356412290 | 1600 |  |  |
+| upgrade_boxing_day | upgrade_boxing_day |  | 武器 (Weapon) | Ⅱ (2) | 3218191344 | 1600 |  |  |
+| upgrade_gift_of_the_magi | upgrade_gift_of_the_magi |  | 武器 (Weapon) | Ⅱ (2) | 3091091464 | 1600 |  |  |
+| upgrade_sleigh_bell | upgrade_sleigh_bell |  | 武器 (Weapon) | Ⅱ (2) | 2579383466 | 1600 |  |  |
+| upgrade_snow_shovel | upgrade_snow_shovel |  | 武器 (Weapon) | Ⅱ (2) | 2868007498 | 1600 |  |  |
+| upgrade_snowblind | upgrade_snowblind |  | 武器 (Weapon) | Ⅱ (2) | 1621939436 | 1600 |  |  |
+| upgrade_yule_log | upgrade_yule_log |  | 武器 (Weapon) | Ⅱ (2) | 3083953864 | 1600 | 是(instant_cast) |  |
 | upgrade_headshot_booster2 | Weakening Headshot | 头弹弱防 | 武器 (Weapon) | Ⅱ (2) | 1770441818 | 1600 |  |  |
 | upgrade_thermal_detonator | Alchemical Fire | 炼金之火 | 武器 (Weapon) | Ⅲ (3) | 1932939246 | 3200 | 是(press) |  |
 | upgrade_bulletshredimbue | Ballistic Enchantment | 弹道附魔 | 武器 (Weapon) | Ⅲ (3) | 3294954488 | 3200 |  | 强化主动技能 |
@@ -48,6 +59,12 @@
 | upgrade_spellslinger_headshots | Spirit Rend | 元灵撕裂 | 武器 (Weapon) | Ⅲ (3) | 4075861416 | 3200 |  |  |
 | upgrade_chain_lightning | Tesla Bullets | 特斯拉弹 | 武器 (Weapon) | Ⅲ (3) | 811521119 | 3200 |  |  |
 | upgrade_toxic_bullets | Toxic Bullets | 毒弹 | 武器 (Weapon) | Ⅲ (3) | 3696726732 | 3200 |  |  |
+| upgrade_naughty_list | upgrade_naughty_list |  | 武器 (Weapon) | Ⅲ (3) | 323884032 | 3200 |  |  |
+| upgrade_new_years_countdown | upgrade_new_years_countdown |  | 武器 (Weapon) | Ⅲ (3) | 1248317188 | 3200 |  |  |
+| upgrade_nutcracker | upgrade_nutcracker |  | 武器 (Weapon) | Ⅲ (3) | 4163013390 | 3200 |  | 强化主动技能 |
+| upgrade_scrooges_ledger | upgrade_scrooges_ledger |  | 武器 (Weapon) | Ⅲ (3) | 4279740251 | 3200 |  |  |
+| upgrade_secret_santa | upgrade_secret_santa |  | 武器 (Weapon) | Ⅲ (3) | 471745408 | 3200 |  |  |
+| upgrade_two_turtle_doves | upgrade_two_turtle_doves |  | 武器 (Weapon) | Ⅲ (3) | 1395618134 | 3200 |  |  |
 | upgrade_weighted_shots | Weighted Shots | 重压射击 | 武器 (Weapon) | Ⅲ (3) | 3791587546 | 3200 |  |  |
 | upgrade_aprounds | Armor Piercer | 穿甲弹 | 武器 (Weapon) | Ⅳ (4) | 673001892 | 6400 |  |  |
 | upgrade_capacitor | Capacitor | 积雷电容 | 武器 (Weapon) | Ⅳ (4) | 710436191 | 6400 | 是(instant_cast) |  |
@@ -60,6 +77,11 @@
 | upgrade_proc_silence | Silencer | 沉默子弹 | 武器 (Weapon) | Ⅳ (4) | 1113837674 | 6400 |  |  |
 | upgrade_enchanted_holsters | Spellslinger | 施术之手 | 武器 (Weapon) | Ⅳ (4) | 2221211450 | 6400 |  |  |
 | upgrade_tech_overflow | Spiritual Overflow | 元灵漫溢 | 武器 (Weapon) | Ⅳ (4) | 2226497419 | 6400 |  |  |
+| upgrade_candy_cane_hook | upgrade_candy_cane_hook |  | 武器 (Weapon) | Ⅳ (4) | 2096857420 | 6400 | 是(instant_cast) |  |
+| upgrade_deep_freeze_rounds | upgrade_deep_freeze_rounds |  | 武器 (Weapon) | Ⅳ (4) | 3387869212 | 6400 |  |  |
+| upgrade_ghost_of_christmas_yet_to_come | upgrade_ghost_of_christmas_yet_to_come |  | 武器 (Weapon) | Ⅳ (4) | 3842681306 | 6400 | 是(press) |  |
+| upgrade_popgun | upgrade_popgun |  | 武器 (Weapon) | Ⅳ (4) | 1941842657 | 6400 | 是(instant_cast) |  |
+| upgrade_to_all_a_good_night | upgrade_to_all_a_good_night |  | 武器 (Weapon) | Ⅳ (4) | 40510815 | 6400 | 是(instant_cast) |  |
 | upgrade_health | Extra Health | 额外生命 | 活力 (Vitality) | Ⅰ (1) | 3633614685 | 800 |  |  |
 | upgrade_endurance | Extra Regen | 加速回复 | 活力 (Vitality) | Ⅰ (1) | 2829638276 | 800 |  |  |
 | upgrade_improved_stamina | Extra Stamina | 耐力补给 | 活力 (Vitality) | Ⅰ (1) | 4139877411 | 800 |  |  |
@@ -68,6 +90,10 @@
 | upgrade_lifestrike_gauntlets | Melee Lifesteal | 近战疗法 | 活力 (Vitality) | Ⅰ (1) | 1437614329 | 800 |  |  |
 | upgrade_melee_rebuttal | Rebuttal | 对等还击 | 活力 (Vitality) | Ⅰ (1) | 4204808176 | 800 |  |  |
 | upgrade_sprint_booster | Sprint Boots | 疾跑靴 | 活力 (Vitality) | Ⅰ (1) | 3399065363 | 800 |  |  |
+| upgrade_charity_kettle | upgrade_charity_kettle |  | 活力 (Vitality) | Ⅰ (1) | 1868703531 | 800 |  |  |
+| upgrade_gingerbread_man | upgrade_gingerbread_man |  | 活力 (Vitality) | Ⅰ (1) | 2238059955 | 800 |  |  |
+| upgrade_no_peeking | upgrade_no_peeking |  | 活力 (Vitality) | Ⅰ (1) | 2102154635 | 800 |  |  |
+| upgrade_snow_boots | upgrade_snow_boots |  | 活力 (Vitality) | Ⅰ (1) | 2278225876 | 800 |  |  |
 | upgrade_regenerating_bullet_shield | Battle Vest | 战斗背心 | 活力 (Vitality) | Ⅱ (2) | 1235347618 | 1600 |  |  |
 | upgrade_vampire | Bullet Lifesteal | 子弹回复 | 活力 (Vitality) | Ⅱ (2) | 499683006 | 1600 |  |  |
 | upgrade_debuff_reducer | Debuff Reducer | 减益缩短 | 活力 (Vitality) | Ⅱ (2) | 1047818222 | 1600 |  |  |
@@ -82,6 +108,11 @@
 | upgrade_health_stealing_magic | Spirit Lifesteal | 元灵吸收 | 活力 (Vitality) | Ⅱ (2) | 876563814 | 1600 |  |  |
 | upgrade_spirit_bubble | Spirit Shielding | 元灵防护 | 活力 (Vitality) | Ⅱ (2) | 112198670 | 1600 |  |  |
 | upgrade_trophy_collector | Trophy Collector | 寻猎季节 | 活力 (Vitality) | Ⅱ (2) | 3074274290 | 1600 |  |  |
+| upgrade_christmas_morning | upgrade_christmas_morning |  | 活力 (Vitality) | Ⅱ (2) | 2350313356 | 1600 |  |  |
+| upgrade_dash_away_all | upgrade_dash_away_all |  | 活力 (Vitality) | Ⅱ (2) | 2414127321 | 1600 | 是(instant_cast) |  |
+| upgrade_gift_exchange | upgrade_gift_exchange |  | 活力 (Vitality) | Ⅱ (2) | 2970038317 | 1600 | 是(press) |  |
+| upgrade_return_to_sender | upgrade_return_to_sender |  | 活力 (Vitality) | Ⅱ (2) | 3850116880 | 1600 |  |  |
+| upgrade_spiked_eggnog | upgrade_spiked_eggnog |  | 活力 (Vitality) | Ⅱ (2) | 4278293532 | 1600 | 是(instant_cast) |  |
 | upgrade_weapon_shielding | Weapon Shielding | 武器防护 | 活力 (Vitality) | Ⅱ (2) | 805079544 | 1600 |  |  |
 | upgrade_improved_bullet_armor | Bullet Resilience | 子弹坚甲 | 活力 (Vitality) | Ⅲ (3) | 3140772621 | 3200 |  |  |
 | upgrade_counterspell | Counterspell | 法术反制 | 活力 (Vitality) | Ⅲ (3) | 1414025773 | 3200 |  |  |
@@ -95,6 +126,13 @@
 | upgrade_rescue_beam | Rescue Beam | 营救光束 | 活力 (Vitality) | Ⅲ (3) | 1804594021 | 3200 | 是(press) |  |
 | upgrade_tech_purge | Spirit Resilience | 元灵护体 | 活力 (Vitality) | Ⅲ (3) | 2163598980 | 3200 |  |  |
 | upgrade_superior_stamina | Stamina Mastery | 跑酷大师 | 活力 (Vitality) | Ⅲ (3) | 334300056 | 3200 |  |  |
+| upgrade_christmas_miracle | upgrade_christmas_miracle |  | 活力 (Vitality) | Ⅲ (3) | 3254119279 | 3200 |  |  |
+| upgrade_home_for_christmas | upgrade_home_for_christmas |  | 活力 (Vitality) | Ⅲ (3) | 463867210 | 3200 | 是(instant_cast) |  |
+| upgrade_jolly_old_elf | upgrade_jolly_old_elf |  | 活力 (Vitality) | Ⅲ (3) | 743563447 | 3200 |  |  |
+| upgrade_santas_sleigh | upgrade_santas_sleigh |  | 活力 (Vitality) | Ⅲ (3) | 732324797 | 3200 | 是(instant_cast) |  |
+| upgrade_snow_angel | upgrade_snow_angel |  | 活力 (Vitality) | Ⅲ (3) | 2397995982 | 3200 |  |  |
+| upgrade_static_sweater | upgrade_static_sweater |  | 活力 (Vitality) | Ⅲ (3) | 350509971 | 3200 |  |  |
+| upgrade_warm_mittens | upgrade_warm_mittens |  | 活力 (Vitality) | Ⅲ (3) | 1162400897 | 3200 |  |  |
 | upgrade_veil_walker | Veil Walker | 穿幕行者 | 活力 (Vitality) | Ⅲ (3) | 865958998 | 3200 |  |  |
 | upgrade_warp_stone | Warp Stone | 传送石 | 活力 (Vitality) | Ⅲ (3) | 3270001687 | 3200 | 是(instant_cast) |  |
 | upgrade_cheat_death | Cheat Death | 幸免于难 | 活力 (Vitality) | Ⅳ (4) | 3361811174 | 6400 |  |  |
@@ -112,6 +150,13 @@
 | upgrade_siphon_bullets | Siphon Bullets | 虹吸弹 | 活力 (Vitality) | Ⅳ (4) | 1282141666 | 6400 |  |  |
 | upgrade_spellbreaker | Spellbreaker | 破咒护符 | 活力 (Vitality) | Ⅳ (4) | 1955841979 | 6400 |  |  |
 | upgrade_unstoppable | Unstoppable | 势不可挡 | 活力 (Vitality) | Ⅳ (4) | 3357231760 | 6400 | 是(instant_cast) |  |
+| upgrade_christmas_truce | upgrade_christmas_truce |  | 活力 (Vitality) | Ⅳ (4) | 4134140617 | 6400 | 是(instant_cast) |  |
+| upgrade_eight_maids_a_milking | upgrade_eight_maids_a_milking |  | 活力 (Vitality) | Ⅳ (4) | 1084122747 | 6400 |  |  |
+| upgrade_ghost_of_christmas_past | upgrade_ghost_of_christmas_past |  | 活力 (Vitality) | Ⅳ (4) | 4100490041 | 6400 | 是(instant_cast) |  |
+| upgrade_long_winters_nap | upgrade_long_winters_nap |  | 活力 (Vitality) | Ⅳ (4) | 380694629 | 6400 | 是(instant_cast) |  |
+| upgrade_mistletoe | upgrade_mistletoe |  | 活力 (Vitality) | Ⅳ (4) | 1234648014 | 6400 | 是(press) |  |
+| upgrade_santas_suit | upgrade_santas_suit |  | 活力 (Vitality) | Ⅳ (4) | 2606535388 | 6400 | 是(instant_cast) |  |
+| upgrade_ugly_sweater | upgrade_ugly_sweater |  | 活力 (Vitality) | Ⅳ (4) | 4064595550 | 6400 | 是(instant_cast) |  |
 | upgrade_surging_power | Vampiric Burst | 疗愈爆发 | 活力 (Vitality) | Ⅳ (4) | 1055679805 | 6400 | 是(instant_cast) |  |
 | upgrade_absorbing_armor | Witchmail | 巫师护甲 | 活力 (Vitality) | Ⅳ (4) | 3028234315 | 6400 |  |  |
 | upgrade_extra_charge | Extra Charge | 额外充能 | 元灵 (Spirit) | Ⅰ (1) | 3776945997 | 800 |  |  |
@@ -122,6 +167,12 @@
 | upgrade_mystic_regeneration | Mystic Regeneration | 秘术愈疗 | 元灵 (Spirit) | Ⅰ (1) | 1439347412 | 800 |  |  |
 | upgrade_withering_whip | Rusted Barrel | 锈蚀枪管 | 元灵 (Spirit) | Ⅰ (1) | 2922054143 | 800 | 是(press) |  |
 | upgrade_acolytes_glove | Spirit Strike | 大伤元气 | 元灵 (Spirit) | Ⅰ (1) | 465043967 | 800 |  |  |
+| upgrade_jack_in_the_box | upgrade_jack_in_the_box |  | 元灵 (Spirit) | Ⅰ (1) | 3071536463 | 800 | 是(press) |  |
+| upgrade_peppermint | upgrade_peppermint |  | 元灵 (Spirit) | Ⅰ (1) | 3165371247 | 800 |  |  |
+| upgrade_snow_day | upgrade_snow_day |  | 元灵 (Spirit) | Ⅰ (1) | 2506409938 | 800 | 是(instant_cast) |  |
+| upgrade_sugar_cookie | upgrade_sugar_cookie |  | 元灵 (Spirit) | Ⅰ (1) | 1883017096 | 800 | 是(instant_cast) |  |
+| upgrade_white_elephant_gift | upgrade_white_elephant_gift |  | 元灵 (Spirit) | Ⅰ (1) | 4022609210 | 800 | 是(instant_cast) |  |
+| upgrade_wind_up_toy | upgrade_wind_up_toy |  | 元灵 (Spirit) | Ⅰ (1) | 2581589262 | 800 |  |  |
 | upgrade_arcane_surge | Arcane Surge | 秘法涌动 | 元灵 (Spirit) | Ⅱ (2) | 1150006784 | 1600 |  |  |
 | upgrade_bullet_resist_shredder | Bullet Resist Shredder | 粉碎护甲 | 元灵 (Spirit) | Ⅱ (2) | 2971868509 | 1600 |  |  |
 | upgrade_cold_front | Cold Front | 冰天雪地 | 元灵 (Spirit) | Ⅱ (2) | 1976391348 | 1600 | 是(instant_cast) |  |
@@ -134,6 +185,12 @@
 | upgrade_containment | Slowing Hex | 减速魔咒 | 元灵 (Spirit) | Ⅱ (2) | 1813726886 | 1600 | 是(press) |  |
 | upgrade_spirit_sap | Spirit Sap | 元灵衰竭 | 元灵 (Spirit) | Ⅱ (2) | 1219329868 | 1600 | 是(press) |  |
 | upgrade_suppressor | Suppressor | 元灵压制 | 元灵 (Spirit) | Ⅱ (2) | 1925087134 | 1600 |  |  |
+| upgrade_advent_calendar | upgrade_advent_calendar |  | 元灵 (Spirit) | Ⅱ (2) | 3339604099 | 1600 |  | 强化主动技能 |
+| upgrade_icicle_drop | upgrade_icicle_drop |  | 元灵 (Spirit) | Ⅱ (2) | 528063619 | 1600 | 是(press) |  |
+| upgrade_santas_workshop | upgrade_santas_workshop |  | 元灵 (Spirit) | Ⅱ (2) | 4236831017 | 1600 |  |  |
+| upgrade_six_geese_a_laying | upgrade_six_geese_a_laying |  | 元灵 (Spirit) | Ⅱ (2) | 1708849286 | 1600 | 是(instant_cast) |  |
+| upgrade_six_geese_a_laying_hatched | upgrade_six_geese_a_laying_hatched |  | 元灵 (Spirit) | Ⅱ (2) | 3644184391 | 1600 |  |  |
+| upgrade_wish_you_were_here | upgrade_wish_you_were_here |  | 元灵 (Spirit) | Ⅱ (2) | 401807582 | 1600 |  |  |
 | upgrade_rupture | Decay | 衰变 | 元灵 (Spirit) | Ⅲ (3) | 3144988365 | 3200 | 是(press) |  |
 | upgrade_greater_withering_whip | Disarming Hex | 缴械魔咒 | 元灵 (Spirit) | Ⅲ (3) | 2061878743 | 3200 | 是(press) |  |
 | upgrade_tech_range | Greater Expansion | 强效扩张 | 元灵 (Spirit) | Ⅲ (3) | 1193964439 | 3200 |  |  |
@@ -147,6 +204,12 @@
 | upgrade_magic_storm | Surge of Power | 灵能涌动 | 元灵 (Spirit) | Ⅲ (3) | 1292979587 | 3200 |  | 强化主动技能 |
 | upgrade_magic_shock | Tankbuster | 重装克星 | 元灵 (Spirit) | Ⅲ (3) | 2121044373 | 3200 |  |  |
 | upgrade_tech_damage_pulse | Torment Pulse | 痛苦脉冲 | 元灵 (Spirit) | Ⅲ (3) | 395944548 | 3200 |  |  |
+| upgrade_christmas_snare | upgrade_christmas_snare |  | 元灵 (Spirit) | Ⅲ (3) | 1897522810 | 3200 | 是(instant_cast) |  |
+| upgrade_north_wind | upgrade_north_wind |  | 元灵 (Spirit) | Ⅲ (3) | 984486224 | 3200 | 是(instant_cast) |  |
+| upgrade_not_a_snowman | upgrade_not_a_snowman |  | 元灵 (Spirit) | Ⅲ (3) | 71008798 | 3200 | 是(instant_cast) |  |
+| upgrade_rolling_snowball | upgrade_rolling_snowball |  | 元灵 (Spirit) | Ⅲ (3) | 2731697713 | 3200 | 是(instant_cast) |  |
+| upgrade_stroke_of_midnight | upgrade_stroke_of_midnight |  | 元灵 (Spirit) | Ⅲ (3) | 143512191 | 3200 |  |  |
+| upgrade_white_elephant | upgrade_white_elephant |  | 元灵 (Spirit) | Ⅲ (3) | 155791679 | 3200 | 是(press) |  |
 | upgrade_arctic_blast | Arctic Blast | 极地冰暴 | 元灵 (Spirit) | Ⅳ (4) | 3812615317 | 6400 | 是(instant_cast) |  |
 | upgrade_boundless_spirit | Boundless Spirit | 灵力无边 | 元灵 (Spirit) | Ⅳ (4) | 2519598785 | 6400 |  |  |
 | upgrade_glitch | Cursed Relic | 天谴圣物 | 元灵 (Spirit) | Ⅳ (4) | 2617435668 | 6400 | 是(press) |  |
@@ -162,6 +225,12 @@
 | upgrade_discord | Scourge | 敌之灾患 | 元灵 (Spirit) | Ⅳ (4) | 2417568017 | 6400 | 是(press) |  |
 | upgrade_spirit_burn | Spirit Burn | 元灵燃烧 | 元灵 (Spirit) | Ⅳ (4) | 343572757 | 6400 |  |  |
 | upgrade_transcendent_cooldown | Transcendent Cooldown | 超凡冷却 | 元灵 (Spirit) | Ⅳ (4) | 915014646 | 6400 |  |  |
+| upgrade_ghost_of_christmas_present | upgrade_ghost_of_christmas_present |  | 元灵 (Spirit) | Ⅳ (4) | 2547577593 | 6400 |  | 强化非大招主动技能 |
+| upgrade_krampusnacht | upgrade_krampusnacht |  | 元灵 (Spirit) | Ⅳ (4) | 4054195768 | 6400 | 是(instant_cast) |  |
+| upgrade_letter_to_santa | upgrade_letter_to_santa |  | 元灵 (Spirit) | Ⅳ (4) | 2873104323 | 6400 |  |  |
+| upgrade_second_helpings | upgrade_second_helpings |  | 元灵 (Spirit) | Ⅳ (4) | 829663967 | 6400 |  |  |
+| upgrade_shake_the_globe | upgrade_shake_the_globe |  | 元灵 (Spirit) | Ⅳ (4) | 2090559952 | 6400 | 是(instant_cast) |  |
+| upgrade_star_of_wonder | upgrade_star_of_wonder |  | 元灵 (Spirit) | Ⅳ (4) | 3923763717 | 6400 | 是(press) |  |
 | upgrade_aoe_root | Vortex Web | 雷织漩涡 | 元灵 (Spirit) | Ⅳ (4) | 1152158042 | 6400 | 是(press) |  |
 
 ## 已剔除条目（94）

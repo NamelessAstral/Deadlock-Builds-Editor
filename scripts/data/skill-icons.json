@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T05:19:28.668Z",
+  "generatedAt": "2026-12-31T12:06:10.279Z",
   "source": [
     "https://api.deadlock-api.com/v1/assets/items",
     "data/abilities.json（signature1..4）"
@@ -3541,7 +3541,7 @@
           "slot": 4,
           "devName": "ability_nurse_fear",
           "englishName": "Lurking Terrors",
-          "zhName": "恐惧潜伏",
+          "zhName": "惊惧潜伏",
           "note": "",
           "file": "assets/skills/medicine_bag.png",
           "sourceUrl": "https://assets-bucket.deadlock-api.com/assets-api-res/images/abilities/nurse/medicine_bag.png",

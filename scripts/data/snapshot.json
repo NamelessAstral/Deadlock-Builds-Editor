@@ -6,17 +6,17 @@
       "https://api.deadlock-api.com/v1/assets/heroes",
       "https://api.deadlock-api.com/v1/assets/heroes?language=schinese"
     ],
-    "localization": "<Steam>/steamapps/common/Deadlock/game/citadel (auto-detected)"
+    "localization": null
   },
-  "fetchedAt": "2026-12-22T01:42:22.495Z",
+  "fetchedAt": "2026-12-31T12:05:53.546Z",
   "counts": {
     "heroes": 65,
     "playableHeroes": 44,
-    "standardItems": 156,
+    "standardItems": 225,
     "standardItemsByCategory": {
-      "Weapon": 53,
-      "Vitality": 54,
-      "Spirit": 49
+      "Weapon": 75,
+      "Vitality": 77,
+      "Spirit": 73
     },
     "excludedItems": 94,
     "excludedByReason": {
@@ -24,8 +24,8 @@
       "notShopable": 71
     },
     "abilitiesWithId": 176,
-    "imbueItems": 9,
-    "activeItems": 44
+    "imbueItems": 12,
+    "activeItems": 75
   },
   "rules": {
     "playable": "development_state === \"release\"",
@@ -36,14 +36,361 @@
   "nameCoverage": {
     "heroesZh": "52/65",
     "abilitiesZh": "176/176",
-    "itemsZh": "156/156"
+    "itemsZh": "156/225"
   },
   "missingZh": {
     "heroes": [],
     "abilities": [],
-    "items": []
+    "items": [
+      {
+        "devName": "upgrade_christmas_cracker",
+        "englishName": "upgrade_christmas_cracker"
+      },
+      {
+        "devName": "upgrade_hand_warmers",
+        "englishName": "upgrade_hand_warmers"
+      },
+      {
+        "devName": "upgrade_icicle_rounds",
+        "englishName": "upgrade_icicle_rounds"
+      },
+      {
+        "devName": "upgrade_lump_of_coal",
+        "englishName": "upgrade_lump_of_coal"
+      },
+      {
+        "devName": "upgrade_stocking_stuffer",
+        "englishName": "upgrade_stocking_stuffer"
+      },
+      {
+        "devName": "upgrade_boxing_day",
+        "englishName": "upgrade_boxing_day"
+      },
+      {
+        "devName": "upgrade_gift_of_the_magi",
+        "englishName": "upgrade_gift_of_the_magi"
+      },
+      {
+        "devName": "upgrade_sleigh_bell",
+        "englishName": "upgrade_sleigh_bell"
+      },
+      {
+        "devName": "upgrade_snow_shovel",
+        "englishName": "upgrade_snow_shovel"
+      },
+      {
+        "devName": "upgrade_snowblind",
+        "englishName": "upgrade_snowblind"
+      },
+      {
+        "devName": "upgrade_yule_log",
+        "englishName": "upgrade_yule_log"
+      },
+      {
+        "devName": "upgrade_naughty_list",
+        "englishName": "upgrade_naughty_list"
+      },
+      {
+        "devName": "upgrade_new_years_countdown",
+        "englishName": "upgrade_new_years_countdown"
+      },
+      {
+        "devName": "upgrade_nutcracker",
+        "englishName": "upgrade_nutcracker"
+      },
+      {
+        "devName": "upgrade_scrooges_ledger",
+        "englishName": "upgrade_scrooges_ledger"
+      },
+      {
+        "devName": "upgrade_secret_santa",
+        "englishName": "upgrade_secret_santa"
+      },
+      {
+        "devName": "upgrade_two_turtle_doves",
+        "englishName": "upgrade_two_turtle_doves"
+      },
+      {
+        "devName": "upgrade_candy_cane_hook",
+        "englishName": "upgrade_candy_cane_hook"
+      },
+      {
+        "devName": "upgrade_deep_freeze_rounds",
+        "englishName": "upgrade_deep_freeze_rounds"
+      },
+      {
+        "devName": "upgrade_ghost_of_christmas_yet_to_come",
+        "englishName": "upgrade_ghost_of_christmas_yet_to_come"
+      },
+      {
+        "devName": "upgrade_popgun",
+        "englishName": "upgrade_popgun"
+      },
+      {
+        "devName": "upgrade_to_all_a_good_night",
+        "englishName": "upgrade_to_all_a_good_night"
+      },
+      {
+        "devName": "upgrade_charity_kettle",
+        "englishName": "upgrade_charity_kettle"
+      },
+      {
+        "devName": "upgrade_gingerbread_man",
+        "englishName": "upgrade_gingerbread_man"
+      },
+      {
+        "devName": "upgrade_no_peeking",
+        "englishName": "upgrade_no_peeking"
+      },
+      {
+        "devName": "upgrade_snow_boots",
+        "englishName": "upgrade_snow_boots"
+      },
+      {
+        "devName": "upgrade_christmas_morning",
+        "englishName": "upgrade_christmas_morning"
+      },
+      {
+        "devName": "upgrade_dash_away_all",
+        "englishName": "upgrade_dash_away_all"
+      },
+      {
+        "devName": "upgrade_gift_exchange",
+        "englishName": "upgrade_gift_exchange"
+      },
+      {
+        "devName": "upgrade_return_to_sender",
+        "englishName": "upgrade_return_to_sender"
+      },
+      {
+        "devName": "upgrade_spiked_eggnog",
+        "englishName": "upgrade_spiked_eggnog"
+      },
+      {
+        "devName": "upgrade_christmas_miracle",
+        "englishName": "upgrade_christmas_miracle"
+      },
+      {
+        "devName": "upgrade_home_for_christmas",
+        "englishName": "upgrade_home_for_christmas"
+      },
+      {
+        "devName": "upgrade_jolly_old_elf",
+        "englishName": "upgrade_jolly_old_elf"
+      },
+      {
+        "devName": "upgrade_santas_sleigh",
+        "englishName": "upgrade_santas_sleigh"
+      },
+      {
+        "devName": "upgrade_snow_angel",
+        "englishName": "upgrade_snow_angel"
+      },
+      {
+        "devName": "upgrade_static_sweater",
+        "englishName": "upgrade_static_sweater"
+      },
+      {
+        "devName": "upgrade_warm_mittens",
+        "englishName": "upgrade_warm_mittens"
+      },
+      {
+        "devName": "upgrade_christmas_truce",
+        "englishName": "upgrade_christmas_truce"
+      },
+      {
+        "devName": "upgrade_eight_maids_a_milking",
+        "englishName": "upgrade_eight_maids_a_milking"
+      },
+      {
+        "devName": "upgrade_ghost_of_christmas_past",
+        "englishName": "upgrade_ghost_of_christmas_past"
+      },
+      {
+        "devName": "upgrade_long_winters_nap",
+        "englishName": "upgrade_long_winters_nap"
+      },
+      {
+        "devName": "upgrade_mistletoe",
+        "englishName": "upgrade_mistletoe"
+      },
+      {
+        "devName": "upgrade_santas_suit",
+        "englishName": "upgrade_santas_suit"
+      },
+      {
+        "devName": "upgrade_ugly_sweater",
+        "englishName": "upgrade_ugly_sweater"
+      },
+      {
+        "devName": "upgrade_jack_in_the_box",
+        "englishName": "upgrade_jack_in_the_box"
+      },
+      {
+        "devName": "upgrade_peppermint",
+        "englishName": "upgrade_peppermint"
+      },
+      {
+        "devName": "upgrade_snow_day",
+        "englishName": "upgrade_snow_day"
+      },
+      {
+        "devName": "upgrade_sugar_cookie",
+        "englishName": "upgrade_sugar_cookie"
+      },
+      {
+        "devName": "upgrade_white_elephant_gift",
+        "englishName": "upgrade_white_elephant_gift"
+      },
+      {
+        "devName": "upgrade_wind_up_toy",
+        "englishName": "upgrade_wind_up_toy"
+      },
+      {
+        "devName": "upgrade_advent_calendar",
+        "englishName": "upgrade_advent_calendar"
+      },
+      {
+        "devName": "upgrade_icicle_drop",
+        "englishName": "upgrade_icicle_drop"
+      },
+      {
+        "devName": "upgrade_santas_workshop",
+        "englishName": "upgrade_santas_workshop"
+      },
+      {
+        "devName": "upgrade_six_geese_a_laying",
+        "englishName": "upgrade_six_geese_a_laying"
+      },
+      {
+        "devName": "upgrade_six_geese_a_laying_hatched",
+        "englishName": "upgrade_six_geese_a_laying_hatched"
+      },
+      {
+        "devName": "upgrade_wish_you_were_here",
+        "englishName": "upgrade_wish_you_were_here"
+      },
+      {
+        "devName": "upgrade_christmas_snare",
+        "englishName": "upgrade_christmas_snare"
+      },
+      {
+        "devName": "upgrade_north_wind",
+        "englishName": "upgrade_north_wind"
+      },
+      {
+        "devName": "upgrade_not_a_snowman",
+        "englishName": "upgrade_not_a_snowman"
+      },
+      {
+        "devName": "upgrade_rolling_snowball",
+        "englishName": "upgrade_rolling_snowball"
+      },
+      {
+        "devName": "upgrade_stroke_of_midnight",
+        "englishName": "upgrade_stroke_of_midnight"
+      },
+      {
+        "devName": "upgrade_white_elephant",
+        "englishName": "upgrade_white_elephant"
+      },
+      {
+        "devName": "upgrade_ghost_of_christmas_present",
+        "englishName": "upgrade_ghost_of_christmas_present"
+      },
+      {
+        "devName": "upgrade_krampusnacht",
+        "englishName": "upgrade_krampusnacht"
+      },
+      {
+        "devName": "upgrade_letter_to_santa",
+        "englishName": "upgrade_letter_to_santa"
+      },
+      {
+        "devName": "upgrade_second_helpings",
+        "englishName": "upgrade_second_helpings"
+      },
+      {
+        "devName": "upgrade_shake_the_globe",
+        "englishName": "upgrade_shake_the_globe"
+      },
+      {
+        "devName": "upgrade_star_of_wonder",
+        "englishName": "upgrade_star_of_wonder"
+      }
+    ]
   },
   "warnings": [
-    "拉取 api-heroes-schinese 失败，将回退本机本地化与旧中文名：离线模式且缺少本地缓存: .local/api-cache/api-heroes-schinese.json"
+    "未找到游戏目录（本地化文件），中英文名前将留空；可用 --game 指定，或设置环境变量 DEADLOCK_PATH",
+    "标准模式装备数变化: 156 -> 225",
+    "装备缺少中文名: upgrade_christmas_cracker",
+    "装备缺少中文名: upgrade_hand_warmers",
+    "装备缺少中文名: upgrade_icicle_rounds",
+    "装备缺少中文名: upgrade_lump_of_coal",
+    "装备缺少中文名: upgrade_stocking_stuffer",
+    "装备缺少中文名: upgrade_boxing_day",
+    "装备缺少中文名: upgrade_gift_of_the_magi",
+    "装备缺少中文名: upgrade_sleigh_bell",
+    "装备缺少中文名: upgrade_snow_shovel",
+    "装备缺少中文名: upgrade_snowblind",
+    "装备缺少中文名: upgrade_yule_log",
+    "装备缺少中文名: upgrade_naughty_list",
+    "装备缺少中文名: upgrade_new_years_countdown",
+    "装备缺少中文名: upgrade_nutcracker",
+    "装备缺少中文名: upgrade_scrooges_ledger",
+    "装备缺少中文名: upgrade_secret_santa",
+    "装备缺少中文名: upgrade_two_turtle_doves",
+    "装备缺少中文名: upgrade_candy_cane_hook",
+    "装备缺少中文名: upgrade_deep_freeze_rounds",
+    "装备缺少中文名: upgrade_ghost_of_christmas_yet_to_come",
+    "装备缺少中文名: upgrade_popgun",
+    "装备缺少中文名: upgrade_to_all_a_good_night",
+    "装备缺少中文名: upgrade_charity_kettle",
+    "装备缺少中文名: upgrade_gingerbread_man",
+    "装备缺少中文名: upgrade_no_peeking",
+    "装备缺少中文名: upgrade_snow_boots",
+    "装备缺少中文名: upgrade_christmas_morning",
+    "装备缺少中文名: upgrade_dash_away_all",
+    "装备缺少中文名: upgrade_gift_exchange",
+    "装备缺少中文名: upgrade_return_to_sender",
+    "装备缺少中文名: upgrade_spiked_eggnog",
+    "装备缺少中文名: upgrade_christmas_miracle",
+    "装备缺少中文名: upgrade_home_for_christmas",
+    "装备缺少中文名: upgrade_jolly_old_elf",
+    "装备缺少中文名: upgrade_santas_sleigh",
+    "装备缺少中文名: upgrade_snow_angel",
+    "装备缺少中文名: upgrade_static_sweater",
+    "装备缺少中文名: upgrade_warm_mittens",
+    "装备缺少中文名: upgrade_christmas_truce",
+    "装备缺少中文名: upgrade_eight_maids_a_milking",
+    "装备缺少中文名: upgrade_ghost_of_christmas_past",
+    "装备缺少中文名: upgrade_long_winters_nap",
+    "装备缺少中文名: upgrade_mistletoe",
+    "装备缺少中文名: upgrade_santas_suit",
+    "装备缺少中文名: upgrade_ugly_sweater",
+    "装备缺少中文名: upgrade_jack_in_the_box",
+    "装备缺少中文名: upgrade_peppermint",
+    "装备缺少中文名: upgrade_snow_day",
+    "装备缺少中文名: upgrade_sugar_cookie",
+    "装备缺少中文名: upgrade_white_elephant_gift",
+    "装备缺少中文名: upgrade_wind_up_toy",
+    "装备缺少中文名: upgrade_advent_calendar",
+    "装备缺少中文名: upgrade_icicle_drop",
+    "装备缺少中文名: upgrade_santas_workshop",
+    "装备缺少中文名: upgrade_six_geese_a_laying",
+    "装备缺少中文名: upgrade_six_geese_a_laying_hatched",
+    "装备缺少中文名: upgrade_wish_you_were_here",
+    "装备缺少中文名: upgrade_christmas_snare",
+    "装备缺少中文名: upgrade_north_wind",
+    "装备缺少中文名: upgrade_not_a_snowman",
+    "装备缺少中文名: upgrade_rolling_snowball",
+    "装备缺少中文名: upgrade_stroke_of_midnight",
+    "装备缺少中文名: upgrade_white_elephant",
+    "装备缺少中文名: upgrade_ghost_of_christmas_present",
+    "装备缺少中文名: upgrade_krampusnacht",
+    "装备缺少中文名: upgrade_letter_to_santa",
+    "装备缺少中文名: upgrade_second_helpings",
+    "装备缺少中文名: upgrade_shake_the_globe",
+    "装备缺少中文名: upgrade_star_of_wonder"
   ]
 }

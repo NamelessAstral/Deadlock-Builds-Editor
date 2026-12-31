@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-05T05:36:40.287Z",
+  "generatedAt": "2026-12-31T12:06:14.339Z",
   "note": "配装 tags（3 个数字）→ 图标素材。数字可能是标准标签、技能图标 id 或装备图标 id；file 相对 editor/public/",
-  "count": 346,
+  "count": 415,
   "icons": {
     "7409189": {
       "id": 7409189,
@@ -59,6 +59,14 @@
       "zhName": "治疗",
       "file": "assets/builds/citadel_build_tag_healing.svg"
     },
+    "40510815": {
+      "id": 40510815,
+      "kind": "item",
+      "class_name": "upgrade_to_all_a_good_night",
+      "englishName": "upgrade_to_all_a_good_night",
+      "zhName": "",
+      "file": "assets/items/upgrade_to_all_a_good_night.png"
+    },
     "47026193": {
       "id": 47026193,
       "kind": "tag",
@@ -74,6 +82,14 @@
       "englishName": "Pulse Grenade",
       "zhName": "脉冲手雷",
       "file": "assets/skills/chrono_time_bomb.png"
+    },
+    "71008798": {
+      "id": 71008798,
+      "kind": "item",
+      "class_name": "upgrade_not_a_snowman",
+      "englishName": "upgrade_not_a_snowman",
+      "zhName": "",
+      "file": "assets/items/upgrade_not_a_snowman.png"
     },
     "84321454": {
       "id": 84321454,
@@ -115,6 +131,14 @@
       "zhName": "元灵防护",
       "file": "assets/items/upgrade_spirit_bubble.png"
     },
+    "143512191": {
+      "id": 143512191,
+      "kind": "item",
+      "class_name": "upgrade_stroke_of_midnight",
+      "englishName": "upgrade_stroke_of_midnight",
+      "zhName": "",
+      "file": "assets/items/upgrade_stroke_of_midnight.png"
+    },
     "147493976": {
       "id": 147493976,
       "kind": "ability",
@@ -122,6 +146,14 @@
       "englishName": "Flawless Advance",
       "zhName": "无瑕突进",
       "file": "assets/skills/fencer_lungingstab.png"
+    },
+    "155791679": {
+      "id": 155791679,
+      "kind": "item",
+      "class_name": "upgrade_white_elephant",
+      "englishName": "upgrade_white_elephant",
+      "zhName": "",
+      "file": "assets/items/upgrade_white_elephant.png"
     },
     "191022746": {
       "id": 191022746,
@@ -179,6 +211,14 @@
       "zhName": "喂鸟",
       "file": "assets/skills/pigeon_launcher.png"
     },
+    "323884032": {
+      "id": 323884032,
+      "kind": "item",
+      "class_name": "upgrade_naughty_list",
+      "englishName": "upgrade_naughty_list",
+      "zhName": "",
+      "file": "assets/items/upgrade_naughty_list.png"
+    },
     "334300056": {
       "id": 334300056,
       "kind": "item",
@@ -203,6 +243,14 @@
       "zhName": "元灵燃烧",
       "file": "assets/items/upgrade_spirit_burn.png"
     },
+    "350509971": {
+      "id": 350509971,
+      "kind": "item",
+      "class_name": "upgrade_static_sweater",
+      "englishName": "upgrade_static_sweater",
+      "zhName": "",
+      "file": "assets/items/upgrade_static_sweater.png"
+    },
     "365620721": {
       "id": 365620721,
       "kind": "item",
@@ -219,6 +267,14 @@
       "zhName": "抛洒燃料",
       "file": "assets/skills/deadpack_thermalmass.png"
     },
+    "380694629": {
+      "id": 380694629,
+      "kind": "item",
+      "class_name": "upgrade_long_winters_nap",
+      "englishName": "upgrade_long_winters_nap",
+      "zhName": "",
+      "file": "assets/items/upgrade_long_winters_nap.png"
+    },
     "380806748": {
       "id": 380806748,
       "kind": "item",
@@ -234,6 +290,14 @@
       "englishName": "Active Reload",
       "zhName": "高速装填",
       "file": "assets/items/upgrade_active_reload.png"
+    },
+    "382309054": {
+      "id": 382309054,
+      "kind": "item",
+      "class_name": "upgrade_christmas_cracker",
+      "englishName": "upgrade_christmas_cracker",
+      "zhName": "",
+      "file": "assets/items/upgrade_christmas_cracker.png"
     },
     "393974127": {
       "id": 393974127,
@@ -267,6 +331,22 @@
       "zhName": "死亡猛击",
       "file": "assets/skills/lash_counter_lash.png"
     },
+    "401807582": {
+      "id": 401807582,
+      "kind": "item",
+      "class_name": "upgrade_wish_you_were_here",
+      "englishName": "upgrade_wish_you_were_here",
+      "zhName": "",
+      "file": "assets/items/upgrade_wish_you_were_here.png"
+    },
+    "463867210": {
+      "id": 463867210,
+      "kind": "item",
+      "class_name": "upgrade_home_for_christmas",
+      "englishName": "upgrade_home_for_christmas",
+      "zhName": "",
+      "file": "assets/items/upgrade_home_for_christmas.png"
+    },
     "465043967": {
       "id": 465043967,
       "kind": "item",
@@ -274,6 +354,14 @@
       "englishName": "Spirit Strike",
       "zhName": "大伤元气",
       "file": "assets/items/upgrade_acolytes_glove.png"
+    },
+    "471745408": {
+      "id": 471745408,
+      "kind": "item",
+      "class_name": "upgrade_secret_santa",
+      "englishName": "upgrade_secret_santa",
+      "zhName": "",
+      "file": "assets/items/upgrade_secret_santa.png"
     },
     "491391007": {
       "id": 491391007,
@@ -347,6 +435,14 @@
       "zhName": "鞭笞",
       "file": "assets/skills/lash_flog.png"
     },
+    "528063619": {
+      "id": 528063619,
+      "kind": "item",
+      "class_name": "upgrade_icicle_drop",
+      "englishName": "upgrade_icicle_drop",
+      "zhName": "",
+      "file": "assets/items/upgrade_icicle_drop.png"
+    },
     "536278136": {
       "id": 536278136,
       "kind": "ability",
@@ -370,6 +466,14 @@
       "englishName": "Power Surge",
       "zhName": "澎湃电力",
       "file": "assets/skills/giga_chain.png"
+    },
+    "547493558": {
+      "id": 547493558,
+      "kind": "item",
+      "class_name": "upgrade_icicle_rounds",
+      "englishName": "upgrade_icicle_rounds",
+      "zhName": "",
+      "file": "assets/items/upgrade_icicle_rounds.png"
     },
     "548943648": {
       "id": 548943648,
@@ -523,6 +627,22 @@
       "zhName": "子弹之舞",
       "file": "assets/skills/haze_bullet_flurry.png"
     },
+    "732324797": {
+      "id": 732324797,
+      "kind": "item",
+      "class_name": "upgrade_santas_sleigh",
+      "englishName": "upgrade_santas_sleigh",
+      "zhName": "",
+      "file": "assets/items/upgrade_santas_sleigh.png"
+    },
+    "743563447": {
+      "id": 743563447,
+      "kind": "item",
+      "class_name": "upgrade_jolly_old_elf",
+      "englishName": "upgrade_jolly_old_elf",
+      "zhName": "",
+      "file": "assets/items/upgrade_jolly_old_elf.png"
+    },
     "754480263": {
       "id": 754480263,
       "kind": "item",
@@ -570,6 +690,14 @@
       "englishName": "Tesla Bullets",
       "zhName": "特斯拉弹",
       "file": "assets/items/upgrade_chain_lightning.png"
+    },
+    "829663967": {
+      "id": 829663967,
+      "kind": "item",
+      "class_name": "upgrade_second_helpings",
+      "englishName": "upgrade_second_helpings",
+      "zhName": "",
+      "file": "assets/items/upgrade_second_helpings.png"
     },
     "836615329": {
       "id": 836615329,
@@ -658,6 +786,14 @@
       "englishName": "Extra Spirit",
       "zhName": "灵力扩增",
       "file": "assets/items/upgrade_improved_spirit.png"
+    },
+    "984486224": {
+      "id": 984486224,
+      "kind": "item",
+      "class_name": "upgrade_north_wind",
+      "englishName": "upgrade_north_wind",
+      "zhName": "",
+      "file": "assets/items/upgrade_north_wind.png"
     },
     "989206714": {
       "id": 989206714,
@@ -763,6 +899,14 @@
       "zhName": "锁定",
       "file": "assets/skills/haze_fixation.png"
     },
+    "1084122747": {
+      "id": 1084122747,
+      "kind": "item",
+      "class_name": "upgrade_eight_maids_a_milking",
+      "englishName": "upgrade_eight_maids_a_milking",
+      "zhName": "",
+      "file": "assets/items/upgrade_eight_maids_a_milking.png"
+    },
     "1102081447": {
       "id": 1102081447,
       "kind": "item",
@@ -827,6 +971,14 @@
       "zhName": "雷织漩涡",
       "file": "assets/items/upgrade_aoe_root.png"
     },
+    "1162400897": {
+      "id": 1162400897,
+      "kind": "item",
+      "class_name": "upgrade_warm_mittens",
+      "englishName": "upgrade_warm_mittens",
+      "zhName": "",
+      "file": "assets/items/upgrade_warm_mittens.png"
+    },
     "1168182161": {
       "id": 1168182161,
       "kind": "ability",
@@ -859,6 +1011,14 @@
       "zhName": "爱的轻啮",
       "file": "assets/skills/vampirebat_love_bites.png"
     },
+    "1234648014": {
+      "id": 1234648014,
+      "kind": "item",
+      "class_name": "upgrade_mistletoe",
+      "englishName": "upgrade_mistletoe",
+      "zhName": "",
+      "file": "assets/items/upgrade_mistletoe.png"
+    },
     "1235098866": {
       "id": 1235098866,
       "kind": "ability",
@@ -882,6 +1042,14 @@
       "englishName": "Air Drop",
       "zhName": "空投",
       "file": "assets/skills/tengu_lightning_crash.png"
+    },
+    "1248317188": {
+      "id": 1248317188,
+      "kind": "item",
+      "class_name": "upgrade_new_years_countdown",
+      "englishName": "upgrade_new_years_countdown",
+      "zhName": "",
+      "file": "assets/items/upgrade_new_years_countdown.png"
     },
     "1250307611": {
       "id": 1250307611,
@@ -1002,6 +1170,14 @@
       "englishName": "Develop Queen",
       "zhName": "出后",
       "file": "assets/skills/chessmaster_queen.png"
+    },
+    "1395618134": {
+      "id": 1395618134,
+      "kind": "item",
+      "class_name": "upgrade_two_turtle_doves",
+      "englishName": "upgrade_two_turtle_doves",
+      "zhName": "",
+      "file": "assets/items/upgrade_two_turtle_doves.png"
     },
     "1396247347": {
       "id": 1396247347,
@@ -1147,6 +1323,14 @@
       "zhName": "石化飞索",
       "file": "assets/skills/viper_petrifybola.png"
     },
+    "1621939436": {
+      "id": 1621939436,
+      "kind": "item",
+      "class_name": "upgrade_snowblind",
+      "englishName": "upgrade_snowblind",
+      "zhName": "",
+      "file": "assets/items/upgrade_snowblind.png"
+    },
     "1627989937": {
       "id": 1627989937,
       "kind": "ability",
@@ -1195,6 +1379,14 @@
       "zhName": "酒店宾客",
       "file": "assets/skills/doorman_elevator.png"
     },
+    "1708849286": {
+      "id": 1708849286,
+      "kind": "item",
+      "class_name": "upgrade_six_geese_a_laying",
+      "englishName": "upgrade_six_geese_a_laying",
+      "zhName": "",
+      "file": "assets/items/upgrade_six_geese_a_laying.png"
+    },
     "1710079648": {
       "id": 1710079648,
       "kind": "item",
@@ -1218,6 +1410,14 @@
       "englishName": "Spectral Wall",
       "zhName": "幻影屏障",
       "file": "assets/skills/engineer_fissure_2.png"
+    },
+    "1761002877": {
+      "id": 1761002877,
+      "kind": "item",
+      "class_name": "upgrade_lump_of_coal",
+      "englishName": "upgrade_lump_of_coal",
+      "zhName": "",
+      "file": "assets/items/upgrade_lump_of_coal.png"
     },
     "1763073141": {
       "id": 1763073141,
@@ -1323,6 +1523,30 @@
       "zhName": "全自动",
       "file": "assets/skills/wraith_aura.png"
     },
+    "1868703531": {
+      "id": 1868703531,
+      "kind": "item",
+      "class_name": "upgrade_charity_kettle",
+      "englishName": "upgrade_charity_kettle",
+      "zhName": "",
+      "file": "assets/items/upgrade_charity_kettle.png"
+    },
+    "1883017096": {
+      "id": 1883017096,
+      "kind": "item",
+      "class_name": "upgrade_sugar_cookie",
+      "englishName": "upgrade_sugar_cookie",
+      "zhName": "",
+      "file": "assets/items/upgrade_sugar_cookie.png"
+    },
+    "1897522810": {
+      "id": 1897522810,
+      "kind": "item",
+      "class_name": "upgrade_christmas_snare",
+      "englishName": "upgrade_christmas_snare",
+      "zhName": "",
+      "file": "assets/items/upgrade_christmas_snare.png"
+    },
     "1904698842": {
       "id": 1904698842,
       "kind": "ability",
@@ -1370,6 +1594,22 @@
       "englishName": "Alchemical Fire",
       "zhName": "炼金之火",
       "file": "assets/items/upgrade_thermal_detonator.png"
+    },
+    "1941450526": {
+      "id": 1941450526,
+      "kind": "item",
+      "class_name": "upgrade_stocking_stuffer",
+      "englishName": "upgrade_stocking_stuffer",
+      "zhName": "",
+      "file": "assets/items/upgrade_stocking_stuffer.png"
+    },
+    "1941842657": {
+      "id": 1941842657,
+      "kind": "item",
+      "class_name": "upgrade_popgun",
+      "englishName": "upgrade_popgun",
+      "zhName": "",
+      "file": "assets/items/upgrade_popgun.png"
     },
     "1950738949": {
       "id": 1950738949,
@@ -1539,6 +1779,14 @@
       "zhName": "秘术脆弱",
       "file": "assets/items/upgrade_magic_vulnerability.png"
     },
+    "2090559952": {
+      "id": 2090559952,
+      "kind": "item",
+      "class_name": "upgrade_shake_the_globe",
+      "englishName": "upgrade_shake_the_globe",
+      "zhName": "",
+      "file": "assets/items/upgrade_shake_the_globe.png"
+    },
     "2095565695": {
       "id": 2095565695,
       "kind": "item",
@@ -1546,6 +1794,22 @@
       "englishName": "Point Blank",
       "zhName": "近身猛击",
       "file": "assets/items/upgrade_close_quarter_combat.png"
+    },
+    "2096857420": {
+      "id": 2096857420,
+      "kind": "item",
+      "class_name": "upgrade_candy_cane_hook",
+      "englishName": "upgrade_candy_cane_hook",
+      "zhName": "",
+      "file": "assets/items/upgrade_candy_cane_hook.png"
+    },
+    "2102154635": {
+      "id": 2102154635,
+      "kind": "item",
+      "class_name": "upgrade_no_peeking",
+      "englishName": "upgrade_no_peeking",
+      "zhName": "",
+      "file": "assets/items/upgrade_no_peeking.png"
     },
     "2108215830": {
       "id": 2108215830,
@@ -1627,6 +1891,14 @@
       "zhName": "元灵漫溢",
       "file": "assets/items/upgrade_tech_overflow.png"
     },
+    "2238059955": {
+      "id": 2238059955,
+      "kind": "item",
+      "class_name": "upgrade_gingerbread_man",
+      "englishName": "upgrade_gingerbread_man",
+      "zhName": "",
+      "file": "assets/items/upgrade_gingerbread_man.png"
+    },
     "2240607294": {
       "id": 2240607294,
       "kind": "ability",
@@ -1634,6 +1906,22 @@
       "englishName": "Bounce Pad",
       "zhName": "弹跳垫",
       "file": "assets/skills/holliday_bounce_pad.png"
+    },
+    "2278225876": {
+      "id": 2278225876,
+      "kind": "item",
+      "class_name": "upgrade_snow_boots",
+      "englishName": "upgrade_snow_boots",
+      "zhName": "",
+      "file": "assets/items/upgrade_snow_boots.png"
+    },
+    "2350313356": {
+      "id": 2350313356,
+      "kind": "item",
+      "class_name": "upgrade_christmas_morning",
+      "englishName": "upgrade_christmas_morning",
+      "zhName": "",
+      "file": "assets/items/upgrade_christmas_morning.png"
     },
     "2351041382": {
       "id": 2351041382,
@@ -1667,6 +1955,14 @@
       "zhName": "小睡片刻",
       "file": "assets/skills/familiar_sleep.png"
     },
+    "2397995982": {
+      "id": 2397995982,
+      "kind": "item",
+      "class_name": "upgrade_snow_angel",
+      "englishName": "upgrade_snow_angel",
+      "zhName": "",
+      "file": "assets/items/upgrade_snow_angel.png"
+    },
     "2398133749": {
       "id": 2398133749,
       "kind": "ability",
@@ -1698,6 +1994,14 @@
       "englishName": "Colossus",
       "zhName": "巨人",
       "file": "assets/items/upgrade_colossus.png"
+    },
+    "2414127321": {
+      "id": 2414127321,
+      "kind": "item",
+      "class_name": "upgrade_dash_away_all",
+      "englishName": "upgrade_dash_away_all",
+      "zhName": "",
+      "file": "assets/items/upgrade_dash_away_all.png"
     },
     "2414191464": {
       "id": 2414191464,
@@ -1771,6 +2075,14 @@
       "zhName": "猎人光环",
       "file": "assets/items/upgrade_bullet_armor_reduction_aura.png"
     },
+    "2506409938": {
+      "id": 2506409938,
+      "kind": "item",
+      "class_name": "upgrade_snow_day",
+      "englishName": "upgrade_snow_day",
+      "zhName": "",
+      "file": "assets/items/upgrade_snow_day.png"
+    },
     "2516700978": {
       "id": 2516700978,
       "kind": "ability",
@@ -1803,6 +2115,14 @@
       "zhName": "身躯虚化",
       "file": "assets/items/upgrade_self_bubble.png"
     },
+    "2547577593": {
+      "id": 2547577593,
+      "kind": "item",
+      "class_name": "upgrade_ghost_of_christmas_present",
+      "englishName": "upgrade_ghost_of_christmas_present",
+      "zhName": "",
+      "file": "assets/items/upgrade_ghost_of_christmas_present.png"
+    },
     "2566573207": {
       "id": 2566573207,
       "kind": "ability",
@@ -1819,6 +2139,14 @@
       "zhName": "治疗强化",
       "file": "assets/items/upgrade_healing_booster.png"
     },
+    "2579383466": {
+      "id": 2579383466,
+      "kind": "item",
+      "class_name": "upgrade_sleigh_bell",
+      "englishName": "upgrade_sleigh_bell",
+      "zhName": "",
+      "file": "assets/items/upgrade_sleigh_bell.png"
+    },
     "2579669585": {
       "id": 2579669585,
       "kind": "tag",
@@ -1826,6 +2154,14 @@
       "englishName": "Headshots",
       "zhName": "头弹",
       "file": "assets/builds/citadel_build_tag_headshots.svg"
+    },
+    "2581589262": {
+      "id": 2581589262,
+      "kind": "item",
+      "class_name": "upgrade_wind_up_toy",
+      "englishName": "upgrade_wind_up_toy",
+      "zhName": "",
+      "file": "assets/items/upgrade_wind_up_toy.png"
     },
     "2590796390": {
       "id": 2590796390,
@@ -1866,6 +2202,14 @@
       "englishName": "Traveler",
       "zhName": "旅行者",
       "file": "assets/skills/mirage_teleport.png"
+    },
+    "2606535388": {
+      "id": 2606535388,
+      "kind": "item",
+      "class_name": "upgrade_santas_suit",
+      "englishName": "upgrade_santas_suit",
+      "zhName": "",
+      "file": "assets/items/upgrade_santas_suit.png"
     },
     "2617435668": {
       "id": 2617435668,
@@ -1923,6 +2267,14 @@
       "zhName": "余威久久",
       "file": "assets/items/upgrade_imbued_duration_extender.png"
     },
+    "2731697713": {
+      "id": 2731697713,
+      "kind": "item",
+      "class_name": "upgrade_rolling_snowball",
+      "englishName": "upgrade_rolling_snowball",
+      "zhName": "",
+      "file": "assets/items/upgrade_rolling_snowball.png"
+    },
     "2739107182": {
       "id": 2739107182,
       "kind": "item",
@@ -1970,6 +2322,22 @@
       "englishName": "Extra Regen",
       "zhName": "加速回复",
       "file": "assets/items/upgrade_endurance.png"
+    },
+    "2868007498": {
+      "id": 2868007498,
+      "kind": "item",
+      "class_name": "upgrade_snow_shovel",
+      "englishName": "upgrade_snow_shovel",
+      "zhName": "",
+      "file": "assets/items/upgrade_snow_shovel.png"
+    },
+    "2873104323": {
+      "id": 2873104323,
+      "kind": "item",
+      "class_name": "upgrade_letter_to_santa",
+      "englishName": "upgrade_letter_to_santa",
+      "zhName": "",
+      "file": "assets/items/upgrade_letter_to_santa.png"
     },
     "2917891787": {
       "id": 2917891787,
@@ -2035,6 +2403,14 @@
       "zhName": "治疗之环",
       "file": "assets/items/upgrade_health_nova.png"
     },
+    "2970038317": {
+      "id": 2970038317,
+      "kind": "item",
+      "class_name": "upgrade_gift_exchange",
+      "englishName": "upgrade_gift_exchange",
+      "zhName": "",
+      "file": "assets/items/upgrade_gift_exchange.png"
+    },
     "2971868509": {
       "id": 2971868509,
       "kind": "item",
@@ -2083,6 +2459,14 @@
       "zhName": "迷人读物",
       "file": "assets/skills/bookworm_blindinglight.png"
     },
+    "3071536463": {
+      "id": 3071536463,
+      "kind": "item",
+      "class_name": "upgrade_jack_in_the_box",
+      "englishName": "upgrade_jack_in_the_box",
+      "zhName": "",
+      "file": "assets/items/upgrade_jack_in_the_box.png"
+    },
     "3074274290": {
       "id": 3074274290,
       "kind": "item",
@@ -2099,6 +2483,14 @@
       "zhName": "高速弹",
       "file": "assets/items/upgrade_high_velocity_mag.png"
     },
+    "3083953864": {
+      "id": 3083953864,
+      "kind": "item",
+      "class_name": "upgrade_yule_log",
+      "englishName": "upgrade_yule_log",
+      "zhName": "",
+      "file": "assets/items/upgrade_yule_log.png"
+    },
     "3089858203": {
       "id": 3089858203,
       "kind": "ability",
@@ -2106,6 +2498,14 @@
       "englishName": "Exploding Uppercut",
       "zhName": "爆炸勾拳",
       "file": "assets/skills/bebop_uppercut.png"
+    },
+    "3091091464": {
+      "id": 3091091464,
+      "kind": "item",
+      "class_name": "upgrade_gift_of_the_magi",
+      "englishName": "upgrade_gift_of_the_magi",
+      "zhName": "",
+      "file": "assets/items/upgrade_gift_of_the_magi.png"
     },
     "3120550633": {
       "id": 3120550633,
@@ -2155,6 +2555,14 @@
       "zhName": "乱心雷矢",
       "file": "assets/skills/magician_magicbolt.png"
     },
+    "3165371247": {
+      "id": 3165371247,
+      "kind": "item",
+      "class_name": "upgrade_peppermint",
+      "englishName": "upgrade_peppermint",
+      "zhName": "",
+      "file": "assets/items/upgrade_peppermint.png"
+    },
     "3190606822": {
       "id": 3190606822,
       "kind": "ability",
@@ -2178,6 +2586,14 @@
       "englishName": "Jar of Dead",
       "zhName": "故人之罐",
       "file": "assets/skills/necro_skull.png"
+    },
+    "3218191344": {
+      "id": 3218191344,
+      "kind": "item",
+      "class_name": "upgrade_boxing_day",
+      "englishName": "upgrade_boxing_day",
+      "zhName": "",
+      "file": "assets/items/upgrade_boxing_day.png"
     },
     "3230530872": {
       "id": 3230530872,
@@ -2210,6 +2626,14 @@
       "englishName": "Splatter",
       "zhName": "爆汁魔球",
       "file": "assets/skills/viscous_goo_ball.png"
+    },
+    "3254119279": {
+      "id": 3254119279,
+      "kind": "item",
+      "class_name": "upgrade_christmas_miracle",
+      "englishName": "upgrade_christmas_miracle",
+      "zhName": "",
+      "file": "assets/items/upgrade_christmas_miracle.png"
     },
     "3255651252": {
       "id": 3255651252,
@@ -2267,6 +2691,14 @@
       "zhName": "远击威力",
       "file": "assets/items/upgrade_long_range.png"
     },
+    "3339604099": {
+      "id": 3339604099,
+      "kind": "item",
+      "class_name": "upgrade_advent_calendar",
+      "englishName": "upgrade_advent_calendar",
+      "zhName": "",
+      "file": "assets/items/upgrade_advent_calendar.png"
+    },
     "3357231760": {
       "id": 3357231760,
       "kind": "item",
@@ -2298,6 +2730,14 @@
       "englishName": "Nox Nostra",
       "zhName": "夜晚霸主",
       "file": "assets/skills/vampirebat_nox_nostra.png"
+    },
+    "3387869212": {
+      "id": 3387869212,
+      "kind": "item",
+      "class_name": "upgrade_deep_freeze_rounds",
+      "englishName": "upgrade_deep_freeze_rounds",
+      "zhName": "",
+      "file": "assets/items/upgrade_deep_freeze_rounds.png"
     },
     "3389503777": {
       "id": 3389503777,
@@ -2336,7 +2776,7 @@
       "kind": "ability",
       "class_name": "ability_nurse_fear",
       "englishName": "Lurking Terrors",
-      "zhName": "恐惧潜伏",
+      "zhName": "惊惧潜伏",
       "file": "assets/skills/medicine_bag.png"
     },
     "3428732129": {
@@ -2427,6 +2867,14 @@
       "zhName": "坚毅之心",
       "file": "assets/items/upgrade_chonky.png"
     },
+    "3600916897": {
+      "id": 3600916897,
+      "kind": "item",
+      "class_name": "upgrade_hand_warmers",
+      "englishName": "upgrade_hand_warmers",
+      "zhName": "",
+      "file": "assets/items/upgrade_hand_warmers.png"
+    },
     "3612874202": {
       "id": 3612874202,
       "kind": "ability",
@@ -2458,6 +2906,14 @@
       "englishName": "Stone Form",
       "zhName": "石像形态",
       "file": "assets/skills/tengu_stone_form.png"
+    },
+    "3644184391": {
+      "id": 3644184391,
+      "kind": "item",
+      "class_name": "upgrade_six_geese_a_laying_hatched",
+      "englishName": "upgrade_six_geese_a_laying_hatched",
+      "zhName": "",
+      "file": "assets/items/upgrade_six_geese_a_laying_hatched.png"
     },
     "3647584222": {
       "id": 3647584222,
@@ -2595,6 +3051,22 @@
       "zhName": "超级光束",
       "file": "assets/skills/bebop_hyper_beam.png"
     },
+    "3842681306": {
+      "id": 3842681306,
+      "kind": "item",
+      "class_name": "upgrade_ghost_of_christmas_yet_to_come",
+      "englishName": "upgrade_ghost_of_christmas_yet_to_come",
+      "zhName": "",
+      "file": "assets/items/upgrade_ghost_of_christmas_yet_to_come.png"
+    },
+    "3850116880": {
+      "id": 3850116880,
+      "kind": "item",
+      "class_name": "upgrade_return_to_sender",
+      "englishName": "upgrade_return_to_sender",
+      "zhName": "",
+      "file": "assets/items/upgrade_return_to_sender.png"
+    },
     "3862866912": {
       "id": 3862866912,
       "kind": "item",
@@ -2618,6 +3090,14 @@
       "englishName": "Mercurial Magnum",
       "zhName": "水银重弹",
       "file": "assets/items/upgrade_ethereal_bullets.png"
+    },
+    "3923763717": {
+      "id": 3923763717,
+      "kind": "item",
+      "class_name": "upgrade_star_of_wonder",
+      "englishName": "upgrade_star_of_wonder",
+      "zhName": "",
+      "file": "assets/items/upgrade_star_of_wonder.png"
     },
     "3970837787": {
       "id": 3970837787,
@@ -2651,6 +3131,14 @@
       "zhName": "摆放象",
       "file": "assets/skills/chessmaster_bishop.png"
     },
+    "4022609210": {
+      "id": 4022609210,
+      "kind": "item",
+      "class_name": "upgrade_white_elephant_gift",
+      "englishName": "upgrade_white_elephant_gift",
+      "zhName": "",
+      "file": "assets/items/upgrade_white_elephant_gift.png"
+    },
     "4053935515": {
       "id": 4053935515,
       "kind": "item",
@@ -2658,6 +3146,22 @@
       "englishName": "Headhunter",
       "zhName": "猎头",
       "file": "assets/items/upgrade_headhunter.png"
+    },
+    "4054195768": {
+      "id": 4054195768,
+      "kind": "item",
+      "class_name": "upgrade_krampusnacht",
+      "englishName": "upgrade_krampusnacht",
+      "zhName": "",
+      "file": "assets/items/upgrade_krampusnacht.png"
+    },
+    "4064595550": {
+      "id": 4064595550,
+      "kind": "item",
+      "class_name": "upgrade_ugly_sweater",
+      "englishName": "upgrade_ugly_sweater",
+      "zhName": "",
+      "file": "assets/items/upgrade_ugly_sweater.png"
     },
     "4072270083": {
       "id": 4072270083,
@@ -2674,6 +3178,14 @@
       "englishName": "Spirit Rend",
       "zhName": "元灵撕裂",
       "file": "assets/items/upgrade_spellslinger_headshots.png"
+    },
+    "4100490041": {
+      "id": 4100490041,
+      "kind": "item",
+      "class_name": "upgrade_ghost_of_christmas_past",
+      "englishName": "upgrade_ghost_of_christmas_past",
+      "zhName": "",
+      "file": "assets/items/upgrade_ghost_of_christmas_past.png"
     },
     "4104549924": {
       "id": 4104549924,
@@ -2707,6 +3219,14 @@
       "zhName": "阴郁炸弹",
       "file": "assets/skills/nano_clustergrenade.png"
     },
+    "4134140617": {
+      "id": 4134140617,
+      "kind": "item",
+      "class_name": "upgrade_christmas_truce",
+      "englishName": "upgrade_christmas_truce",
+      "zhName": "",
+      "file": "assets/items/upgrade_christmas_truce.png"
+    },
     "4139877411": {
       "id": 4139877411,
       "kind": "item",
@@ -2722,6 +3242,14 @@
       "englishName": "Project Mind",
       "zhName": "心灵投射",
       "file": "assets/skills/wraith_teleport.png"
+    },
+    "4163013390": {
+      "id": 4163013390,
+      "kind": "item",
+      "class_name": "upgrade_nutcracker",
+      "englishName": "upgrade_nutcracker",
+      "zhName": "",
+      "file": "assets/items/upgrade_nutcracker.png"
     },
     "4179229681": {
       "id": 4179229681,
@@ -2770,6 +3298,30 @@
       "englishName": "Crowd Control",
       "zhName": "人群控制",
       "file": "assets/builds/citadel_build_tag_crowd_control.svg"
+    },
+    "4236831017": {
+      "id": 4236831017,
+      "kind": "item",
+      "class_name": "upgrade_santas_workshop",
+      "englishName": "upgrade_santas_workshop",
+      "zhName": "",
+      "file": "assets/items/upgrade_santas_workshop.png"
+    },
+    "4278293532": {
+      "id": 4278293532,
+      "kind": "item",
+      "class_name": "upgrade_spiked_eggnog",
+      "englishName": "upgrade_spiked_eggnog",
+      "zhName": "",
+      "file": "assets/items/upgrade_spiked_eggnog.png"
+    },
+    "4279740251": {
+      "id": 4279740251,
+      "kind": "item",
+      "class_name": "upgrade_scrooges_ledger",
+      "englishName": "upgrade_scrooges_ledger",
+      "zhName": "",
+      "file": "assets/items/upgrade_scrooges_ledger.png"
     }
   }
 }

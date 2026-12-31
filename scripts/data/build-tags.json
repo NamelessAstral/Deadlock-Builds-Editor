@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T05:36:40.287Z",
+  "generatedAt": "2026-12-31T12:06:14.339Z",
   "source": "https://api.deadlock-api.com/v1/assets/build-tags + 本机 citadel_main 本地化",
   "note": "配装 tags 字段的三个数字可能是标准标签（本表 14 个）、技能图标 id、或装备图标 id",
   "count": 14,
